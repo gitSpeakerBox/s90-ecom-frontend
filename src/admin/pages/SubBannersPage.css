@@ -43,22 +43,6 @@
   object-fit: cover;
 }
 
-/* Form messages (same convention as the other admin forms). */
-.adm-modal .adm-field-error {
-  font-size: 12px;
-  color: var(--adm-danger-ink);
-}
-
-.adm-modal .adm-required {
-  color: var(--adm-danger-ink);
-  margin-left: 2px;
-}
-
-.adm-modal .adm-input[aria-invalid='true'],
-.adm-modal .adm-select[aria-invalid='true'] {
-  border-color: var(--adm-danger-ink);
-}
-
 @media (max-width: 760px) {
   .adm-sub-thumb {
     width: 56px;

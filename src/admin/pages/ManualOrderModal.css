@@ -28,22 +28,6 @@
   clear: both;
 }
 
-/* Form messages (same convention as the other admin forms). */
-.adm-mo .adm-field-error {
-  font-size: 12px;
-  color: var(--adm-danger-ink);
-}
-
-.adm-mo .adm-required {
-  color: var(--adm-danger-ink);
-  margin-left: 2px;
-}
-
-.adm-mo .adm-input[aria-invalid='true'],
-.adm-mo .adm-select[aria-invalid='true'] {
-  border-color: var(--adm-danger-ink);
-}
-
 /* Product search */
 .adm-mo-search {
   position: relative;

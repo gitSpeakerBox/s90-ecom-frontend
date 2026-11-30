@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { PaginationState } from '../hooks/usePagination'
-
-const PAGE_SIZES = [5, 10, 25, 50]
+import './Pagination.css'
 
 /** Page list with ellipses: 1 … 4 5 6 … 12 */
 function pageList(current: number, total: number): Array<number | 'gap'> {
@@ -19,14 +18,13 @@ function pageList(current: number, total: number): Array<number | 'gap'> {
 interface PaginationProps<T> {
   state: PaginationState<T>
   noun?: string
-  /** Show the rows-per-page selector (default true). Pass false for a fixed page size. */
-  showPageSize?: boolean
   /** Also show "Page X of Y" (default false). */
   showPageCount?: boolean
 }
 
-export function Pagination<T>({ state, noun = 'results', showPageSize = true, showPageCount = false }: PaginationProps<T>) {
-  const { page, pageSize, totalPages, total, setPage, setPageSize } = state
+/** Previous / Next and page numbers. The page size is fixed (10 per page, see usePagination). */
+export function Pagination<T>({ state, noun = 'results', showPageCount = false }: PaginationProps<T>) {
+  const { page, pageSize, totalPages, total, setPage } = state
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(total, page * pageSize)
 
@@ -79,23 +77,6 @@ export function Pagination<T>({ state, noun = 'results', showPageSize = true, sh
           <ChevronRight size={16} />
         </button>
       </div>
-      {showPageSize && (
-      <label className="adm-pagination__size">
-        Rows
-        <select
-          className="adm-select"
-          value={pageSize}
-          onChange={(e) => setPageSize(Number(e.target.value))}
-          aria-label="Rows per page"
-        >
-          {PAGE_SIZES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </label>
-      )}
     </nav>
   )
 }

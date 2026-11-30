@@ -35,37 +35,6 @@
   object-fit: contain;
 }
 
-.adm-btn--destructive {
-  background: var(--adm-danger-ink);
-  border-color: var(--adm-danger-ink);
-  color: #ffffff;
-}
-
-.adm-btn--destructive:hover {
-  background: #8a2121;
-  border-color: #8a2121;
-}
-
-.adm-row-actions .adm-btn--danger {
-  border-color: transparent;
-}
-
-/* Add / Edit Badge form */
-.adm-required {
-  color: var(--adm-danger-ink);
-  margin-left: 2px;
-}
-
-.adm-field-error {
-  font-size: 12px;
-  color: var(--adm-danger-ink);
-}
-
-.adm-input[aria-invalid='true'],
-.adm-select[aria-invalid='true'] {
-  border-color: var(--adm-danger-ink);
-}
-
 .adm-badge-image-preview {
   background: #f6f6f6;
 }

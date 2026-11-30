@@ -5,7 +5,9 @@ import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
 import { Dialog } from '../components/Dialog'
 import { DataTable } from '../components/DataTable'
-import type { Column } from '../utils/table'
+import { sortRows } from '../utils/table'
+import type { Column, SortState } from '../utils/table'
+import { newestFirst } from '../../shared/utils/createdAt'
 import { Pagination } from '../components/Pagination'
 import { EmptyState } from '../components/EmptyState'
 import { Badge } from '../components/StatusBadge'
@@ -26,18 +28,15 @@ import {
   validateSubBanner,
 } from '../services/bannerAdminService'
 import type { SubBannerInput, SubBannerView } from '../services/bannerAdminService'
-import './pages.css'
 import './SubBannersPage.css'
-
-const SUB_BANNERS_PER_PAGE = 10
 
 export function SubBannersPage() {
   const { commit } = useAdminData()
   const [form, setForm] = useState<{ open: boolean; row: SubBannerView | null }>({ open: false, row: null })
   const [confirm, setConfirm] = useState<SubBannerView | null>(null)
 
+  const [sort, setSort] = useState<SortState | null>(null)
   const rows = listSubBanners()
-  const pagination = usePagination(rows, SUB_BANNERS_PER_PAGE)
 
   const columns: Column<SubBannerView>[] = [
     {
@@ -106,6 +105,10 @@ export function SubBannersPage() {
     },
   ]
 
+  // Newest first (creation date) unless a column sort is chosen; the whole list is sorted, then paged.
+  const sorted = sort ? sortRows(rows, columns, sort) : newestFirst(rows, (r) => r.record.item.createdAt)
+  const pagination = usePagination(sorted, '')
+
   return (
     <div className="adm-stack">
       <PageHeader
@@ -124,9 +127,11 @@ export function SubBannersPage() {
           columns={columns}
           rows={pagination.pageItems}
           rowKey={(r) => r.key}
+          sortState={sort}
+          onSortChange={setSort}
           empty={<EmptyState icon={Images} title="No sub banners" text="Add a sub banner to show it on the storefront." />}
         />
-        <Pagination state={pagination} noun="banners" showPageSize={false} showPageCount />
+        <Pagination state={pagination} noun="banners" showPageCount />
       </Card>
 
       <Dialog

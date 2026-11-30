@@ -9,6 +9,7 @@ import { ResultCount, SearchInput, SelectFilter } from '../components/Filters'
 import { DataTable } from '../components/DataTable'
 import { sortRows, stop } from '../utils/table'
 import type { Column } from '../utils/table'
+import { newestFirst } from '../../shared/utils/createdAt'
 import { Pagination } from '../components/Pagination'
 import { EmptyState } from '../components/EmptyState'
 import { Badge, ProductStatusBadge } from '../components/StatusBadge'
@@ -25,10 +26,8 @@ import {
   productTypeLabel,
 } from '../services/productAdminService'
 import { collectionProducts, getCollection } from '../services/collectionAdminService'
-import { ALL_COLLECTION_CONFIGS } from '../../user/data/collections'
-import { getText } from '../services/localeTextService'
 import { includesText, money, num } from '../utils/format'
-import './pages.css'
+import './ProductsPage.css'
 
 export function ProductsPage() {
   const { commit } = useAdminData()
@@ -42,6 +41,7 @@ export function ProductsPage() {
   const [editing, setEditing] = useState<Product | null>(null)
   const [formOpen, setFormOpen] = useState(false)
 
+  // No Collection dropdown; ?collection=<slug> still comes from the Categories page's product-count links.
   const collectionSlug = params.get('collection') ?? 'all'
   const collection = collectionSlug !== 'all' ? getCollection(collectionSlug) : undefined
 
@@ -173,10 +173,11 @@ export function ProductsPage() {
       if (members && !members.has(p.id)) return false
       return includesText([p.name, p.sku, p.brandOrTeam, p.team, p.category], query)
     })
-    return sortRows(rows, columns, sort)
+    // Newest first (creation date) unless a column sort is chosen; sorted before paging.
+    return sort ? sortRows(rows, columns, sort) : newestFirst(rows, (p) => p.createdAt)
   })()
 
-  const pagination = usePagination(filtered, 10)
+  const pagination = usePagination(filtered, JSON.stringify([query, type, category, status, collectionSlug]))
 
   const blockedCount = all.filter(isBlocked).length
 
@@ -244,18 +245,6 @@ export function ProductsPage() {
               { value: 'all', label: 'Any status' },
               { value: 'active', label: `Active · ${all.length - blockedCount}` },
               { value: 'blocked', label: `Blocked · ${blockedCount}` },
-            ]}
-          />
-          <SelectFilter
-            label="Collection"
-            value={collectionSlug}
-            onChange={setCollection}
-            options={[
-              { value: 'all', label: 'Any collection' },
-              ...ALL_COLLECTION_CONFIGS.map((c) => ({
-                value: c.slug,
-                label: `${getText(c.titleKey, 'en') || c.slug} (${c.slug})`,
-              })),
             ]}
           />
           {hasFilters && (

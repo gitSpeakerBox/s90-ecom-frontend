@@ -1,0 +1,27 @@
+/* Admin › Orders. All selectors are .adm-* scoped. */
+
+/* Orders page — new-order notification bell */
+.adm-order-bell {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  color: var(--adm-text);
+}
+
+.adm-order-bell__count {
+  position: absolute;
+  top: -9px;
+  right: -10px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 2px solid var(--adm-bg);
+  background: #d03b3b;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  box-sizing: content-box;
+}

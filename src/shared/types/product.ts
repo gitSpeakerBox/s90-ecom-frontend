@@ -137,6 +137,8 @@ export interface BaseProduct {
    * Unset for catalog products, whose categories come from the rules.
    */
   categorySlug?: string;
+  /** When the record was created in the Admin (ISO 8601). Unset for catalog / demo records. */
+  createdAt?: string;
 }
 
 /**

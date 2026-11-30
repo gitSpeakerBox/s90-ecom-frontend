@@ -15,6 +15,7 @@ import { collectionName, typeLabel } from './collectionAdminService'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
 import { getText, setText, singleLine } from './localeTextService'
 import { heroTitleKey } from '../../user/services/landingService'
+import { createdNow } from '../../shared/utils/createdAt'
 
 /* ───────────────────────────── Hero banners ───────────────────────────── */
 
@@ -203,6 +204,7 @@ export function createHeroBanner(input: HeroBannerInput): LandingHeroSlideItem {
     // The banner opens its selected category's listing page.
     to: categoryPath(input.category),
     categorySlug: input.category,
+    createdAt: createdNow(),
   }
   setText(slide.eyebrowKey, 'en', '')
   // Both languages are always written: an empty text renders as nothing, never as a key.
@@ -413,7 +415,7 @@ export function createSubBanner(input: SubBannerInput): void {
   while (taken(`sub-banner-${n}`)) n++
   const id = `sub-banner-${n}`
   const group = subTargetGroup(input.type as SubBannerType, input.homePlacement)
-  group.list.add(buildSubBanner(group.kind, id, input))
+  group.list.add({ ...buildSubBanner(group.kind, id, input), createdAt: createdNow() })
 }
 
 /** Updates a banner; a new type or Home placement moves it to that section, keeping its Active state. */
@@ -422,7 +424,8 @@ export function updateSubBanner(row: SubBannerView, input: SubBannerInput): void
   const target = subTargetGroup(input.type as SubBannerType, input.homePlacement)
   if (target !== row.group) {
     row.group.list.remove(item)
-    const next = buildSubBanner(target.kind, item.id, input)
+    // Moving rebuilds the record for the new section; keep its creation date.
+    const next: SubBannerItem = { ...buildSubBanner(target.kind, item.id, input), ...(item.createdAt ? { createdAt: item.createdAt } : {}) }
     target.list.add(next)
     if (!row.active) target.list.setVisible(next, false)
     return

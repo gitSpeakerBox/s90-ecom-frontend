@@ -1,5 +1,7 @@
 export interface CollectionBannerCard {
   id: string
+  /** When the record was created in the Admin (ISO 8601). Unset for catalog / demo records. */
+  createdAt?: string
   title: string
   titleLines?: [string, string]
   titleKey: string

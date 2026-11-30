@@ -334,6 +334,7 @@ export async function placeManualOrder(input: ManualOrderInput, now = new Date()
     const stampTime = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' }).format(now)
     const order: Order = {
       id: nextOrderId(),
+      createdAt: now.toISOString(),
       date: toISODate(now),
       status: 'Processing',
       paymentMethod: input.payment,

@@ -20,6 +20,7 @@
 import { allProducts } from '../data/products'
 import type { BuiltInProductBadge, Product } from '../types/product'
 import type { BadgeDefinition, BadgeType, SponsorBadge } from '../types/badge'
+import { createdNow } from '../utils/createdAt'
 
 /** Built-in badge names, in the order of the ProductBadge type. */
 const BUILT_IN: BuiltInProductBadge[] = ['New Arrival', 'Best Seller', 'Sale', 'Featured', 'Limited Edition', 'Trending']
@@ -189,6 +190,7 @@ export function createBadge(input: BadgeInput): BadgeDefinition {
     style: 'light',
     active: true,
     builtIn: false,
+    createdAt: createdNow(),
   }
   applyInput(badge, input)
   badges.push(badge)

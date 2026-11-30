@@ -2,6 +2,7 @@ import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useDialog } from '../hooks/useDialog'
+import './Dialog.css'
 
 interface DialogProps {
   open: boolean

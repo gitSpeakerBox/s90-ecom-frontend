@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Search } from 'lucide-react'
+import './EmptyState.css'
 
 interface EmptyStateProps {
   icon?: LucideIcon

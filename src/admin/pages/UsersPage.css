@@ -1,3 +1,25 @@
+.adm-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--adm-surface-3);
+  border: 1px solid var(--adm-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--adm-text-2);
+  flex-shrink: 0;
+}
+
+/* Users */
+.adm-staff-empty {
+  border: 1px dashed var(--adm-border-strong);
+  border-radius: var(--adm-radius);
+  margin: 16px;
+}
+
 /* Admin › Users listing. All selectors are .adm-* scoped. */
 
 .adm-users-table .adm-table th:nth-child(1),

@@ -2,6 +2,8 @@ import type { LandingPageData } from '../types/landing'
 
 export interface LandingHeroSlideItem {
   id: string
+  /** When the record was created in the Admin (ISO 8601). Unset for catalog / demo records. */
+  createdAt?: string
   image: string
   eyebrowKey: string
   titleKey: string

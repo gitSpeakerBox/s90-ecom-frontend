@@ -1,0 +1,15 @@
+/* Admin › Products. All selectors are .adm-* scoped. */
+
+.adm-image-preview {
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  border-radius: var(--adm-radius);
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-3);
+  object-fit: cover;
+}
+
+.adm-image-preview--square {
+  aspect-ratio: 1;
+  max-width: 180px;
+}

@@ -1,0 +1,80 @@
+/* Admin › Orders › Order detail drawer. All selectors are .adm-* scoped. */
+
+.adm-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+
+.adm-timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.adm-timeline li:last-child {
+  padding-bottom: 0;
+}
+
+.adm-timeline li::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 22px;
+  bottom: 0;
+  width: 2px;
+  background: var(--adm-border);
+}
+
+.adm-timeline li:last-child::before {
+  display: none;
+}
+
+.adm-timeline li.is-done::before {
+  background: #9fcf9f;
+}
+
+.adm-timeline__dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--adm-border-strong);
+  background: var(--adm-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.adm-timeline li.is-done .adm-timeline__dot {
+  background: #0b7a0b;
+  border-color: #0b7a0b;
+}
+
+.adm-timeline li.is-current .adm-timeline__dot {
+  box-shadow: 0 0 0 4px #d8eed8;
+}
+
+.adm-timeline__title {
+  font-weight: 550;
+  font-size: 13.5px;
+}
+
+.adm-timeline__meta {
+  font-size: 12px;
+  color: var(--adm-text-3);
+}
+
+.adm-status-update {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.adm-status-update .adm-field {
+  flex: 1 1 200px;
+}

@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react'
+import './Filters.css'
 
 interface SearchInputProps {
   value: string

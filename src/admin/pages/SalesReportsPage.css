@@ -1,3 +1,32 @@
+/* Reports */
+.adm-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-date-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-date-inputs .adm-input {
+  width: 150px;
+}
+
+@media (max-width: 760px) {
+  .adm-date-inputs {
+    width: 100%;
+  }
+
+  .adm-date-inputs .adm-input {
+    flex: 1;
+    width: auto;
+  }
+}
+
 /* Admin › Sales Reports. All selectors are .adm-* scoped. */
 
 .adm-sales-toolbar .adm-search {

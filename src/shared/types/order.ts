@@ -49,6 +49,8 @@ export interface OrderTimelineStep {
 export interface Order {
   id: string
   date: string
+  /** When the order was created (ISO 8601); set for orders created in the Admin. Demo orders use `date`. */
+  createdAt?: string
   status: OrderStatus
   paymentMethod: string
   shippingAddress: ShippingAddress

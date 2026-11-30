@@ -15,6 +15,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { OrderStatus } from '../../shared/types/order'
 import type { PaymentStatus, Tone } from '../types/admin'
 import { ORDER_STATUS_META } from '../utils/status'
+import './StatusBadge.css'
 
 interface BadgeProps {
   tone?: Tone

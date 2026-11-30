@@ -25,6 +25,8 @@ export interface CollectionConfig {
   aliases?: string[]
   /** Category image set in Admin › Categories (uploaded data URL). Optional. */
   image?: string
+  /** When the record was created in the Admin (ISO 8601). Unset for catalog / demo records. */
+  createdAt?: string
 }
 
 export const JERSEY_COLLECTIONS: CollectionItem[] = [

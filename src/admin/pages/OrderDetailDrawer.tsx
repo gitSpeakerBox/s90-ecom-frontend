@@ -7,6 +7,7 @@ import { useAdminData } from '../context/AdminDataContext'
 import { getPaymentStatus, orderUnits, updateOrderStatus } from '../services/orderAdminService'
 import { ORDER_STATUSES } from '../utils/status'
 import { formatDate, money, num } from '../utils/format'
+import './OrderDetailDrawer.css'
 
 interface Props {
   order: Order | null

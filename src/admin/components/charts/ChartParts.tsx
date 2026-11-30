@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import './charts.css'
+import './ChartParts.css'
 
 interface TooltipEntry {
   name?: string | number

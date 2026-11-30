@@ -21,18 +21,19 @@ import {
   earliestOrderDate,
   getPaymentStatus,
   listOrders,
+  orderCreatedTime,
   orderUnits,
+  sortByDateDesc,
 } from '../services/orderAdminService'
 import { isInRange, resolvePreset } from '../utils/dateRange'
 import { ORDER_STATUSES } from '../utils/status'
 import { formatDate, includesText, money, num } from '../utils/format'
 import type { DatePreset } from '../types/admin'
-import './pages.css'
+import './OrdersPage.css'
 
 type StatusFilter = 'all' | Order['status']
 
 /** Fixed page size for the Orders table (no rows-per-page selector). */
-const ORDERS_PAGE_SIZE = 5
 
 const DATE_OPTIONS = [
   { value: 'all', label: 'Any date' },
@@ -87,7 +88,7 @@ export function OrdersPage() {
       ),
       sortValue: (o) => o.shippingAddress.fullName,
     },
-    { key: 'date', header: 'Date', render: (o) => formatDate(o.date), sortValue: (o) => o.date, nowrap: true },
+    { key: 'date', header: 'Date', render: (o) => formatDate(o.date), sortValue: (o) => orderCreatedTime(o), nowrap: true },
     {
       key: 'items',
       header: 'Items',
@@ -160,11 +161,12 @@ export function OrdersPage() {
         query
       )
     })
-    return sortRows(rows, columns, sort)
+    // Newest first by creation time (ties: newer ID first); a column sort is applied on top (stable).
+    return sortRows(sortByDateDesc(rows), columns, sort)
     // columns are stable in behaviour; sorting depends on `sort` only
   })()
 
-  const pagination = usePagination(filtered, ORDERS_PAGE_SIZE)
+  const pagination = usePagination(filtered, JSON.stringify([query, status, payment, date]))
   const newOrders = useNewOrders()
   useMarkNewOrdersReadOnOpen()
   const selectedId = params.get('order')
@@ -276,7 +278,7 @@ export function OrdersPage() {
             />
           }
         />
-        <Pagination state={pagination} noun="orders" showPageSize={false} />
+        <Pagination state={pagination} noun="orders" />
       </Card>
 
       <ManualOrderModal

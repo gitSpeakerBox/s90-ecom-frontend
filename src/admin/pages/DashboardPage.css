@@ -1,0 +1,96 @@
+/* Admin › Dashboard. All selectors are .adm-* scoped. */
+
+/* Dashboard grids */
+
+.adm-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.adm-grid--metrics {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.adm-grid--metrics.adm-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.adm-grid--2-1 {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.adm-grid--1-1 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1599px) {
+  .adm-grid--metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1200px) {
+  .adm-grid--2-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .adm-grid--metrics.adm-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .adm-grid--1-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-grid--metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+/* Summary list (currently not rendered by any page) */
+
+.adm-summary-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-summary-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--adm-border);
+  font-size: 13.5px;
+}
+
+.adm-summary-list > div:first-child {
+  padding-top: 0;
+}
+
+.adm-summary-list > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.adm-summary-list dt {
+  color: var(--adm-text-2);
+}
+
+.adm-summary-list dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Dashboard — Recent orders rows are not interactive */
+.adm-recent-orders .adm-table tbody tr:hover {
+  background: transparent;
+}

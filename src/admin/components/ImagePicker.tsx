@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Check } from 'lucide-react'
 import { SearchInput } from './Filters'
+import './ImagePicker.css'
 
 interface ImagePickerProps {
   value: string

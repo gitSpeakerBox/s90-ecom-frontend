@@ -29,23 +29,10 @@
 
 .adm-pf .adm-field-error {
   display: block;
-  font-size: 12px;
-  color: var(--adm-danger-ink);
 }
 
 .adm-pf-section > .adm-field-error {
   margin-top: 8px;
-}
-
-.adm-pf .adm-required {
-  color: var(--adm-danger-ink);
-  margin-left: 2px;
-}
-
-.adm-pf .adm-input[aria-invalid='true'],
-.adm-pf .adm-select[aria-invalid='true'],
-.adm-pf .adm-textarea[aria-invalid='true'] {
-  border-color: var(--adm-danger-ink);
 }
 
 .adm-pf-intro {

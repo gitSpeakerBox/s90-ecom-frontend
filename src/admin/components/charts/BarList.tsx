@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import './charts.css'
+import './BarList.css'
 
 export interface BarListItem {
   key: string

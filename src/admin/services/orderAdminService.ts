@@ -2,6 +2,7 @@ import { DUMMY_ORDERS } from '../../shared/data/orders'
 import type { Order, OrderStatus } from '../../shared/types/order'
 import type { PaymentStatus } from '../types/admin'
 import { ORDER_STATUSES } from '../utils/status'
+import { createdTime } from '../../shared/utils/createdAt'
 
 /**
  * Admin adapter over the existing demo orders (src/shared/data/orders.ts).
@@ -13,8 +14,14 @@ export function listOrders(): Order[] {
   return DUMMY_ORDERS
 }
 
+/** An order's creation time: `createdAt` when set (Admin-created), else its order date. */
+export function orderCreatedTime(o: Order): number {
+  return createdTime(o.createdAt) ?? createdTime(o.date) ?? 0
+}
+
+/** Newest first by creation time; same-time orders by ID (higher = newer). */
 export function sortByDateDesc(orders: Order[]): Order[] {
-  return [...orders].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id.localeCompare(a.id)))
+  return [...orders].sort((a, b) => orderCreatedTime(b) - orderCreatedTime(a) || b.id.localeCompare(a.id))
 }
 
 /**

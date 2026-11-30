@@ -13,6 +13,7 @@ import type { Product } from '../../shared/types/product'
 import { ManagedList } from './managedList'
 import { getText, setText } from './localeTextService'
 import { slugify } from '../utils/format'
+import { createdNow } from '../../shared/utils/createdAt'
 
 /**
  * Admin adapter over the existing collection definitions
@@ -188,6 +189,7 @@ export function createCategory(input: CategoryInput): CollectionConfig {
     titleKey,
     aliases: [],
     image: input.image || undefined,
+    createdAt: createdNow(),
   }
   ALL_COLLECTION_CONFIGS.push(config)
   const item: CollectionItem = { id: slug, labelKey: titleKey, link: `/collection/${slug}`, category: config.category }

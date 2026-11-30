@@ -31,10 +31,8 @@ import { BASE_REVENUE_CURRENCY, REVENUE_CURRENCIES } from '../utils/revenueCurre
 import type { RevenueCurrency } from '../utils/revenueCurrency'
 import { formatDate, num, toISODate } from '../utils/format'
 import type { DatePreset } from '../types/admin'
-import './pages.css'
 import './SalesReportsPage.css'
 
-const PAGE_SIZE = 10
 
 export function SalesReportsPage() {
   useAdminData() // subscribe: re-render after every admin commit (e.g. order status changes)
@@ -112,7 +110,7 @@ export function SalesReportsPage() {
   ]
 
   const rows = sortRows(filtered, columns, sort)
-  const pagination = usePagination(rows, PAGE_SIZE)
+  const pagination = usePagination(rows, JSON.stringify([query, preset, custom, payment, status]))
   const viewing = viewId ? (all.find((o) => o.id === viewId) ?? null) : null
   const resetPage = <V,>(setter: (v: V) => void) => (v: V) => {
     setter(v)
@@ -238,7 +236,7 @@ export function SalesReportsPage() {
             empty={<EmptyState icon={ReceiptText} title="No orders match" text="Change the search, date range or filters to see orders." />}
           />
         </div>
-        {filtered.length > 0 && <Pagination state={pagination} noun="orders" showPageSize={false} showPageCount />}
+        {filtered.length > 0 && <Pagination state={pagination} noun="orders" showPageCount />}
       </Card>
 
       <Dialog

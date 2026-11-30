@@ -17,7 +17,6 @@ import { usePagination } from '../hooks/usePagination'
 import { SIGN_IN_LABELS, listCustomers, listStaff, setCustomerBlocked } from '../services/userAdminService'
 import type { AdminCustomer } from '../services/userAdminService'
 import { includesText, initials } from '../utils/format'
-import './pages.css'
 import './UsersPage.css'
 
 type Tab = 'customers' | 'staff'
@@ -129,7 +128,7 @@ export function UsersPage() {
     return sortRows(rows, columns, sort)
   })()
 
-  const pagination = usePagination(filtered, 10)
+  const pagination = usePagination(filtered, JSON.stringify([tab, query, source]))
 
   return (
     <div className="adm-stack">

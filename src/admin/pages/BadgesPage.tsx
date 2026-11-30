@@ -25,13 +25,13 @@ import {
   validateBadge,
 } from '../../shared/services/badgeService'
 import type { BadgeInput } from '../../shared/services/badgeService'
-import type { Column } from '../utils/table'
+import { sortRows } from '../utils/table'
+import type { Column, SortState } from '../utils/table'
+import { newestFirst } from '../../shared/utils/createdAt'
 import { includesText, money, num } from '../utils/format'
-import './pages.css'
 import './BadgesPage.css'
 
 /** Fixed page size of the badge listing. */
-const BADGES_PER_PAGE = 5
 
 /** Listing type filter: both types, or one of them. */
 type TypeFilter = 'all' | BadgeType
@@ -85,6 +85,7 @@ export function BadgesPage() {
   const [params, setParams] = useSearchParams()
   const typeFilter = typeFromParams(params)
   const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<SortState | null>(null)
   const [form, setForm] = useState<{ open: boolean; badge: BadgeDefinition | null }>({ open: false, badge: null })
   const [confirm, setConfirm] = useState<BadgeDefinition | null>(null)
 
@@ -105,9 +106,6 @@ export function BadgesPage() {
   const rows = all.filter(
     (b) => (typeFilter === 'all' || b.type === typeFilter) && includesText([b.name, arabicName(b), b.type], query)
   )
-  // 5 badges per page, over the current type's filtered list only.
-  const pagination = usePagination(rows, BADGES_PER_PAGE)
-
   /** Search and type changes start again from page 1. */
   const changeQuery = (next: string) => {
     setQuery(next)
@@ -207,6 +205,10 @@ export function BadgesPage() {
     },
   ]
 
+  // Newest first (creation date) unless a column sort is chosen; the whole list is sorted, then paged.
+  const sorted = sort ? sortRows(rows, columns, sort) : newestFirst(rows, (b) => b.createdAt)
+  const pagination = usePagination(sorted, JSON.stringify([typeFilter, query]))
+
   const noSponsorsYet = typeFilter === 'Sponsor Badge' && countOf('Sponsor Badge') === 0 && !query
 
   return (
@@ -260,11 +262,13 @@ export function BadgesPage() {
               columns={columns}
               rows={pagination.pageItems}
               rowKey={(b) => b.id}
+              sortState={sort}
+              onSortChange={setSort}
               empty={<EmptyState icon={Award} title="No badges match" text="Adjust the search or type filter, or add a new badge." />}
             />
           </div>
         )}
-        {!noSponsorsYet && <Pagination state={pagination} noun="badges" showPageSize={false} showPageCount />}
+        {!noSponsorsYet && <Pagination state={pagination} noun="badges" showPageCount />}
       </Card>
 
       <Dialog

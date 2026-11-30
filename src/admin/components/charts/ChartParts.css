@@ -1,0 +1,86 @@
+/* Admin › charts — shared chart wrapper, tooltip and legend (ChartParts). */
+
+.adm-chart {
+  width: 100%;
+  min-width: 0;
+}
+
+.adm-chart .recharts-surface:focus,
+.adm-chart .recharts-wrapper:focus {
+  outline: none;
+}
+
+.adm-chart-tooltip {
+  min-width: 160px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid var(--adm-border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.1);
+  font-family: var(--adm-font);
+  font-size: 12.5px;
+  color: var(--adm-text);
+}
+
+.adm-chart-tooltip__label {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.adm-chart-tooltip__row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.7;
+}
+
+.adm-chart-tooltip__key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.adm-chart-tooltip__name {
+  color: var(--adm-text-2);
+}
+
+.adm-chart-tooltip__value {
+  font-weight: 600;
+}
+
+.adm-chart-tooltip__footer {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--adm-border);
+  color: var(--adm-text-3);
+}
+
+.adm-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--adm-text-2);
+}
+
+.adm-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.adm-chart-legend__key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.adm-chart-legend__value {
+  color: var(--adm-text);
+  font-weight: 600;
+}

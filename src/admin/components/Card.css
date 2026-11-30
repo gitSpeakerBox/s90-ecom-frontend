@@ -1,0 +1,45 @@
+/* Admin › Card. */
+
+.adm-card {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius-lg);
+  box-shadow: var(--adm-shadow-sm);
+  min-width: 0;
+}
+
+.adm-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 0;
+  flex-wrap: wrap;
+}
+
+.adm-card__title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.adm-card__subtitle {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--adm-text-3);
+}
+
+.adm-card__body {
+  padding: 16px 20px 20px;
+}
+
+.adm-card__body--flush {
+  padding: 12px 0 0;
+}
+
+.adm-card__footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--adm-border);
+  font-size: 12px;
+  color: var(--adm-text-3);
+}

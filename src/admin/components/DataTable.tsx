@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { sortRows } from '../utils/table'
 import type { Column, SortState } from '../utils/table'
+import './DataTable.css'
 
 interface DataTableProps<T> {
   columns: Column<T>[]

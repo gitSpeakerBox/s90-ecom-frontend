@@ -1,0 +1,111 @@
+/* Admin › Dialog — modal and drawer shell. (Dialog content helpers are shared: styles/admin.css.) */
+
+.adm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(17, 17, 17, 0.42);
+  display: flex;
+  animation: adm-fade 160ms ease;
+}
+
+.adm-overlay--center {
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.adm-overlay--right {
+  justify-content: flex-end;
+}
+
+.adm-modal {
+  width: 100%;
+  max-width: 720px;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: var(--adm-surface);
+  border-radius: var(--adm-radius-lg);
+  box-shadow: var(--adm-shadow-lg);
+  animation: adm-rise 180ms ease;
+}
+
+.adm-modal--sm {
+  max-width: 480px;
+}
+
+.adm-drawer {
+  width: min(520px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--adm-surface);
+  box-shadow: var(--adm-shadow-lg);
+  animation: adm-slide 200ms ease;
+}
+
+.adm-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-dialog__title {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.adm-dialog__subtitle {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--adm-text-3);
+}
+
+.adm-dialog__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.adm-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--adm-border);
+  background: var(--adm-surface-2);
+  border-radius: 0 0 var(--adm-radius-lg) var(--adm-radius-lg);
+}
+
+.adm-drawer .adm-dialog__footer {
+  border-radius: 0;
+}
+
+@media (max-width: 760px) {
+  .adm-overlay--center {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .adm-modal {
+    max-height: 92vh;
+    border-radius: var(--adm-radius-lg) var(--adm-radius-lg) 0 0;
+  }
+
+  .adm-dialog__footer {
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-overlay,
+  .adm-modal,
+  .adm-drawer {
+    animation: none;
+  }
+}

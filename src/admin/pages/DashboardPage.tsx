@@ -41,7 +41,7 @@ import type { RevenueCurrency } from '../utils/revenueCurrency'
 import type { DatePreset } from '../types/admin'
 import type { Order } from '../../shared/types/order'
 import { adminPath } from '../routes/navConfig'
-import './pages.css'
+import './DashboardPage.css'
 
 /** Number of orders shown in the Recent orders table (newest first). */
 const RECENT_ORDERS_LIMIT = 5

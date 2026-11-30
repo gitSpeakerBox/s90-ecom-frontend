@@ -10,6 +10,7 @@ import { ResultCount, SearchInput, SelectFilter } from '../components/Filters'
 import { DataTable } from '../components/DataTable'
 import { sortRows } from '../utils/table'
 import type { Column } from '../utils/table'
+import { newestFirst } from '../../shared/utils/createdAt'
 import { Pagination } from '../components/Pagination'
 import { EmptyState } from '../components/EmptyState'
 import { Badge } from '../components/StatusBadge'
@@ -30,7 +31,6 @@ import {
 import type { CategoryInput, CollectionView } from '../services/collectionAdminService'
 import { adminPath } from '../routes/navConfig'
 import { includesText, num } from '../utils/format'
-import './pages.css'
 import './CollectionsPage.css'
 
 export function CollectionsPage() {
@@ -119,10 +119,11 @@ export function CollectionsPage() {
       if (type !== 'all' && c.config.type !== type) return false
       return includesText([c.name, c.nameAr, c.config.slug, ...(c.config.aliases ?? [])], query)
     })
-    return sortRows(rows, columns, sort)
+    // Newest first (creation date) unless a column sort is chosen; sorted before paging.
+    return sort ? sortRows(rows, columns, sort) : newestFirst(rows, (c) => c.config.createdAt)
   })()
 
-  const pagination = usePagination(filtered, 10)
+  const pagination = usePagination(filtered, JSON.stringify([query, type]))
   const activeCount = all.filter((c) => c.active).length
 
   return (

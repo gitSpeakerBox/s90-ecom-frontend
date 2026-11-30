@@ -32,6 +32,8 @@ export interface BadgeDefinition {
   active: boolean
   /** True for the badges that already existed in the catalog data. */
   builtIn: boolean
+  /** When the record was created in the Admin (ISO 8601). Unset for catalog / demo records. */
+  createdAt?: string
 }
 
 /**

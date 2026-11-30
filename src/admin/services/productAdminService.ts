@@ -23,6 +23,7 @@ import { JERSEY_OPTION_PRICES } from '../../user/constants/jerseyOptions'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
 import { collectionName } from './collectionAdminService'
 import { slugify } from '../utils/format'
+import { createdNow } from '../../shared/utils/createdAt'
 
 /**
  * Admin adapter over the existing catalog (src/shared/data/products).
@@ -431,6 +432,7 @@ export function createProduct(v: ProductFormValues): Product {
     reviewCount: 0,
     isFeatured: false,
     featured: false,
+    createdAt: createdNow(),
   }
   const product: Product =
     type === 'jersey'

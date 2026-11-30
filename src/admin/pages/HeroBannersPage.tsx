@@ -5,7 +5,11 @@ import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
 import { Dialog } from '../components/Dialog'
 import { DataTable } from '../components/DataTable'
-import type { Column } from '../utils/table'
+import { sortRows } from '../utils/table'
+import type { Column, SortState } from '../utils/table'
+import { newestFirst } from '../../shared/utils/createdAt'
+import { Pagination } from '../components/Pagination'
+import { usePagination } from '../hooks/usePagination'
 import { EmptyState } from '../components/EmptyState'
 import { Badge } from '../components/StatusBadge'
 import { Toggle } from '../components/Toggle'
@@ -24,7 +28,6 @@ import {
   validateHeroBanner,
 } from '../services/bannerAdminService'
 import type { HeroBannerInput, HeroBannerView } from '../services/bannerAdminService'
-import './pages.css'
 import './HeroBannersPage.css'
 
 export function HeroBannersPage() {
@@ -32,6 +35,7 @@ export function HeroBannersPage() {
   const [form, setForm] = useState<{ open: boolean; row: HeroBannerView | null }>({ open: false, row: null })
   const [confirm, setConfirm] = useState<HeroBannerView | null>(null)
 
+  const [sort, setSort] = useState<SortState | null>(null)
   const rows = listHeroBanners()
 
   const columns: Column<HeroBannerView>[] = [
@@ -101,6 +105,10 @@ export function HeroBannersPage() {
     },
   ]
 
+  // Newest first (creation date) unless a column sort is chosen; the whole list is sorted, then paged.
+  const sorted = sort ? sortRows(rows, columns, sort) : newestFirst(rows, (r) => r.slide.createdAt)
+  const pagination = usePagination(sorted, '')
+
   return (
     <div className="adm-stack">
       <PageHeader
@@ -118,11 +126,14 @@ export function HeroBannersPage() {
           <DataTable
             caption="Hero banners"
             columns={columns}
-            rows={rows}
+            rows={pagination.pageItems}
             rowKey={(r) => r.key}
+            sortState={sort}
+            onSortChange={setSort}
             empty={<EmptyState icon={GalleryHorizontalEnd} title="No hero banners" text="Add a hero banner to show it on the storefront." />}
           />
         </div>
+        <Pagination state={pagination} noun="banners" showPageCount />
       </Card>
 
       <Dialog

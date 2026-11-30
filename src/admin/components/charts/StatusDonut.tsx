@@ -3,6 +3,7 @@ import type { OrderStatus } from '../../../shared/types/order'
 import { ORDER_STATUS_META } from '../../utils/status'
 import { num, pct } from '../../utils/format'
 import { ChartDataTable, ChartTooltip } from './ChartParts'
+import './StatusDonut.css'
 
 interface StatusDonutProps {
   data: { status: OrderStatus; count: number }[]
