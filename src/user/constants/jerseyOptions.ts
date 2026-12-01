@@ -15,3 +15,11 @@ export const JERSEY_OPTION_PRICES = {
 } as const
 
 export type JerseyVersion = 'stadium' | 'authentic'
+
+/**
+ * Competition badges customers can add to a jersey (each at
+ * JERSEY_OPTION_PRICES.competitionBadge). The sample names were removed; this
+ * list is filled from the backend / Admin once real badges are configured.
+ * The product page hides the badge selector while it is empty.
+ */
+export const COMPETITION_BADGE_OPTIONS: string[] = []

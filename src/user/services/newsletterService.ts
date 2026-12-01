@@ -5,8 +5,8 @@ export interface NewsletterSubscriptionResult {
 }
 
 /**
- * Service function stub for newsletter subscription.
- * Performs client-side validation and returns a simulated response.
+ * Newsletter subscription. Validates the email on the client; the actual
+ * subscription will be sent to the backend once it is connected.
  */
 export const subscribeToNewsletter = async (
   email: string
@@ -31,11 +31,12 @@ export const subscribeToNewsletter = async (
     }
   }
 
-  // Stub simulating successful subscription (no backend call yet)
+  // Integration point for the newsletter API. Nothing is connected yet, so the
+  // subscription is not recorded and no success is reported.
   return {
-    success: true,
-    message: 'Thank you for subscribing to our newsletter!',
-    messageKey: 'footer.newsletterSuccess',
+    success: false,
+    message: 'Newsletter sign-up is not available yet. Please try again later.',
+    messageKey: 'footer.newsletterUnavailable',
   }
 }
 

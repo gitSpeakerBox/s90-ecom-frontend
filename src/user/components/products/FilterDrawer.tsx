@@ -6,6 +6,7 @@ import type { ProductFilterOptions } from '../../services/productService'
 import {
   JERSEY_FILTER_CONFIG,
   SHOE_FILTER_CONFIG,
+  catalogFilterSections,
   computeOptionCounts,
 } from './filterConfig'
 import type { FilterSectionConfig } from './filterConfig'
@@ -57,8 +58,11 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   triggerButtonRef,
 }) => {
   const { t, currency } = useLocale()
-  const sections: FilterSectionConfig[] =
-    pageType === 'jersey' ? JERSEY_FILTER_CONFIG : SHOE_FILTER_CONFIG
+  const sections: FilterSectionConfig[] = catalogFilterSections(
+    pageType === 'jersey' ? JERSEY_FILTER_CONFIG : SHOE_FILTER_CONFIG,
+    products,
+    pageType
+  )
 
   // Price range bounds based on page type
   const defaultMinPrice = pageType === 'jersey' ? 200 : 300

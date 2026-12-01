@@ -30,7 +30,7 @@ import { formatPrice } from '../../../shared/utils/formatters'
 import { ProductCard } from '../../components/products/ProductCard'
 import type { JerseyProduct, ShoeProduct } from '../../../shared/types/product'
 import { visibleBadgesFor, visibleSponsorsFor } from '../../../shared/services/badgeService'
-import { JERSEY_OPTION_PRICES } from '../../constants/jerseyOptions'
+import { COMPETITION_BADGE_OPTIONS, JERSEY_OPTION_PRICES } from '../../constants/jerseyOptions'
 import { allowsNameNumber, isSizeAvailable, shortsOptionFor } from '../../../shared/services/productOptions'
 import './ProductDetailPlaceholder.css'
 
@@ -42,7 +42,7 @@ const {
 } = JERSEY_OPTION_PRICES
 
 export const ProductDetailPlaceholder: React.FC = () => {
-  const { t, language, currency } = useLocale()
+  const { t, language, currency, country } = useLocale()
   const { slug = '' } = useParams<{ slug: string }>()
   const { addToCart } = useCart()
   const { openCartDrawer } = useCartDrawer()
@@ -66,24 +66,9 @@ export const ProductDetailPlaceholder: React.FC = () => {
     if (product?.images && product.images.length > 0) {
       list.push(...product.images)
     }
-    // If only 1 image exists, generate tasteful detail angles from existing assets so thumbnails are rich like reference
+    // No images yet: one neutral placeholder (other products' photos are never borrowed).
     if (list.length === 0) {
       list.push(isJersey ? '/images/hero-jerseys-1.png' : '/images/products/shoes/shoes1.png')
-    } else if (list.length === 1 && isJersey) {
-      const alternates = [
-        '/images/products/jerseys/jersey1.png',
-        '/images/products/jerseys/jersey2.png',
-        '/images/products/jerseys/jersey4.png',
-        '/images/products/jerseys/jersey6.png',
-      ].filter((img) => img !== list[0])
-      list.push(...alternates.slice(0, 5))
-    } else if (list.length === 1 && !isJersey) {
-      const alternates = [
-        '/images/products/shoes/shoes2.png',
-        '/images/products/shoes/shoes3.png',
-        '/images/products/shoes/shoes4.png',
-      ].filter((img) => img !== list[0])
-      list.push(...alternates.slice(0, 3))
     }
     return list
   }, [product, isJersey])
@@ -351,11 +336,18 @@ export const ProductDetailPlaceholder: React.FC = () => {
         {expandedSections.reviews && (
           <div className="accordion-body">
             <div className="reviews-rating-banner">
-              <span className="reviews-stars">★★★★★</span>
-              <span className="reviews-score">{product?.rating || '4.9'} / 5</span>
-              <span className="reviews-count">({product?.reviewCount || 142} verified reviews)</span>
+              {product?.reviewCount ? (
+                <>
+                  <span className="reviews-stars">★★★★★</span>
+                  <span className="reviews-score">{product.rating} / 5</span>
+                  <span className="reviews-count">
+                    ({t('productDetail.reviewCount', { count: product.reviewCount, defaultValue: '{{count}} reviews' })})
+                  </span>
+                </>
+              ) : (
+                <span className="reviews-count">{t('productDetail.noReviews', { defaultValue: 'No reviews yet' })}</span>
+              )}
             </div>
-            <p>{t('productDetail.reviewsSummary')}</p>
           </div>
         )}
       </div>
@@ -457,11 +449,13 @@ export const ProductDetailPlaceholder: React.FC = () => {
     return shoeProduct?.construction?.upperMaterial || 'Handcrafted Collection'
   }, [isJersey, product, jerseyProduct, shoeProduct])
 
-  // Dynamic delivery dates with short format (Nov 12 – Nov 17), omitting year if same year
+  // Estimated delivery from the selected country's delivery time (e.g. "7-12 days").
+  const [today] = useState(() => new Date())
   const deliveryRange = useMemo(() => {
-    // Delivery window: 2026-11-12 to 2026-11-17
-    const startDate = new Date(2026, 10, 12)
-    const endDate = new Date(2026, 10, 17)
+    const days = /(\d+)\s*[-–]\s*(\d+)/.exec(country?.deliveryDays ?? '')
+    if (!days) return null
+    const startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + Number(days[1]))
+    const endDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + Number(days[2]))
     const isSameYear = startDate.getFullYear() === endDate.getFullYear()
 
     const options: Intl.DateTimeFormatOptions = {
@@ -471,14 +465,11 @@ export const ProductDetailPlaceholder: React.FC = () => {
     }
 
     const locale = language === 'ar' ? 'ar' : 'en-US'
-    const startFormatted = new Intl.DateTimeFormat(locale, options).format(startDate)
-    const endFormatted = new Intl.DateTimeFormat(locale, options).format(endDate)
-
     return {
-      start: startFormatted,
-      end: endFormatted,
+      start: new Intl.DateTimeFormat(locale, options).format(startDate),
+      end: new Intl.DateTimeFormat(locale, options).format(endDate),
     }
-  }, [language])
+  }, [language, country, today])
 
   if (!rawProduct || !product) {
     return (
@@ -624,15 +615,17 @@ export const ProductDetailPlaceholder: React.FC = () => {
           <p className="product-subtitle">{subtitle}</p>
 
           {/* Estimated Delivery pill */}
-          <div className="estimated-delivery-pill">
-            <Truck size={14} className="delivery-icon" />
-            <span className="delivery-text">
-              {t('productDetail.estimatedDelivery', {
-                start: deliveryRange.start,
-                end: deliveryRange.end,
-              })}
-            </span>
-          </div>
+          {deliveryRange && (
+            <div className="estimated-delivery-pill">
+              <Truck size={14} className="delivery-icon" />
+              <span className="delivery-text">
+                {t('productDetail.estimatedDelivery', {
+                  start: deliveryRange.start,
+                  end: deliveryRange.end,
+                })}
+              </span>
+            </div>
+          )}
 
           {/* Options: Style Selection (Stadium vs Authentic) */}
           {isJersey && (
@@ -669,14 +662,14 @@ export const ProductDetailPlaceholder: React.FC = () => {
             </div>
           )}
 
-          {/* Options: Select Badges */}
-          {isJersey && (
+          {/* Options: Select Badges (shown once competition badges are configured) */}
+          {isJersey && COMPETITION_BADGE_OPTIONS.length > 0 && (
             <div className="option-section">
               <div className="option-label-row">
                 <span className="option-label">{t('productDetail.selectBadges')}</span>
               </div>
               <div className="badge-options-row">
-                {['UEFA CHAMPIONS LEAGUE', 'PREMIER LEAGUE'].map((badgeName) => {
+                {COMPETITION_BADGE_OPTIONS.map((badgeName) => {
                   const isChecked = selectedBadges.includes(badgeName)
                   return (
                     <button

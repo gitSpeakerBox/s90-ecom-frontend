@@ -51,19 +51,7 @@ export const JERSEY_FILTER_CONFIG: FilterSectionConfig[] = [
     id: 'team',
     label: 'TEAM',
     type: 'checkbox',
-    options: [
-      { label: 'Real Madrid', value: 'Real Madrid' },
-      { label: 'Barcelona', value: 'Barcelona' },
-      { label: 'Manchester United', value: 'Manchester United' },
-      { label: 'PSG', value: 'PSG' },
-      { label: 'Inter Miami', value: 'Inter Miami' },
-      { label: 'Al Nassr', value: 'Al Nassr' },
-      { label: 'Germany', value: 'Germany' },
-      { label: 'AC Milan', value: 'AC Milan' },
-      { label: 'Apex Athletic Club', value: 'Apex Athletic Club' },
-      { label: 'Atlas Lions', value: 'Atlas Lions' },
-      { label: 'Continental', value: 'Continental' },
-    ],
+    options: [], // filled from the loaded products (catalogFilterSections)
   },
   {
     id: 'season',
@@ -163,19 +151,7 @@ export const SHOE_FILTER_CONFIG: FilterSectionConfig[] = [
     id: 'brand',
     label: 'BRAND',
     type: 'checkbox',
-    options: [
-      { label: 'Saint Laurent', value: 'Saint Laurent' },
-      { label: 'Gucci', value: 'Gucci' },
-      { label: 'Balenciaga', value: 'Balenciaga' },
-      { label: "Tod's", value: "Tod's" },
-      { label: 'Clarks', value: 'Clarks' },
-      { label: 'New Balance', value: 'New Balance' },
-      { label: 'Birkenstock', value: 'Birkenstock' },
-      { label: 'Aurelius London', value: 'Aurelius London' },
-      { label: 'Monaco Footwear', value: 'Monaco Footwear' },
-      { label: 'Solestride Footwear', value: 'Solestride Footwear' },
-      { label: 'Veluto & Co.', value: 'Veluto & Co.' },
-    ],
+    options: [], // filled from the loaded products (catalogFilterSections)
   },
   {
     id: 'price',
@@ -297,3 +273,29 @@ export function computeOptionCounts(
   )
 }
 
+/**
+ * Team (jerseys) and brand (shoes) options come from the products actually
+ * loaded, not from a fixed list, so they always match the catalog. Checkbox
+ * sections without any option are left out.
+ */
+export function catalogFilterSections(
+  sections: FilterSectionConfig[],
+  products: Product[],
+  pageType: 'jersey' | 'shoe'
+): FilterSectionConfig[] {
+  const valuesOf = (pick: (p: Product) => string | undefined) =>
+    Array.from(new Set(products.map(pick).map((v) => v?.trim()).filter((v): v is string => Boolean(v)))).sort((a, b) =>
+      a.localeCompare(b)
+    )
+  return sections
+    .map((section) => {
+      if (pageType === 'jersey' && section.id === 'team') {
+        return { ...section, options: valuesOf((p) => (p.productType === 'jersey' ? p.team || p.brandOrTeam : undefined)).map((v) => ({ label: v, value: v })) }
+      }
+      if (pageType === 'shoe' && section.id === 'brand') {
+        return { ...section, options: valuesOf((p) => p.brand || p.brandOrTeam).map((v) => ({ label: v, value: v })) }
+      }
+      return section
+    })
+    .filter((section) => section.type !== 'checkbox' || (section.options?.length ?? 0) > 0)
+}

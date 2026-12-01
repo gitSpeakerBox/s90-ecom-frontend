@@ -675,15 +675,6 @@ export const Login: React.FC = () => {
                     </button>
                   )}
 
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      color: '#a1a1aa',
-                      fontFamily: 'monospace',
-                    }}
-                  >
-                    {t('auth.otpTestHint', { defaultValue: 'Test code: 123456' })}
-                  </span>
                 </div>
               </div>
             )}

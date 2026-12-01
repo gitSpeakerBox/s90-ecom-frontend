@@ -817,6 +817,9 @@ export const CollectionSubBanner: React.FC<CollectionSubBannerProps> = ({
     )
   }
 
+  // No cards (e.g. no categories yet): render nothing rather than an empty carousel.
+  if (items.length === 0) return null
+
   return (
     <section
       className="collection-sub-banner-section"

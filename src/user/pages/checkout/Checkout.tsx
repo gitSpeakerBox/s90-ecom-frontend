@@ -1,4 +1,4 @@
-import React, { useState, useId } from 'react'
+import React, { useState, useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ChevronRight,
@@ -26,6 +26,7 @@ import mastercardLogo from '../../assets/payment/mastercard.svg'
 import applePayLogo from '../../assets/payment/apple-pay.svg'
 import tabbyLogo from '../../assets/payment/tabby.svg'
 import tamaraLogo from '../../assets/payment/tamara.svg'
+import { placeOrder } from '../../services/orderService'
 import './Checkout.css'
 
 export const Checkout: React.FC = () => {
@@ -106,6 +107,9 @@ export const Checkout: React.FC = () => {
 
   // ── Order Submission & Completion State ───────────────────────────────────
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [orderError, setOrderError] = useState<string | null>(null)
+  // Synchronous guard: a second click before re-render never sends a second order.
+  const orderInFlight = useRef(false)
   const [submittedOrder, setSubmittedOrder] = useState<{
     orderId: string
     date: string
@@ -317,7 +321,7 @@ export const Checkout: React.FC = () => {
 
   // ── Payment Submission Handler ────────────────────────────────────────────
 
-  const handleCompleteOrder = (e: React.FormEvent) => {
+  const handleCompleteOrder = async (e: React.FormEvent) => {
     e.preventDefault()
 
     // Enforce full sequential validation before allowing payment
@@ -343,35 +347,64 @@ export const Checkout: React.FC = () => {
       return
     }
 
-    if (items.length === 0) return
+    if (items.length === 0 || orderInFlight.current) return
 
+    // One order per click: ignore repeat clicks while a request is running.
+    orderInFlight.current = true
     setIsSubmitting(true)
+    setOrderError(null)
 
-    // Simulate safe encrypted handoff to Nomod hosted gateway
-    setTimeout(() => {
-      const orderNumber = `S90-${Math.floor(100000 + Math.random() * 900000)}`
-      const orderSummaryRecord = {
-        orderId: orderNumber,
+    try {
+      // The backend prices, saves and numbers the order; the cart is only
+      // emptied and the success screen only shown once it confirms.
+      const placed = await placeOrder({
+        contact: { email: email.trim(), phone: `${dialCode} ${phone.trim()}` },
+        shippingAddress: {
+          fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+          street: streetAddress.trim(),
+          city: cityDistrict.trim(),
+          region: municipality,
+          country: selectedCountryName,
+          postalCode: postalCode.trim(),
+          phone: `${dialCode} ${phone.trim()}`,
+        },
+        items: items.map((item) => ({
+          productSlug: item.productSlug,
+          size: String(item.size ?? ''),
+          quantity: item.quantity || 1,
+          ...(item.options?.length ? { options: item.options } : {}),
+        })),
+        ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
+      })
+      setSubmittedOrder({
+        orderId: placed.id,
         date: new Date().toLocaleDateString(language === 'ar' ? 'ar-QA' : 'en-US', {
           year: 'numeric',
           month: 'short',
           day: 'numeric',
         }),
-        total: calculatedTotals.finalTotal,
+        total: placed.total,
         currency,
         contactEmail: email.trim(),
         contactPhone: `${dialCode} ${phone.trim()}`,
         recipientName: `${firstName.trim()} ${lastName.trim()}`,
         deliveryAddress: `${streetAddress.trim()}, ${cityDistrict.trim()}, ${municipality.trim()}, ${selectedCountryName} (${postalCode.trim()})`,
         itemCount: cartCount,
-      }
-
-      setSubmittedOrder(orderSummaryRecord)
+      })
       clearCart()
-      setIsSubmitting(false)
       window.scrollTo({ top: 60, behavior: 'smooth' })
-    }, 1200)
+    } catch {
+      setOrderError(
+        t('checkout.orderUnavailable', {
+          defaultValue: 'Online ordering is not available yet. Your cart has been kept.',
+        })
+      )
+    } finally {
+      orderInFlight.current = false
+      setIsSubmitting(false)
+    }
   }
+
 
   // Formatted button total string, e.g. "AED 496" or "QAR 496"
   const buttonTotalAmount = calculatedTotals.finalTotal
@@ -397,7 +430,7 @@ export const Checkout: React.FC = () => {
           <p className="checkout-success-message">
             {t('checkout.orderSuccessMessage', {
               defaultValue:
-                'Thank you for your order. We have received your payment via Nomod secure checkout.',
+                'Thank you for your order. We have received it and will keep you updated by email.',
             })}
           </p>
 
@@ -410,7 +443,7 @@ export const Checkout: React.FC = () => {
             </div>
             <div className="checkout-ref-row">
               <span className="checkout-ref-label">
-                {t('cart.total', { defaultValue: 'Total Paid' })}
+                {t('cart.total', { defaultValue: 'Total' })}
               </span>
               <span className="checkout-ref-total">
                 {formatPrice(submittedOrder.total, language, submittedOrder.currency)}
@@ -1308,6 +1341,13 @@ export const Checkout: React.FC = () => {
                         </span>
                       </div>
                     </div>
+
+                    {orderError && (
+                      <div className="checkout-field-error" role="alert">
+                        <AlertCircle size={13} />
+                        <span>{orderError}</span>
+                      </div>
+                    )}
 
                     {/* Prominent COMPLETE ORDER & PAY Button matching Screenshot 2 */}
                     <button

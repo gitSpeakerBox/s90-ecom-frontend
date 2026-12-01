@@ -304,8 +304,6 @@ export async function placeManualOrder(input: ManualOrderInput, now = new Date()
   if (saving) throw new ManualOrderError('An order is already being created. Please wait.')
   saving = true
   try {
-    // Simulated network latency, like the storefront checkout handoff.
-    await new Promise((r) => setTimeout(r, 450))
     const errors = validateManualOrder(input)
     if (hasErrors(errors)) {
       const first = Object.values(errors.lines ?? {})[0] ?? Object.values(errors).find((v) => typeof v === 'string')

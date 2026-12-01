@@ -13,17 +13,14 @@
  * - Sponsor Badges show as logos (visibleSponsorsFor).
  * Inactive badges stay attached to products but are never shown.
  *
- * Seeded from the badge names already in the catalog. Everything lives in
- * memory for the session (no backend yet), like the other Admin catalog edits.
+ * Starts empty (no sample badges). Everything lives in memory for the
+ * session (no backend yet), like the other Admin catalog edits.
  */
 
 import { allProducts } from '../data/products'
-import type { BuiltInProductBadge, Product } from '../types/product'
+import type { Product } from '../types/product'
 import type { BadgeDefinition, BadgeType, SponsorBadge } from '../types/badge'
 import { createdNow } from '../utils/createdAt'
-
-/** Built-in badge names, in the order of the ProductBadge type. */
-const BUILT_IN: BuiltInProductBadge[] = ['New Arrival', 'Best Seller', 'Sale', 'Featured', 'Limited Edition', 'Trending']
 
 /** The two badge types — the only options of the Add / Edit Badge form. */
 export const BADGE_TYPES: BadgeType[] = ['Normal Badge', 'Sponsor Badge']
@@ -35,27 +32,8 @@ function slug(value: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-function seedBadges(): BadgeDefinition[] {
-  const names: string[] = [...BUILT_IN]
-  // Include any other badge names already present in the catalog data.
-  for (const p of allProducts) for (const b of p.badges) if (!names.includes(b)) names.push(b)
-  return names.map((name) => ({
-    id: `badge-${slug(name)}`,
-    name,
-    // Empty until edited: the storefront keeps its existing Arabic translation.
-    nameAr: '',
-    // The catalog data has no badge prices or images.
-    price: 0,
-    type: 'Normal Badge',
-    image: '',
-    label: { en: '', ar: '' },
-    style: 'light',
-    active: true,
-    builtIn: (BUILT_IN as string[]).includes(name),
-  }))
-}
-
-const badges: BadgeDefinition[] = seedBadges()
+// No sample badges: badges (Normal and Sponsor) are created in Admin › Badges / loaded from the backend.
+const badges: BadgeDefinition[] = []
 
 /* ─────────────────────────────── Queries ─────────────────────────────── */
 

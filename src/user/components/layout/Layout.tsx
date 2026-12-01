@@ -1,15 +1,23 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { Header } from './Header'
 import { Footer } from './Footer'
+import { getJerseysPageHeroSlides, getLandingHeroSlides, getShoesPageHeroSlides } from '../../services/landingService'
 import './Layout.css'
 
-const HERO_ROUTES = new Set(['/', '/jerseys', '/shoes'])
+/** Pages that open with a full-width hero slider, and where their slides come from. */
+const HERO_ROUTES: Record<string, () => unknown[]> = {
+  '/': getLandingHeroSlides,
+  '/jerseys': getJerseysPageHeroSlides,
+  '/shoes': getShoesPageHeroSlides,
+}
 const AUTH_ROUTES = new Set(['/login', '/signup', '/forgot-password', '/register'])
 
 export const Layout = () => {
   const location = useLocation()
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/'
-  const hasHero = HERO_ROUTES.has(normalizedPath)
+  // The transparent header overlays the hero only when the page actually has
+  // hero slides; with none (e.g. no banners yet) it stays solid and readable.
+  const hasHero = (HERO_ROUTES[normalizedPath]?.().length ?? 0) > 0
   const isAuthPage = AUTH_ROUTES.has(normalizedPath)
 
   return (

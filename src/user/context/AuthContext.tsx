@@ -7,7 +7,7 @@ import {
   useCallback,
   type ReactNode,
 } from 'react'
-import { authService, type AuthUser } from '../services/authService'
+import { authService, type AuthUser, type OtpRequestResult } from '../services/authService'
 import { isAccountBlocked, subscribeAccountAccess } from '../../shared/services/accountAccess'
 
 export interface User {
@@ -23,7 +23,6 @@ export interface User {
 
 export interface AuthContextType {
   user: User | null
-  login: (name?: string, email?: string) => void
   logout: () => void
   loginWithEmail: (email: string, password: string) => Promise<User>
   loginWithPhone: (dialCode: string, phone: string, otp: string) => Promise<User>
@@ -38,7 +37,7 @@ export interface AuthContextType {
     password: string
   }) => Promise<User>
   sendPasswordResetEmail: (email: string) => Promise<{ success: boolean; message: string }>
-  sendPasswordResetPhoneOtp: (dialCode: string, phone: string) => Promise<{ success: boolean; message: string }>
+  sendPasswordResetPhoneOtp: (dialCode: string, phone: string) => Promise<OtpRequestResult>
   verifyPasswordResetPhoneOtp: (
     dialCode: string,
     phone: string,
@@ -54,25 +53,23 @@ export interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-const STORAGE_KEY_AUTH = 's90_mock_user'
+/** Key used by the removed simulated sign-in; cleared so no stale "session" is kept. */
+const LEGACY_SESSION_KEY = 's90_mock_user'
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(() => {
+  // No session is restored from browser storage: a signed-in user only comes
+  // from a successful authService call (the backend, once connected).
+  const [user, setUser] = useState<User | null>(null)
+
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_AUTH)
-      if (saved) {
-        const parsed: User = JSON.parse(saved)
-        // A saved session for an account blocked in Admin › Users is not restored.
-        return isAccountBlocked(parsed.id) ? null : parsed
-      }
+      localStorage.removeItem(LEGACY_SESSION_KEY)
     } catch {
       // ignore
     }
-    return null
-  })
+  }, [])
 
-  // End the session immediately if the signed-in account gets blocked
-  // (same tab or another tab via the storage event).
+  // End the session immediately if the signed-in account gets blocked.
   useEffect(
     () =>
       subscribeAccountAccess(() => {
@@ -80,19 +77,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }),
     []
   )
-
-  useEffect(() => {
-    try {
-      if (user) {
-        // Only persist public user identity, never credentials or sensitive tokens
-        localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(user))
-      } else {
-        localStorage.removeItem(STORAGE_KEY_AUTH)
-      }
-    } catch {
-      // ignore
-    }
-  }, [user])
 
   const mapAuthUser = (authUser: AuthUser): User => ({
     id: authUser.id,
@@ -104,11 +88,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     phone: authUser.phone,
     photoURL: authUser.photoURL,
   })
-
-  // Backwards-compatible mock login handler
-  const login = useCallback((name: string = 'Alex Mercer', email: string = 'alex@example.com') => {
-    setUser({ name, email })
-  }, [])
 
   const logout = useCallback(() => {
     setUser(null)
@@ -185,7 +164,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     <AuthContext.Provider
       value={{
         user,
-        login,
         logout,
         loginWithEmail,
         loginWithPhone,

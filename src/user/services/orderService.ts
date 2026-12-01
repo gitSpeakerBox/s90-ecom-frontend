@@ -55,3 +55,28 @@ export async function createOrder(order: Order): Promise<Order> {
   DUMMY_ORDERS.unshift(order)
   return Promise.resolve(order)
 }
+
+/** What the storefront checkout sends when the customer places an order. */
+export interface CheckoutOrderRequest {
+  contact: { email: string; phone: string }
+  shippingAddress: Order['shippingAddress']
+  items: { productSlug: string; size: string; quantity: number; options?: string[] }[]
+  couponCode?: string
+}
+
+/** The order the backend confirms it created. */
+export interface PlacedOrder {
+  id: string
+  total: number
+}
+
+/**
+ * Places a storefront order. Integration point for the backend checkout API,
+ * which will price the order, save it with a sequential order number and
+ * start the payment. No backend is connected yet, so this rejects: nothing is
+ * saved and no order number or success is invented.
+ */
+export async function placeOrder(request: CheckoutOrderRequest): Promise<PlacedOrder> {
+  void request
+  throw new Error('Online ordering is not available yet.')
+}
