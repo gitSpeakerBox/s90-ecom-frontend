@@ -306,6 +306,7 @@
     "subtotal": "Subtotal",
     "shipping": "Shipping",
     "free": "Free",
+    "shippingUnavailable": "Not available for this country",
     "total": "Total",
     "checkout": "CHECKOUT",
     "viewCart": "View cart",

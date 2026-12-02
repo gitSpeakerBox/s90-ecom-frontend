@@ -11,16 +11,23 @@ import {
   heroTitleKey,
 } from '../../services/landingService'
 import { useLocale } from '../../context/LocaleContext'
+import { useBannersVersion } from '../../../shared/services/bannerService'
+import { useCollectionsVersion } from '../../../shared/services/collectionAvailability'
 import './Landing.css'
 
 export const Landing = () => {
   const { t } = useLocale()
+  // Re-render when banners (and the categories they link to) arrive from the backend.
+  const bannersVersion = useBannersVersion()
+  const categoriesVersion = useCollectionsVersion()
   const jerseysSlidesData = getLandingHeroSlides()
   const shoesSlidesData = getLandingShoesHeroSlides()
   const jerseysSubBanners = getJerseysSubBanners()
   const shoesSubBanners = getShoesSubBanners()
 
   const jerseysHeroSlides: HeroSlideItem[] = useMemo(() => {
+    void bannersVersion
+    void categoriesVersion
     return jerseysSlidesData.map((slide) => ({
       image: slide.image,
       eyebrow: t(slide.eyebrowKey),
@@ -30,9 +37,11 @@ export const Landing = () => {
       to: slide.to,
       imageAlt: slide.imageAltKey ? t(slide.imageAltKey) : undefined,
     }))
-  }, [jerseysSlidesData, t])
+  }, [jerseysSlidesData, t, bannersVersion, categoriesVersion])
 
   const shoesHeroSlides: HeroSlideItem[] = useMemo(() => {
+    void bannersVersion
+    void categoriesVersion
     return shoesSlidesData.map((slide) => ({
       image: slide.image,
       eyebrow: t(slide.eyebrowKey),
@@ -42,7 +51,7 @@ export const Landing = () => {
       to: slide.to,
       imageAlt: slide.imageAltKey ? t(slide.imageAltKey) : undefined,
     }))
-  }, [shoesSlidesData, t])
+  }, [shoesSlidesData, t, bannersVersion, categoriesVersion])
 
   return (
     <div className="landing-page">

@@ -64,7 +64,7 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
 
   const coupon = couponCode.trim() ? findCoupon(couponCode) : null
   const priced = lines.map(priceLine).filter((p): p is PricedLine => p !== null)
-  const totals = manualOrderTotals(lines, coupon)
+  const totals = manualOrderTotals(lines, coupon, customer.country)
   const results = searchProducts(query)
 
   const setField = <K extends keyof ManualOrderCustomer>(key: K, value: string) => {

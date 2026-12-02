@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { errorMessage } from '../../shared/api/client'
 import { fetchAdminProducts } from '../services/productAdminService'
 import { loadAdminCategories } from '../../shared/services/categoryService'
+import { loadAdminBanners } from '../services/bannerAdminService'
+import { loadShippingSettings } from '../../shared/services/shippingService'
 
 /**
  * Categories first (products show their category names), then products. A
@@ -13,8 +15,15 @@ async function loadCatalog(): Promise<void> {
     () => null,
     (err: unknown) => err
   )
-  await fetchAdminProducts()
+  // Banners show their category names, so they load after categories too; a banner failure does not block products.
+  // Shipping charges are used by Admin › Orders › Manual Order totals.
+  void loadShippingSettings().catch(() => {})
+  const [, banners] = await Promise.allSettled([fetchAdminProducts(), loadAdminBanners()]).then((r) => {
+    if (r[0].status === 'rejected') throw r[0].reason
+    return r
+  })
   if (categories) throw categories
+  if (banners.status === 'rejected') throw banners.reason
 }
 
 /**

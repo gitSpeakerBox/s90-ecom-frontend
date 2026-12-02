@@ -1,0 +1,163 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { apiRequest } from '../api/client'
+import { convertCurrency } from './currencyService'
+import { formatPrice } from '../utils/formatters'
+import { BASE_CURRENCY } from '../constants/currency'
+
+/**
+ * Country-wise shipping charges (Admin › Settings › Shipping & Delivery).
+ *
+ * Source of truth: the `shipping` setting in MongoDB (GET /api/settings/shipping).
+ * Each charge is stored in its delivery country's own currency (QA → QAR,
+ * IN → INR, SA → SAR, OM → OMR, AE → AED) and is never mixed with another:
+ * when the customer's display currency is that currency the charge is shown
+ * exactly as saved; otherwise it is converted with the same rates as the prices.
+ * The server re-calculates the charge for the delivery country
+ * (POST /api/checkout/quote with `countryCode`). Nothing is stored in localStorage.
+ */
+
+export interface ShippingRate {
+  countryCode: string
+  currency: string
+  fee: number
+}
+
+export interface ShippingSettings {
+  rates: ShippingRate[]
+  /** Free shipping from this subtotal (QAR); null = no free shipping. */
+  freeShippingThreshold: number | null
+}
+
+type State = { status: 'loading' | 'loaded' | 'error'; settings: ShippingSettings | null }
+
+let state: State = { status: 'loading', settings: null }
+const listeners = new Set<() => void>()
+const setState = (next: State) => {
+  state = next
+  listeners.forEach((l) => l())
+}
+
+/** Loads the saved shipping settings (null value = not configured yet). */
+export async function loadShippingSettings(): Promise<void> {
+  try {
+    const res = await apiRequest<{ data: { value: ShippingSettings | null } }>('/api/settings/shipping')
+    const value = res.data.value
+    setState({ status: 'loaded', settings: value ? { rates: value.rates ?? [], freeShippingThreshold: value.freeShippingThreshold ?? null } : null })
+  } catch (err) {
+    setState({ status: 'error', settings: state.settings })
+    throw err
+  }
+}
+
+/** Current settings outside React (e.g. Admin › Manual Order totals). */
+export function getShippingState(): State {
+  return state
+}
+
+export function useShippingSettings(): State {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => state
+  )
+}
+
+/** Shipping for one delivery country, as the cart and checkout show it. */
+export type ShippingInfo =
+  | { status: 'loading' }
+  | { status: 'unavailable' }
+  | {
+      status: 'ok'
+      countryCode: string
+      /** Currency the charge is set in. */
+      currency: string
+      /** Charge in `currency` (0 with free shipping). */
+      fee: number
+      freeShipping: boolean
+    }
+
+export function shippingFromSettings(s: State, countryCode: string, subtotalQar: number): ShippingInfo {
+  if (s.status === 'loading' && !s.settings) return { status: 'loading' }
+  const rate = s.settings?.rates.find((r) => r.countryCode === countryCode)
+  if (!rate) return { status: 'unavailable' }
+  const threshold = s.settings?.freeShippingThreshold ?? null
+  const freeShipping = threshold !== null && subtotalQar >= threshold
+  return { status: 'ok', countryCode: rate.countryCode, currency: rate.currency, fee: freeShipping ? 0 : rate.fee, freeShipping }
+}
+
+/** The charge in the customer's display currency (exact when it is the charge's own currency). */
+export function feeInCurrency(info: ShippingInfo, displayCurrency: string): number {
+  if (info.status !== 'ok') return 0
+  return info.currency === displayCurrency ? info.fee : convertCurrency(info.fee, displayCurrency, info.currency)
+}
+
+/** The charge in the catalog base currency (QAR), for order totals kept in QAR. */
+export function feeInBase(info: ShippingInfo): number {
+  if (info.status !== 'ok') return 0
+  return info.currency === BASE_CURRENCY ? info.fee : Math.round(convertCurrency(info.fee, BASE_CURRENCY, info.currency) * 100) / 100
+}
+
+export function formatShippingFee(info: ShippingInfo, language: string, displayCurrency: string): string {
+  return formatPrice(feeInCurrency(info, displayCurrency), language, displayCurrency, { alreadyConverted: true })
+}
+
+interface QuoteLine {
+  productId: string
+  size: string
+  quantity: number
+  version?: string
+  addOn?: string
+  nameNumber?: { name?: string; number?: string }
+}
+
+type ServerShipping =
+  | { ok: true; shipping: { countryCode: string; currency: string; fee: number; freeShipping: boolean } }
+  | { ok: false; code: string; message: string }
+
+/**
+ * Shipping for the delivery country: calculated by the server
+ * (POST /api/checkout/quote with `countryCode`) for the cart's lines, and taken
+ * from the loaded settings until the server answers (or for an empty cart).
+ */
+export function useShipping(countryCode: string, lines: QuoteLine[], subtotalQar: number): ShippingInfo {
+  const settings = useShippingSettings()
+  const [server, setServer] = useState<{ key: string; info: ShippingInfo } | null>(null)
+  const key = JSON.stringify([countryCode, lines, settings.status])
+
+  useEffect(() => {
+    const valid = lines.filter((l) => l.productId)
+    if (!countryCode || valid.length === 0) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      apiRequest<{ data: { shipping: ServerShipping | null } }>('/api/checkout/quote', {
+        method: 'POST',
+        body: { items: valid, countryCode },
+        signal: controller.signal,
+      })
+        .then((res) => {
+          const s = res.data.shipping
+          if (!s) return
+          setServer({
+            key,
+            info: s.ok
+              ? { status: 'ok', countryCode: s.shipping.countryCode, currency: s.shipping.currency, fee: s.shipping.fee, freeShipping: s.shipping.freeShipping }
+              : { status: 'unavailable' },
+          })
+        })
+        .catch(() => {
+          // Keep the settings-based value; the order API re-calculates shipping anyway.
+        })
+    }, 200)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+    // `key` covers countryCode, the lines and a settings reload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  if (server && server.key === key) return server.info
+  return shippingFromSettings(settings, countryCode, subtotalQar)
+}

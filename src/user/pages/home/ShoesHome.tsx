@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react'
 import { useSearchParams, Navigate } from 'react-router-dom'
 import { useLocale } from '../../context/LocaleContext'
+import { useBannersVersion } from '../../../shared/services/bannerService'
+import { useCollectionsVersion } from '../../../shared/services/collectionAvailability'
 import { HeroSlider } from '../../components/common/HeroSlider'
 import type { HeroSlideItem } from '../../components/common/HeroSlider'
 import {
@@ -22,6 +24,9 @@ import './ShoesHome.css'
 export const ShoesHome: React.FC = () => {
   const { t, currency } = useLocale()
   const [searchParams] = useSearchParams()
+  // Re-render when banners (and the categories they link to) arrive from the backend.
+  useBannersVersion()
+  useCollectionsVersion()
 
   const urlCategory = searchParams.get('category') || ''
   const shouldRedirect = Boolean(urlCategory && urlCategory !== 'all')

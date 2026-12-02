@@ -318,6 +318,7 @@
     "subtotal": "المجموع الفرعي",
     "shipping": "الشحن",
     "free": "مجاني",
+    "shippingUnavailable": "غير متاح لهذه الدولة",
     "total": "الإجمالي",
     "checkout": "إتمام الطلب",
     "viewCart": "عرض العربة",

@@ -10,6 +10,7 @@ import { CollectionsPage } from '../pages/CollectionsPage'
 import { HeroBannersPage } from '../pages/HeroBannersPage'
 import { SubBannersPage } from '../pages/SubBannersPage'
 import { SalesReportsPage } from '../pages/SalesReportsPage'
+import { SettingsPage } from '../pages/SettingsPage'
 import { Card } from '../components/Card'
 import { EmptyState } from '../components/EmptyState'
 import { adminPath } from './navConfig'
@@ -53,6 +54,7 @@ export function AdminRoutes() {
         <Route path="hero-banners" element={<HeroBannersPage />} />
         <Route path="sub-banners" element={<SubBannersPage />} />
         <Route path="sales-reports" element={<SalesReportsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<AdminNotFound />} />
       </Route>
     </Routes>

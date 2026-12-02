@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components */
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ChevronDown,
@@ -15,9 +15,10 @@ import {
 import { useLocale } from '../../context/LocaleContext'
 import { useCart, cartLineKey } from '../../context/CartContext'
 import { formatPrice } from '../../../shared/utils/formatters'
+import { convertCurrency } from '../../../shared/services/currencyService'
+import { CURRENCY_CONFIG, type SupportedCurrency } from '../../../shared/constants/currency'
+import { feeInBase, feeInCurrency, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
 import {
-  FREE_SHIPPING_THRESHOLD,
-  STANDARD_SHIPPING_FEE,
   DEMO_COUPONS,
   calculateCartTotals,
   type CouponDefinition,
@@ -41,12 +42,18 @@ export interface CartTotalsBlockProps {
   showLogos?: boolean
   appliedCoupon?: CouponDefinition | null
   onCouponChange?: (coupon: CouponDefinition | null) => void
+  /** Delivery country (ISO code) whose shipping charge applies; default: the customer's selected country. */
+  deliveryCountryCode?: string
   onTotalsChange?: (totals: {
     subtotal: number
     discountAmount: number
     shippingCost: number
     finalTotal: number
     isFreeShipping: boolean
+    /** Final total formatted in the customer's currency (shipping included exactly). */
+    displayTotal?: string
+    /** False when no shipping charge is configured for the delivery country. */
+    shippingAvailable?: boolean
   }) => void
 }
 
@@ -60,9 +67,11 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   appliedCoupon: controlledCoupon,
   onCouponChange,
   onTotalsChange,
+  deliveryCountryCode,
 }) => {
-  const { t, language, currency } = useLocale()
+  const { t, language, currency, country } = useLocale()
   const { items } = useCart()
+  const deliveryCode = deliveryCountryCode ?? country.code
 
   // Drawer breakdown collapsed state
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false)
@@ -75,21 +84,66 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
 
   const appliedCoupon = controlledCoupon !== undefined ? controlledCoupon : internalAppliedCoupon
 
-  // Totals rule shared with Admin › Manual Order (constants/cart.ts).
-  const totals = calculateCartTotals(items, appliedCoupon)
-  const { subtotal, isFreeShipping, shippingCost, discountAmount } = totals
-  const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal)
-  const shippingProgressPct = Math.min(
-    100,
-    Math.max(0, (subtotal / FREE_SHIPPING_THRESHOLD) * 100)
+  // Shipping charge of the delivery country (Admin › Settings › Shipping & Delivery),
+  // calculated by the server for these lines; in that country's own currency.
+  const itemsSubtotal = items.reduce((sum, item) => sum + item.price * (item.quantity || 1), 0)
+  const quoteLines = useMemo(
+    () =>
+      items
+        .filter((i) => i.productId)
+        .map((i) => ({
+          productId: i.productId as string,
+          size: String(i.size ?? ''),
+          quantity: i.quantity || 1,
+          ...(i.selection?.version ? { version: i.selection.version } : {}),
+          ...(i.selection?.addOn ? { addOn: i.selection.addOn } : {}),
+          ...(i.selection?.nameNumber ? { nameNumber: i.selection.nameNumber } : {}),
+        })),
+    [items]
   )
+  const shipping = useShipping(deliveryCode, quoteLines, itemsSubtotal)
+  const freeShippingThreshold = useShippingSettings().settings?.freeShippingThreshold ?? null
+
+  // Totals rule shared with Admin › Manual Order (constants/cart.ts); amounts in QAR.
+  const totals = calculateCartTotals(items, appliedCoupon, {
+    cost: feeInBase(shipping),
+    free: shipping.status === 'ok' && shipping.freeShipping,
+  })
+  const { subtotal, isFreeShipping, shippingCost, discountAmount } = totals
+  // The free-shipping bar is shown only when a threshold is configured.
+  const remainingForFree = freeShippingThreshold === null ? 0 : Math.max(0, freeShippingThreshold - subtotal)
+  const shippingProgressPct =
+    freeShippingThreshold === null || freeShippingThreshold <= 0
+      ? 100
+      : Math.min(100, Math.max(0, (subtotal / freeShippingThreshold) * 100))
 
   const finalTotalWithDiscount = totals.finalTotal
-  const finalTotal = subtotal + shippingCost
+
+  // Amounts in the customer's currency. The shipping charge is added exactly as
+  // saved when it is set in that currency, so no currencies are mixed.
+  const decimals = CURRENCY_CONFIG[currency as SupportedCurrency]?.decimals ?? 2
+  const inDisplay = (qar: number) => {
+    const f = 10 ** decimals
+    return Math.round(convertCurrency(qar, currency, 'QAR') * f) / f
+  }
+  const money = (amount: number) => formatPrice(amount, language, currency, { alreadyConverted: true })
+  const shippingDisplay = feeInCurrency(shipping, currency)
+  const finalTotalDisplay = Math.max(0, inDisplay(subtotal) + shippingDisplay)
+  const finalTotalWithDiscountDisplay = Math.max(0, inDisplay(subtotal - discountAmount) + shippingDisplay)
+  const shippingText =
+    shipping.status === 'unavailable'
+      ? t('cart.shippingUnavailable', { defaultValue: 'Not available for this country' })
+      : shipping.status === 'loading'
+        ? '—'
+        : isFreeShipping
+          ? t('cart.free', { defaultValue: 'Free' })
+          : money(shippingDisplay)
 
   const isCartEmpty = items.length === 0
 
   // Notify parent of total changes
+  const displayTotal = money(finalTotalWithDiscountDisplay)
+  const shippingAvailable = shipping.status !== 'unavailable'
   useEffect(() => {
     onTotalsChange?.({
       subtotal,
@@ -97,8 +151,10 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
       shippingCost,
       finalTotal: finalTotalWithDiscount,
       isFreeShipping,
+      displayTotal,
+      shippingAvailable,
     })
-  }, [subtotal, discountAmount, shippingCost, finalTotalWithDiscount, isFreeShipping, onTotalsChange])
+  }, [subtotal, discountAmount, shippingCost, finalTotalWithDiscount, isFreeShipping, displayTotal, shippingAvailable, onTotalsChange])
 
   // Coupon submission handler
   const handleApplyCoupon = (e: React.FormEvent) => {
@@ -157,7 +213,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   if (variant === 'drawer') {
     return (
       <div className="cart-totals-block cart-totals-block--drawer">
-        {/* Free Shipping Progress */}
+        {/* Free Shipping Progress (only when a free-shipping threshold is configured) */}
+        {freeShippingThreshold !== null && (
         <div className="cart-shipping-bar-container">
           <div className="cart-shipping-bar-text">
             {isFreeShipping ? (
@@ -192,6 +249,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
             />
           </div>
         </div>
+        )}
 
         {/* Expandable Breakdown */}
         <div
@@ -213,14 +271,12 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
                   isFreeShipping ? 'cart-breakdown-free' : undefined
                 }
               >
-                {isFreeShipping
-                  ? t('cart.free', { defaultValue: 'Free' })
-                  : formatPrice(STANDARD_SHIPPING_FEE, language, currency)}
+                {shippingText}
               </span>
             </div>
             <div className="cart-breakdown-row cart-breakdown-row--bold">
               <span>{t('cart.total', { defaultValue: 'Total' })}</span>
-              <span>{formatPrice(finalTotal, language, currency)}</span>
+              <span>{money(finalTotalDisplay)}</span>
             </div>
           </div>
         </div>
@@ -230,7 +286,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
           <div className="cart-total-price-col">
             <div className="cart-total-price-wrap">
               <span className="cart-total-amount">
-                {formatPrice(finalTotal, language, currency)}
+                {money(finalTotalDisplay)}
               </span>
               <button
                 type="button"
@@ -299,7 +355,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
 
       {/* ── Area B: Fixed Summary Section ──────────────────────────────── */}
       <div className="checkout-summary-fixed-section">
-        {/* Shipping Progress */}
+        {/* Shipping Progress (only when a free-shipping threshold is configured) */}
+        {freeShippingThreshold !== null && (
         <div className="checkout-shipping-progress-card">
           <div className="checkout-shipping-progress-header">
             <div className="checkout-shipping-progress-icon-wrap">
@@ -354,6 +411,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
             />
           </div>
         </div>
+        )}
 
         {/* Promo code input and Apply button */}
         <div className="checkout-coupon-section">
@@ -471,9 +529,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
                 isFreeShipping ? 'checkout-breakdown-value--free' : ''
               }`}
             >
-              {isFreeShipping
-                ? t('cart.free', { defaultValue: 'Free' })
-                : formatPrice(STANDARD_SHIPPING_FEE, language, currency)}
+              {shippingText}
             </span>
           </div>
 
@@ -485,7 +541,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
               {t('cart.total', { defaultValue: 'Final total' })}
             </span>
             <span className="checkout-total-amount">
-              {formatPrice(finalTotalWithDiscount, language, currency)}
+              {displayTotal}
             </span>
           </div>
         </div>

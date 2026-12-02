@@ -97,6 +97,9 @@ export const Checkout: React.FC = () => {
     shippingCost: number
     finalTotal: number
     isFreeShipping: boolean
+    /** Final total in the customer's currency, from the order summary. */
+    displayTotal?: string
+    shippingAvailable?: boolean
   }>({
     subtotal: 0,
     discountAmount: 0,
@@ -411,11 +414,9 @@ export const Checkout: React.FC = () => {
   }
 
 
-  // Formatted button total string, e.g. "AED 496" or "QAR 496"
-  const buttonTotalAmount = calculatedTotals.finalTotal
-  const formatButtonAmount =
-    buttonTotalAmount % 1 === 0 ? buttonTotalAmount : buttonTotalAmount.toFixed(2)
-  const buttonTotalDisplay = `${currency} ${formatButtonAmount}`
+  // Button total, e.g. "AED 496.00": the order summary's total in the customer's currency
+  // (product prices converted, the delivery country's shipping charge added as saved).
+  const buttonTotalDisplay = calculatedTotals.displayTotal ?? formatPrice(calculatedTotals.finalTotal, language, currency)
 
   // ── Render: Order Success View ────────────────────────────────────────────
   if (submittedOrder) {
@@ -573,7 +574,7 @@ export const Checkout: React.FC = () => {
                 />
               </div>
               <span className="checkout-mobile-summary-total">
-                {formatPrice(calculatedTotals.finalTotal, language, currency)}
+                {calculatedTotals.displayTotal ?? formatPrice(calculatedTotals.finalTotal, language, currency)}
               </span>
             </button>
 
@@ -590,6 +591,7 @@ export const Checkout: React.FC = () => {
                   appliedCoupon={appliedCoupon}
                   onCouponChange={setAppliedCoupon}
                   onTotalsChange={setCalculatedTotals}
+                  deliveryCountryCode={currentCountryObj.code}
                 />
               </div>
             )}
@@ -1438,6 +1440,7 @@ export const Checkout: React.FC = () => {
                   appliedCoupon={appliedCoupon}
                   onCouponChange={setAppliedCoupon}
                   onTotalsChange={setCalculatedTotals}
+                  deliveryCountryCode={currentCountryObj.code}
                 />
               </div>
             </aside>

@@ -10,6 +10,7 @@ import { BASE_CURRENCY } from '../../shared/constants/currency'
 import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered } from '../../shared/services/productOptions'
 import type { JerseyVersion } from '../../user/constants/jerseyOptions'
 import { DEMO_COUPONS, calculateCartTotals } from '../../user/constants/cart'
+import { feeInBase, getShippingState, shippingFromSettings } from '../../shared/services/shippingService'
 import type { CartTotals, CouponDefinition } from '../../user/constants/cart'
 import { createOrder } from '../../user/services/orderService'
 import { ORDER_STATUSES } from '../utils/status'
@@ -150,12 +151,22 @@ export function findCoupon(code: string): CouponDefinition | null {
   return DEMO_COUPONS[code.trim().toUpperCase()] ?? null
 }
 
-export function manualOrderTotals(lines: ManualOrderLine[], coupon: CouponDefinition | null): CartTotals {
+/**
+ * Shipping for the delivery country (by name) from Admin › Settings › Shipping
+ * & Delivery, converted to QAR (manual orders are kept in QAR). Countries
+ * without a configured charge get no shipping.
+ */
+function manualShipping(countryName: string, subtotal: number): { cost: number; free: boolean } {
+  const code = COUNTRIES.find((c) => c.name === countryName)?.code ?? ''
+  const info = shippingFromSettings(getShippingState(), code, subtotal)
+  return { cost: feeInBase(info), free: info.status === 'ok' && info.freeShipping }
+}
+
+export function manualOrderTotals(lines: ManualOrderLine[], coupon: CouponDefinition | null, countryName = ''): CartTotals {
   const priced = lines.map(priceLine).filter((p): p is PricedLine => p !== null)
-  return calculateCartTotals(
-    priced.map((p) => ({ price: p.unitPrice, quantity: p.line.quantity })),
-    coupon
-  )
+  const sale = priced.map((p) => ({ price: p.unitPrice, quantity: p.line.quantity }))
+  const subtotal = sale.reduce((s, l) => s + l.price * l.quantity, 0)
+  return calculateCartTotals(sale, coupon, manualShipping(countryName, subtotal))
 }
 
 /* ── Customer ── */
@@ -315,7 +326,7 @@ export async function placeManualOrder(input: ManualOrderInput, now = new Date()
     if (priced.some((p) => p === null)) throw new ManualOrderError('The order could not be created: a product is no longer available.')
     const lines = priced as PricedLine[]
     const coupon = input.couponCode.trim() ? findCoupon(input.couponCode) : null
-    const totals = calculateCartTotals(lines.map((p) => ({ price: p.unitPrice, quantity: p.line.quantity })), coupon)
+    const totals = manualOrderTotals(input.lines, coupon, input.customer.country)
 
     const items: OrderItem[] = lines.map((p) => ({
       productSlug: p.product.slug,

@@ -13,6 +13,8 @@ import { Toast } from './components/common/Toast'
 import { ScrollToTop } from './components/common/ScrollToTop'
 import { loadStorefrontCatalog } from './services/productService'
 import { loadStorefrontCategories } from '../shared/services/categoryService'
+import { loadStorefrontBanners } from '../shared/services/bannerService'
+import { loadShippingSettings } from '../shared/services/shippingService'
 import './App.css'
 
 /**
@@ -28,6 +30,12 @@ export function UserApp() {
     })
     void loadStorefrontCategories().catch(() => {
       // Without categories the menus stay empty; collection pages still query the API by slug.
+    })
+    void loadStorefrontBanners().catch(() => {
+      // Without banners the hero sliders and banner rows are simply not shown.
+    })
+    void loadShippingSettings().catch(() => {
+      // The cart and checkout still ask the server for the shipping charge of the delivery country.
     })
   }, [])
 

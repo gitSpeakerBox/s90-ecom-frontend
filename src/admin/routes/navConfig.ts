@@ -8,6 +8,7 @@ import {
   GalleryHorizontalEnd,
   Images,
   ChartColumn,
+  Settings,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -30,6 +31,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { label: 'Hero Banners', path: 'hero-banners', icon: GalleryHorizontalEnd },
   { label: 'Sub Banners', path: 'sub-banners', icon: Images },
   { label: 'Sales Reports', path: 'sales-reports', icon: ChartColumn },
+  { label: 'Settings', path: 'settings', icon: Settings },
 ]
 
 export function adminPath(path: string): string {

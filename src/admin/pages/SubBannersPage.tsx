@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { ImagePlus, Images, Pencil, Plus, Trash, Upload } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
@@ -13,6 +13,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Badge } from '../components/StatusBadge'
 import { Toggle } from '../components/Toggle'
 import { useAdminData } from '../context/AdminDataContext'
+import { ApiError, errorMessage } from '../../shared/api/client'
 import { usePagination } from '../hooks/usePagination'
 import {
   SUB_BANNER_TYPE_LABEL,
@@ -31,7 +32,21 @@ import type { SubBannerInput, SubBannerView } from '../services/bannerAdminServi
 import './SubBannersPage.css'
 
 export function SubBannersPage() {
-  const { commit } = useAdminData()
+  const { commit, notify } = useAdminData()
+  const [busy, setBusy] = useState(false)
+  /** Saved in MongoDB first; the notice only appears once the backend confirmed the change. */
+  const run = async (action: () => Promise<void>, success: string, failure: string) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await action()
+      commit(() => {}, success)
+    } catch (err) {
+      notify(`${failure}: ${errorMessage(err)}`, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
   const [form, setForm] = useState<{ open: boolean; row: SubBannerView | null }>({ open: false, row: null })
   const [confirm, setConfirm] = useState<SubBannerView | null>(null)
 
@@ -61,11 +76,9 @@ export function SubBannersPage() {
         <div className="adm-sub-status">
           <Toggle
             checked={r.active}
+            disabled={busy}
             onChange={(v) =>
-              commit(
-                () => setSubBannerActive(r, v),
-                v ? `“${r.name}” unblocked — shown on the storefront.` : `“${r.name}” blocked — hidden from the storefront.`
-              )
+              void run(() => setSubBannerActive(r, v), v ? `“${r.name}” unblocked — shown on the storefront.` : `“${r.name}” blocked — hidden from the storefront.`, `Could not update “${r.name}”`)
             }
             label={r.active ? `Block ${r.name}` : `Unblock ${r.name}`}
             hideLabel
@@ -161,8 +174,9 @@ export function SubBannersPage() {
               onClick={() => {
                 if (!confirm) return
                 const name = confirm.name
-                commit(() => deleteSubBanner(confirm), `Sub banner “${name}” deleted.`)
+                const row = confirm
                 setConfirm(null)
+                void run(() => deleteSubBanner(row), `Sub banner “${name}” deleted.`, `Could not delete “${name}”`)
               }}
             >
               Yes
@@ -187,6 +201,12 @@ const SUB_IMAGE_MAX_BYTES = 2 * 1024 * 1024
 /** Add / Edit Sub Banner form: Type, Category, Image. The storefront shows the category's name on the banner. */
 function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () => void }) {
   const { commit } = useAdminData()
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const previewUrl = useRef<string | null>(null)
+  useEffect(() => () => {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+  }, [])
   const [values, setValues] = useState<SubBannerInput>(() =>
     row ? subBannerValues(row) : { type: '', homePlacement: '', category: '', image: '' }
   )
@@ -215,14 +235,17 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
       setErrors((er) => ({ ...er, image: 'Image must be 2 MB or smaller.' }))
       return
     }
-    const reader = new FileReader()
-    reader.onload = () => set('image', String(reader.result))
-    reader.onerror = () => setErrors((er) => ({ ...er, image: 'Could not read that file. Try another image.' }))
-    reader.readAsDataURL(file)
+    // Uploaded to Cloudinary by the backend when the form is saved.
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+    previewUrl.current = URL.createObjectURL(file)
+    setValues((v) => ({ ...v, image: previewUrl.current ?? '', imageFile: file }))
+    setErrors((er) => ({ ...er, image: undefined }))
   }
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (saving) return
+    setSaveError(null)
     const errs = validateSubBanner(values)
     setErrors(errs)
     const firstInvalid = (['type', 'homePlacement', 'category', 'image'] as const).find((k) => errs[k])
@@ -231,14 +254,27 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
       return
     }
     const name = categoryOptions.find((o) => o.value === values.category)?.label ?? values.category
-    commit(
-      () => {
-        if (row) updateSubBanner(row, values)
-        else createSubBanner(values)
-      },
-      row ? `Sub banner “${name}” updated.` : `Sub banner “${name}” added.`
-    )
-    onDone()
+    setSaving(true)
+    try {
+      // Saved in MongoDB (image uploaded to Cloudinary) before anything is shown as done.
+      if (row) await updateSubBanner(row, values)
+      else await createSubBanner(values)
+      commit(() => {}, row ? `Sub banner “${name}” updated.` : `Sub banner “${name}” added.`)
+      onDone()
+    } catch (err) {
+      setSaveError(errorMessage(err))
+      if (err instanceof ApiError) {
+        const fieldErrors: Partial<Record<keyof SubBannerInput, string>> = {}
+        for (const issue of err.issues) {
+          if (issue.path === 'categoryId') fieldErrors.category = issue.message
+          else if (issue.path === 'placement' || issue.path === 'kind') fieldErrors.type = issue.message
+          else if (issue.path === 'image' || issue.file) fieldErrors.image = issue.file ? `${issue.file}: ${issue.message}` : issue.message
+        }
+        setErrors((prev) => ({ ...prev, ...fieldErrors }))
+      }
+    } finally {
+      setSaving(false)
+    }
   }
 
   const fieldError = (key: keyof SubBannerInput) =>
@@ -254,7 +290,13 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
   const required = <span className="adm-required" aria-hidden="true">*</span>
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={(e) => void submit(e)} noValidate>
+      {saveError && (
+        <div className="adm-form-errors" role="alert" style={{ marginBottom: 16 }}>
+          {saveError}
+        </div>
+      )}
+      <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="adm-form-grid">
         <label className="adm-field adm-field--full">
           <span className="adm-label">Type {required}</span>
@@ -350,17 +392,18 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
                 aria-labelledby="sub-image-label"
               />
             </label>
-            <span className="adm-hint">PNG, JPG or WebP, up to 2 MB. Kept for this session only (no file storage yet).</span>
+            <span className="adm-hint">PNG, JPG or WebP, up to 2 MB. Stored in Cloudinary when you save.</span>
           </div>
           {fieldError('image')}
         </div>
       </div>
+      </fieldset>
       <div className="adm-dialog__footer" style={{ margin: '20px -24px -20px' }}>
-        <button type="button" className="adm-btn" onClick={onDone}>
+        <button type="button" className="adm-btn" onClick={onDone} disabled={saving}>
           Cancel
         </button>
-        <button type="submit" className="adm-btn adm-btn--primary">
-          {row ? 'Save Sub Banner' : 'Add Sub Banner'}
+        <button type="submit" className="adm-btn adm-btn--primary" disabled={saving} aria-busy={saving}>
+          {saving ? 'Saving…' : row ? 'Save Sub Banner' : 'Add Sub Banner'}
         </button>
       </div>
     </form>

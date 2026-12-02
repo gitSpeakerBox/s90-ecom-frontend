@@ -1,10 +1,10 @@
 /**
- * Cart and shipping constants.
- * Single source of truth for free shipping threshold, standard shipping fees, and demo coupons.
+ * Cart totals rule and coupon definitions.
+ *
+ * Shipping charges are no longer constants here: they are set per delivery
+ * country in Admin › Settings › Shipping & Delivery (MongoDB) and read through
+ * shared/services/shippingService.
  */
-
-export const FREE_SHIPPING_THRESHOLD = 250
-export const STANDARD_SHIPPING_FEE = 20
 
 export interface CouponDefinition {
   code: string
@@ -15,27 +15,29 @@ export interface CouponDefinition {
 export interface CartTotals {
   subtotal: number
   discountAmount: number
+  /** Shipping in the catalog base currency (QAR). */
   shippingCost: number
-  /** Subtotal − discount + shipping (never negative). */
+  /** Subtotal − discount + shipping (never negative), in QAR. */
   finalTotal: number
   isFreeShipping: boolean
 }
 
 /**
- * Order totals rule shared by the cart / checkout and Admin › Manual Order:
- * free shipping from FREE_SHIPPING_THRESHOLD (on the subtotal before discount),
- * otherwise STANDARD_SHIPPING_FEE; a coupon takes its percentage off the subtotal.
+ * Order totals rule shared by the cart / checkout and Admin › Manual Order.
+ * `shippingCost` is the delivery country's charge converted to QAR (see
+ * shippingService.feeInBase); free shipping is already applied there, and only
+ * when a threshold is configured. A coupon takes its percentage off the subtotal.
  */
 export function calculateCartTotals(
   lines: { price: number; quantity?: number }[],
-  coupon: CouponDefinition | null
+  coupon: CouponDefinition | null,
+  shipping: { cost: number; free: boolean } = { cost: 0, free: false }
 ): CartTotals {
   const subtotal = lines.reduce((sum, item) => sum + item.price * (item.quantity || 1), 0)
-  const isFreeShipping = subtotal >= FREE_SHIPPING_THRESHOLD
-  const shippingCost = lines.length === 0 || isFreeShipping ? 0 : STANDARD_SHIPPING_FEE
+  const shippingCost = lines.length === 0 ? 0 : shipping.cost
   const discountAmount = coupon ? Math.round(((subtotal * coupon.discountPercent) / 100) * 100) / 100 : 0
   const finalTotal = Math.max(0, subtotal - discountAmount + shippingCost)
-  return { subtotal, discountAmount, shippingCost, finalTotal, isFreeShipping }
+  return { subtotal, discountAmount, shippingCost, finalTotal, isFreeShipping: lines.length > 0 && shipping.free }
 }
 
 // Sample coupon codes removed: coupons come from the backend. No code is accepted until then.
