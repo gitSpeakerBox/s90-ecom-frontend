@@ -16,6 +16,9 @@ export const JERSEY_OPTION_PRICES = {
 
 export type JerseyVersion = 'stadium' | 'authentic'
 
+/** Optional jersey add-on (one per item), priced per product in Admin › Products. */
+export type JerseyAddOn = 'shorts' | 'track'
+
 /**
  * Competition badges customers can add to a jersey (each at
  * JERSEY_OPTION_PRICES.competitionBadge). The sample names were removed; this

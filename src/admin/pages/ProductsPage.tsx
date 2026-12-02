@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Ban, CircleCheck, ExternalLink, Eye, Package, Pencil, Plus, Star } from 'lucide-react'
+import { Ban, CircleAlert, CircleCheck, ExternalLink, Eye, ImageOff, LoaderCircle, Package, Pencil, Plus, Star, Trash } from 'lucide-react'
 import type { Product } from '../../shared/types/product'
+import { errorMessage } from '../../shared/api/client'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
 import { Dialog } from '../components/Dialog'
@@ -19,18 +20,18 @@ import { useAdminData } from '../context/AdminDataContext'
 import { usePagination } from '../hooks/usePagination'
 import {
   categoriesFor,
-  isAdminCreated,
+  deleteAdminProduct,
   isBlocked,
-  setBlocked,
   listProducts,
   productTypeLabel,
+  setAdminProductStatus,
 } from '../services/productAdminService'
 import { collectionProducts, getCollection } from '../services/collectionAdminService'
 import { includesText, money, num } from '../utils/format'
 import './ProductsPage.css'
 
 export function ProductsPage() {
-  const { commit } = useAdminData()
+  const { productsLoading, productsError, refreshProducts, notify } = useAdminData()
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [type, setType] = useState('all')
@@ -40,6 +41,10 @@ export function ProductsPage() {
   const [viewing, setViewing] = useState<Product | null>(null)
   const [editing, setEditing] = useState<Product | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState<Product | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set())
 
   // No Collection dropdown; ?collection=<slug> still comes from the Categories page's product-count links.
   const collectionSlug = params.get('collection') ?? 'all'
@@ -61,7 +66,13 @@ export function ProductsPage() {
       header: 'Product',
       render: (p) => (
         <div className="adm-cell-media">
-          <img src={p.images[0]} alt="" className="adm-thumb" loading="lazy" />
+          {p.images[0] ? (
+            <img src={p.images[0]} alt="" className="adm-thumb" loading="lazy" />
+          ) : (
+            <span className="adm-thumb adm-thumb--placeholder" aria-hidden="true">
+              <ImageOff size={16} />
+            </span>
+          )}
           <div>
             <div className="adm-cell-primary">
               {p.name}
@@ -86,8 +97,8 @@ export function ProductsPage() {
       header: 'Category',
       render: (p) => (
         <div>
-          <div>{p.category}</div>
-          <div className="adm-cell-secondary">{p.brandOrTeam}</div>
+          <div>{p.category || '—'}</div>
+          {p.brandOrTeam && <div className="adm-cell-secondary">{p.brandOrTeam}</div>}
         </div>
       ),
       sortValue: (p) => p.category,
@@ -112,19 +123,25 @@ export function ProductsPage() {
     {
       key: 'status',
       header: 'Status',
-      render: (p) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Toggle
-            checked={!isBlocked(p)}
-            onChange={(active) => toggleBlocked(p, !active)}
-            label={isBlocked(p) ? `Unblock ${p.name}` : `Block ${p.name}`}
-            hideLabel
-            title={isBlocked(p) ? 'Blocked — click to unblock' : 'Active — click to block'}
-          />
-          <ProductStatusBadge blocked={isBlocked(p)} />
-        </div>
-      ),
-      sortValue: (p) => (isBlocked(p) ? 1 : 0),
+      render: (p) => {
+        const busy = busyIds.has(p.id)
+        const blocked = isBlocked(p)
+        const isActive = !blocked && p.status !== 'draft'
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Toggle
+              checked={isActive}
+              disabled={busy}
+              onChange={(active) => void toggleBlocked(p, !active)}
+              label={blocked ? `Unblock ${p.name}` : `Block ${p.name}`}
+              hideLabel
+              title={blocked ? 'Blocked — click to unblock' : p.status === 'draft' ? 'Draft — click to publish' : 'Active — click to block'}
+            />
+            <ProductStatusBadge blocked={blocked} status={p.status} />
+          </div>
+        )
+      },
+      sortValue: (p) => (isBlocked(p) ? 2 : p.status === 'draft' ? 1 : 0),
     },
     {
       key: 'actions',
@@ -158,6 +175,19 @@ export function ProductsPage() {
           >
             <Pencil size={16} />
           </button>
+          <button
+            type="button"
+            className="adm-icon-btn adm-btn--danger"
+            aria-label={`Delete ${p.name}`}
+            title="Delete"
+            onClick={(e) => {
+              stop(e)
+              setDeleteError(null)
+              setConfirmDelete(p)
+            }}
+          >
+            <Trash size={16} />
+          </button>
         </span>
       ),
     },
@@ -168,10 +198,11 @@ export function ProductsPage() {
     const rows = all.filter((p) => {
       if (type !== 'all' && p.productType !== type) return false
       if (category !== 'all' && p.category !== category && !(p.categories as string[]).includes(category)) return false
-      if (status === 'active' && isBlocked(p)) return false
+      if (status === 'active' && (isBlocked(p) || p.status === 'draft')) return false
       if (status === 'blocked' && !isBlocked(p)) return false
+      if (status === 'draft' && p.status !== 'draft') return false
       if (members && !members.has(p.id)) return false
-      return includesText([p.name, p.sku, p.brandOrTeam, p.team, p.category], query)
+      return includesText([p.name, p.nameAr, p.sku, p.slug, p.brandOrTeam, p.team, p.category], query)
     })
     // Newest first (creation date) unless a column sort is chosen; sorted before paging.
     return sort ? sortRows(rows, columns, sort) : newestFirst(rows, (p) => p.createdAt)
@@ -180,14 +211,49 @@ export function ProductsPage() {
   const pagination = usePagination(filtered, JSON.stringify([query, type, category, status, collectionSlug]))
 
   const blockedCount = all.filter(isBlocked).length
+  const draftCount = all.filter((p) => p.status === 'draft').length
+  const activeCount = all.length - blockedCount - draftCount
 
-  function toggleBlocked(p: Product, block: boolean) {
-    commit(
-      () => setBlocked(p, block),
-      block
-        ? `“${p.name}” blocked — hidden from the storefront and cannot be purchased.`
-        : `“${p.name}” unblocked — visible and purchasable again.`
-    )
+  async function toggleBlocked(p: Product, block: boolean) {
+    if (busyIds.has(p.id)) return
+    setBusyIds((prev) => new Set(prev).add(p.id))
+    try {
+      const updated = await setAdminProductStatus(p, block ? 'blocked' : 'active')
+      await refreshProducts()
+      setViewing((current) => (current?.id === p.id ? updated : current))
+      notify(
+        block
+          ? `“${p.name}” blocked — hidden from the storefront and cannot be purchased.`
+          : `“${p.name}” unblocked — visible and purchasable again.`,
+        'success'
+      )
+    } catch (err) {
+      notify(errorMessage(err), 'error')
+    } finally {
+      setBusyIds((prev) => {
+        const next = new Set(prev)
+        next.delete(p.id)
+        return next
+      })
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!confirmDelete || deleting) return
+    setDeleting(true)
+    setDeleteError(null)
+    const target = confirmDelete
+    try {
+      await deleteAdminProduct(target)
+      await refreshProducts()
+      setConfirmDelete(null)
+      setViewing((current) => (current?.id === target.id ? null : current))
+      notify(`Product “${target.name}” deleted.`, 'success')
+    } catch (err) {
+      setDeleteError(errorMessage(err))
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const setCollection = (slug: string) => {
@@ -199,11 +265,14 @@ export function ProductsPage() {
 
   const hasFilters = query || type !== 'all' || category !== 'all' || status !== 'all' || collection
 
+  const subtitleParts = [`${num(all.length)} products`, `${num(activeCount)} active`, `${num(blockedCount)} blocked`]
+  if (draftCount > 0) subtitleParts.push(`${num(draftCount)} draft`)
+
   return (
     <div className="adm-stack">
       <PageHeader
         title="Products"
-        subtitle={`${num(all.length)} products · ${num(all.length - blockedCount)} active · ${num(blockedCount)} blocked`}
+        subtitle={productsLoading && all.length === 0 ? 'Loading products from database…' : subtitleParts.join(' · ')}
         actions={
           <button
             type="button"
@@ -218,7 +287,22 @@ export function ProductsPage() {
         }
       />
 
-    
+      {productsError && (
+        <div className="adm-form-errors" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <CircleAlert size={16} aria-hidden="true" />
+            {productsError}
+          </span>
+          <button
+            type="button"
+            className="adm-btn adm-btn--sm"
+            onClick={() => void refreshProducts().catch(() => {})}
+            disabled={productsLoading}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <Card flush>
         <div className="adm-toolbar">
@@ -243,8 +327,9 @@ export function ProductsPage() {
             onChange={setStatus}
             options={[
               { value: 'all', label: 'Any status' },
-              { value: 'active', label: `Active · ${all.length - blockedCount}` },
+              { value: 'active', label: `Active · ${activeCount}` },
               { value: 'blocked', label: `Blocked · ${blockedCount}` },
+              ...(draftCount > 0 ? [{ value: 'draft', label: `Draft · ${draftCount}` }] : []),
             ]}
           />
           {hasFilters && (
@@ -273,38 +358,106 @@ export function ProductsPage() {
           onRowClick={setViewing}
           sortState={sort}
           onSortChange={setSort}
-          empty={<EmptyState icon={Package} title="No products match these filters" />}
+          empty={
+            productsLoading ? (
+              <EmptyState icon={LoaderCircle} title="Loading products…" text="Fetching the live catalog from MongoDB." />
+            ) : (
+              <EmptyState
+                icon={Package}
+                title={all.length === 0 ? 'No products yet' : 'No products match these filters'}
+                text={all.length === 0 ? 'Click “Add product” to create your first product.' : undefined}
+              />
+            )
+          }
         />
         <Pagination state={pagination} noun="products" />
       </Card>
 
       <ProductDetailDrawer
         product={viewing}
+        busy={viewing ? busyIds.has(viewing.id) : false}
         onClose={() => setViewing(null)}
-        onToggleBlocked={toggleBlocked}
+        onToggleBlocked={(p, block) => void toggleBlocked(p, block)}
         onEdit={(p) => {
           setViewing(null)
           setEditing(p)
           setFormOpen(true)
         }}
+        onDelete={(p) => {
+          setViewing(null)
+          setDeleteError(null)
+          setConfirmDelete(p)
+        }}
       />
+
       <ProductFormModal open={formOpen} product={editing} onClose={() => setFormOpen(false)} />
+
+      <Dialog
+        open={Boolean(confirmDelete)}
+        onClose={() => {
+          if (!deleting) setConfirmDelete(null)
+        }}
+        size="sm"
+        title="Delete product?"
+        footer={
+          <>
+            <button type="button" className="adm-btn" onClick={() => setConfirmDelete(null)} disabled={deleting}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="adm-btn adm-btn--destructive"
+              onClick={() => void handleConfirmDelete()}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <LoaderCircle size={15} className="adm-pf-spin" aria-hidden="true" /> Deleting…
+                </>
+              ) : (
+                <>
+                  <Trash size={15} aria-hidden="true" /> Delete
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {confirmDelete && (
+          <div style={{ display: 'grid', gap: 12 }}>
+            {deleteError && (
+              <div className="adm-form-errors" role="alert">
+                {deleteError}
+              </div>
+            )}
+            <p style={{ fontSize: 14, color: 'var(--adm-text-2)' }}>
+              Delete <strong style={{ color: 'var(--adm-text)' }}>“{confirmDelete.name}”</strong>? It will be permanently
+              removed from MongoDB, customer wishlists, and Cloudinary.
+            </p>
+          </div>
+        )}
+      </Dialog>
     </div>
   )
 }
 
 function ProductDetailDrawer({
   product,
+  busy,
   onClose,
   onEdit,
   onToggleBlocked,
+  onDelete,
 }: {
   product: Product | null
+  busy: boolean
   onClose: () => void
   onEdit: (p: Product) => void
   onToggleBlocked: (p: Product, block: boolean) => void
+  onDelete: (p: Product) => void
 }) {
   const blocked = product ? isBlocked(product) : false
+  const isDraft = product?.status === 'draft'
   return (
     <Dialog
       open={Boolean(product)}
@@ -315,13 +468,31 @@ function ProductDetailDrawer({
       footer={
         product && (
           <>
-            {blocked ? (
-              <button type="button" className="adm-btn" onClick={() => onToggleBlocked(product, false)}>
-                <CircleCheck size={15} aria-hidden="true" /> Unblock product
+            <button
+              type="button"
+              className="adm-btn adm-btn--danger"
+              disabled={busy}
+              onClick={() => onDelete(product)}
+            >
+              <Trash size={15} aria-hidden="true" /> Delete
+            </button>
+            {blocked || isDraft ? (
+              <button
+                type="button"
+                className="adm-btn"
+                disabled={busy}
+                onClick={() => onToggleBlocked(product, false)}
+              >
+                <CircleCheck size={15} aria-hidden="true" /> {isDraft ? 'Publish product' : 'Unblock product'}
               </button>
             ) : (
               <>
-                <button type="button" className="adm-btn adm-btn--danger" onClick={() => onToggleBlocked(product, true)}>
+                <button
+                  type="button"
+                  className="adm-btn adm-btn--danger"
+                  disabled={busy}
+                  onClick={() => onToggleBlocked(product, true)}
+                >
                   <Ban size={15} aria-hidden="true" /> Block product
                 </button>
                 <Link to={`/product/${product.slug}`} className="adm-btn">
@@ -329,7 +500,7 @@ function ProductDetailDrawer({
                 </Link>
               </>
             )}
-            <button type="button" className="adm-btn adm-btn--primary" onClick={() => onEdit(product)}>
+            <button type="button" className="adm-btn adm-btn--primary" disabled={busy} onClick={() => onEdit(product)}>
               <Pencil size={15} aria-hidden="true" /> Edit
             </button>
           </>
@@ -345,14 +516,13 @@ function ProductDetailDrawer({
               ))}
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 14 }}>
-              <ProductStatusBadge blocked={blocked} />
+              <ProductStatusBadge blocked={blocked} status={product.status} />
               {product.badges.map((b) => (
                 <Badge key={b} tone="neutral">
                   {b}
                 </Badge>
               ))}
               {(product.isFeatured || product.featured) && <Badge tone="warning">Featured</Badge>}
-              {isAdminCreated(product) && <Badge tone="info">Added in admin (session only)</Badge>}
             </div>
             {blocked && (
               <p className="adm-hint" style={{ marginTop: 10 }}>
@@ -370,15 +540,15 @@ function ProductDetailDrawer({
                 {product.originalPrice ? <span className="adm-muted"> · was {money(product.originalPrice)}</span> : null}
               </dd>
               <dt>Category</dt>
-              <dd>{(product.categories as string[]).join(', ')}</dd>
+              <dd>{(product.categories as string[]).join(', ') || '—'}</dd>
               <dt>{product.productType === 'jersey' ? 'Team' : 'Brand'}</dt>
-              <dd>{product.brandOrTeam}</dd>
+              <dd>{product.brandOrTeam || '—'}</dd>
               <dt>Colour</dt>
               <dd>{product.color || '—'}</dd>
               <dt>Fit</dt>
-              <dd>{product.fit}</dd>
+              <dd>{product.fit || '—'}</dd>
               <dt>Material</dt>
-              <dd>{product.productType === 'jersey' ? product.material : product.construction.upperMaterial}</dd>
+              <dd>{(product.productType === 'jersey' ? product.material : product.construction.upperMaterial) || '—'}</dd>
               <dt>Rating</dt>
               <dd className="adm-num">
                 {product.reviewCount ? `${product.rating.toFixed(2)} (${num(product.reviewCount)} reviews)` : 'No reviews'}
@@ -391,15 +561,16 @@ function ProductDetailDrawer({
             <h3 className="adm-dialog-section__title">Sizes</h3>
             <div className="adm-checkbox-row">
               {product.variants.map((v) => (
-                <Badge key={v.id} tone="neutral">
+                <Badge key={v.id} tone={v.inStock ? 'neutral' : 'danger'}>
                   {v.size}
+                  {v.inStock ? '' : ' (unavailable)'}
                 </Badge>
               ))}
             </div>
           </div>
           <div className="adm-dialog-section">
             <h3 className="adm-dialog-section__title">Description</h3>
-            <p style={{ color: 'var(--adm-text-2)', fontSize: 13.5 }}>{product.description}</p>
+            <p style={{ color: 'var(--adm-text-2)', fontSize: 13.5 }}>{product.description || '—'}</p>
           </div>
         </>
       )}

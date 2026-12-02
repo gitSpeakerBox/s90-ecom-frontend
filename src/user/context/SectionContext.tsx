@@ -1,6 +1,7 @@
 /* oxlint-disable react/only-export-components */
-import React, { createContext, useContext, useMemo } from 'react'
+import React, { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
+import { getCatalogVersion, subscribeCatalog } from '../../shared/data/products'
 import { findProductBySlug } from '../services/productService'
 import { getCollectionBySlug } from '../data/collections'
 
@@ -52,10 +53,12 @@ export function detectSectionFromPath(pathname: string): CatalogSection | null {
 
 export const SectionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation()
+  const catalogVersion = useSyncExternalStore(subscribeCatalog, getCatalogVersion)
 
   const activeSection = useMemo(() => {
+    void catalogVersion
     return detectSectionFromPath(location.pathname)
-  }, [location.pathname])
+  }, [location.pathname, catalogVersion])
 
   const value = useMemo(
     () => ({

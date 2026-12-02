@@ -1,11 +1,12 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react'
+import React, { useState, useMemo, useEffect, useCallback, useSyncExternalStore } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Heart } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import { useWishlist } from '../../context/WishlistContext'
 import { ProductCard } from '../../components/products/ProductCard'
 import { Pagination } from '../../components/products/Pagination'
-import { findProductBySlug } from '../../services/productService'
+import { getCatalogVersion, isCatalogLoaded, subscribeCatalog } from '../../../shared/data/products'
+import { findProductBySlug, getStorefrontCatalogError } from '../../services/productService'
 import type { Product } from '../../../shared/types/product'
 import '../../components/products/ProductGrid.css'
 import './Wishlist.css'
@@ -21,19 +22,24 @@ export const Wishlist: React.FC = () => {
   const [removingSlugs, setRemovingSlugs] = useState<Set<string>>(new Set())
   const [fadingProducts, setFadingProducts] = useState<Map<string, Product>>(new Map())
 
-  // Resolve dummy products by slug. Purge any entries whose product no longer exists.
+  const catalogVersion = useSyncExternalStore(subscribeCatalog, getCatalogVersion)
+  const catalogLoaded = isCatalogLoaded()
+
+  // Resolve products by slug. Purge entries only after the catalog finishes loading cleanly.
   const resolvedProducts = useMemo(() => {
+    void catalogVersion
     return wishlistSlugs
       .map((slug) => findProductBySlug(slug))
       .filter((p): p is Product => Boolean(p))
-  }, [wishlistSlugs])
+  }, [wishlistSlugs, catalogVersion])
 
   useEffect(() => {
+    if (!catalogLoaded || getStorefrontCatalogError()) return
     const invalidSlugs = wishlistSlugs.filter((slug) => !findProductBySlug(slug))
     if (invalidSlugs.length > 0) {
       invalidSlugs.forEach((slug) => removeEntry(slug))
     }
-  }, [wishlistSlugs, removeEntry])
+  }, [wishlistSlugs, removeEntry, catalogLoaded, catalogVersion])
 
   // Products to render: active products + any currently fading out over 200ms
   const displayProducts = useMemo(() => {

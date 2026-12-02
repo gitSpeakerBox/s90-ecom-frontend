@@ -6,40 +6,47 @@ import type { HeroSlideItem } from '../../components/common/HeroSlider'
 import {
   ProductHeader,
   FilterDrawer,
-  ProductGrid,
   Pagination,
 } from '../../components/products'
 import { AboutSection } from '../../components/common/AboutSection'
 import { CollectionSubBanner } from '../../components/common/CollectionSubBanner'
 import { jerseyCollectionCards } from '../../data/collectionBanners'
-import { getCatalogProducts, getPaginatedJerseys } from '../../services/productService'
 import type { ProductFilterOptions } from '../../services/productService'
 import { getCollectionSlugForCategory, isCollectionPathActive } from '../../data/collections'
+import { useStorefrontListing } from '../../hooks/useStorefrontListing'
+import { ListingGridSection } from '../../components/products/ListingGridSection'
 import { useProductFilterChips } from '../../hooks/useProductFilterChips'
 import { getJerseysPageHeroSlides, heroTitleKey } from '../../services/landingService'
 import './JerseysHome.css'
 
 export const JerseysHome: React.FC = () => {
   const { t, currency } = useLocale()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
 
   const urlCategory = searchParams.get('category') || ''
-  const urlSort = searchParams.get('sort') || 'featured'
   const shouldRedirect = Boolean(urlCategory && urlCategory !== 'all')
   const redirectSlug = shouldRedirect
     ? getCollectionSlugForCategory('jersey', urlCategory)
     : ''
 
-  const [filterState, setFilterState] = useState<Omit<ProductFilterOptions, 'category'>>({
-    team: 'all',
-    season: 'all',
-    size: 'all',
-    color: 'all',
-    price: 'all',
+  const {
+    filterState,
+    setFilterState,
+    sort,
+    setCurrentPage,
+    paginatedData,
+    filterOptionProducts,
+    isLoading,
+    error,
+    retry,
+    handlePageChange,
+    handleApplyFilters,
+    handleClearAllFilters: handleClearAll,
+  } = useStorefrontListing({
+    productType: 'jersey',
+    enabled: !shouldRedirect,
   })
 
-  const [sort, setSort] = useState<string>(urlSort)
-  const [currentPage, setCurrentPage] = useState<number>(1)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const filtersButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -59,27 +66,12 @@ export const JerseysHome: React.FC = () => {
     t,
   })
 
-  const handleClearAll = useCallback(() => {
-    setFilterState({
-      team: 'all',
-      season: 'all',
-      size: 'all',
-      color: 'all',
-      price: 'all',
-    })
-    setSort('featured')
-    setCurrentPage(1)
-    setSearchParams({})
-  }, [setSearchParams])
-
   const handleApplyDrawer = (
     newFilters: ProductFilterOptions,
     newSort: string
   ) => {
     const { category: _discardCat, ...rest } = newFilters
-    setFilterState(rest)
-    setSort(newSort)
-    setCurrentPage(1)
+    handleApplyFilters(rest, newSort)
 
     // Smooth scroll product grid into view
     setTimeout(() => {
@@ -89,19 +81,6 @@ export const JerseysHome: React.FC = () => {
       }
     }, 50)
   }
-
-  const queryParams = useMemo(() => {
-    return {
-      page: currentPage,
-      limit: 12,
-      filters: activeFilters,
-      sort,
-    }
-  }, [currentPage, activeFilters, sort])
-
-  const paginatedData = useMemo(() => {
-    return getPaginatedJerseys(queryParams)
-  }, [queryParams])
 
   const handleShopAllClick = useCallback(() => {
     handleClearAll()
@@ -154,17 +133,20 @@ export const JerseysHome: React.FC = () => {
           />
 
           {/* Product Grid */}
-          <ProductGrid
+          <ListingGridSection
             products={paginatedData.items}
+            isLoading={isLoading}
+            error={error}
             emptyMessage={t('filters.emptyMessage')}
             onClearAll={handleClearAll}
+            onRetry={retry}
           />
 
           {/* Pagination */}
           <Pagination
             currentPage={paginatedData.page}
             totalPages={paginatedData.totalPages}
-            onPageChange={(page) => setCurrentPage(page)}
+            onPageChange={handlePageChange}
           />
         </div>
       </section>
@@ -177,7 +159,7 @@ export const JerseysHome: React.FC = () => {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         pageType="jersey"
-        products={getCatalogProducts('jersey')}
+        products={filterOptionProducts}
         activeFilters={activeFilters}
         sort={sort}
         onApply={handleApplyDrawer}

@@ -19,8 +19,11 @@ import { useSection } from '../../context/SectionContext'
 import { useCart } from '../../context/CartContext'
 import { useCartDrawer } from '../../context/CartDrawerContext'
 import { useWishlist } from '../../context/WishlistContext'
-import { searchProducts } from '../../services/productService'
+import { errorMessage } from '../../../shared/api/client'
+import type { Product } from '../../../shared/types/product'
+import { searchStorefrontProducts } from '../../services/productService'
 import { COLLECTIONS_DATA, isCollectionPathActive } from '../../data/collections'
+import { useCollectionsVersion } from '../../../shared/services/collectionAvailability'
 import { getNavLinks } from './navConfig'
 import type { NavItem } from './navConfig'
 import './Header.css'
@@ -45,6 +48,8 @@ export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
   )
 
   const { user, logout } = useAuth()
+  // Collections menu: re-render when categories arrive from the backend.
+  useCollectionsVersion()
   const { language, setLanguage, country, setCountry, countries, t } = useLocale()
   const { activeSection } = useSection()
   const { cartCount, isCartBumped } = useCart()
@@ -62,9 +67,64 @@ export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
   }, [user])
   const hasHero = propHasHero ?? HERO_ROUTES.has(normalizedPath)
 
+  const trimmedSearch = searchQuery.trim()
+  const [searchNonce, setSearchNonce] = useState(0)
+  const [searchState, setSearchState] = useState<{
+    query: string
+    nonce: number
+    status: 'loaded' | 'error'
+    items: Product[]
+    errorText: string | null
+  } | null>(null)
+
+  useEffect(() => {
+    if (!searchOpen || !trimmedSearch) return
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      searchStorefrontProducts(trimmedSearch, controller.signal, 24)
+        .then((items) => {
+          if (controller.signal.aborted) return
+          setSearchState({
+            query: trimmedSearch,
+            nonce: searchNonce,
+            status: 'loaded',
+            items,
+            errorText: null,
+          })
+        })
+        .catch((err) => {
+          if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+            return
+          }
+          setSearchState({
+            query: trimmedSearch,
+            nonce: searchNonce,
+            status: 'error',
+            items: [],
+            errorText: errorMessage(err),
+          })
+        })
+    }, 250)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [searchOpen, trimmedSearch, searchNonce])
+
+  const activeSearchState =
+    trimmedSearch &&
+    searchState?.query === trimmedSearch &&
+    searchState?.nonce === searchNonce
+      ? searchState
+      : null
+
+  const isSearching = Boolean(searchOpen && trimmedSearch && !activeSearchState)
+  const searchError = activeSearchState?.status === 'error' ? activeSearchState.errorText : null
   const matchingProducts = useMemo(
-    () => searchProducts(searchQuery, language),
-    [searchQuery, language]
+    () => (activeSearchState?.status === 'loaded' ? activeSearchState.items : []),
+    [activeSearchState]
   )
 
   const userMenuRef = useRef<HTMLDivElement>(null)
@@ -250,13 +310,38 @@ export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
     }
   }
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (matchingProducts.length > 0) {
       const topMatch = matchingProducts[0]
       setSearchOpen(false)
       setSearchQuery('')
       navigate(`/product/${topMatch.slug}`)
+      return
+    }
+    if (!trimmedSearch) return
+    try {
+      const items = await searchStorefrontProducts(trimmedSearch, undefined, 24)
+      setSearchState({
+        query: trimmedSearch,
+        nonce: searchNonce,
+        status: 'loaded',
+        items,
+        errorText: null,
+      })
+      if (items.length > 0) {
+        setSearchOpen(false)
+        setSearchQuery('')
+        navigate(`/product/${items[0].slug}`)
+      }
+    } catch (err) {
+      setSearchState({
+        query: trimmedSearch,
+        nonce: searchNonce,
+        status: 'error',
+        items: [],
+        errorText: errorMessage(err),
+      })
     }
   }
 
@@ -530,14 +615,46 @@ export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
                   </form>
 
                   {/* Dynamic search results grid */}
-                  {searchQuery.trim().length > 0 && (
+                  {trimmedSearch.length > 0 && (
                     <div
                       className="search-results-container"
                       role="region"
                       aria-live="polite"
                       onKeyDown={handleResultsKeyDown}
                     >
-                      {matchingProducts.length > 0 ? (
+                      {isSearching ? (
+                        <div className="search-no-results" role="status">
+                          <Search
+                            size={32}
+                            strokeWidth={1.2}
+                            className="search-no-results-icon"
+                            aria-hidden="true"
+                          />
+                          <p className="search-no-results-title">
+                            {language === 'ar'
+                              ? t('common.searching', { defaultValue: 'جاري البحث...' })
+                              : t('common.searching', { defaultValue: 'Searching products...' })}
+                          </p>
+                        </div>
+                      ) : searchError ? (
+                        <div className="search-no-results" role="alert">
+                          <p className="search-no-results-title">
+                            {language === 'ar'
+                              ? t('common.searchError', { defaultValue: 'تعذر البحث في المنتجات' })
+                              : t('common.searchError', { defaultValue: 'Unable to search products' })}
+                          </p>
+                          <p className="search-no-results-hint">{searchError}</p>
+                          <button
+                            type="button"
+                            className="search-retry-btn"
+                            onClick={() => setSearchNonce((n) => n + 1)}
+                          >
+                            {language === 'ar'
+                              ? t('common.retry', { defaultValue: 'إعادة المحاولة' })
+                              : t('common.retry', { defaultValue: 'Try again' })}
+                          </button>
+                        </div>
+                      ) : matchingProducts.length > 0 ? (
                         <>
                           <div className="search-results-header">
                             <span className="search-results-count">

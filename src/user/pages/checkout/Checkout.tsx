@@ -368,10 +368,15 @@ export const Checkout: React.FC = () => {
           postalCode: postalCode.trim(),
           phone: `${dialCode} ${phone.trim()}`,
         },
+        // Choices only (version, Shorts/Track, name & number) — the server prices every line.
         items: items.map((item) => ({
           productSlug: item.productSlug,
+          ...(item.productId ? { productId: item.productId } : {}),
           size: String(item.size ?? ''),
           quantity: item.quantity || 1,
+          ...(item.selection?.version ? { version: item.selection.version } : {}),
+          ...(item.selection?.addOn ? { addOn: item.selection.addOn } : {}),
+          ...(item.selection?.nameNumber ? { nameNumber: item.selection.nameNumber } : {}),
           ...(item.options?.length ? { options: item.options } : {}),
         })),
         ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),

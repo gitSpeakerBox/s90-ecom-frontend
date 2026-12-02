@@ -5,10 +5,12 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   type ReactNode,
 } from 'react'
-import { authService, type AuthUser, type OtpRequestResult } from '../services/authService'
-import { isAccountBlocked, subscribeAccountAccess } from '../../shared/services/accountAccess'
+import { authService, toAuthError, type AuthUser, type OtpRequestResult } from '../services/authService'
+import { onUnauthorized, setCsrfToken } from '../../shared/api/client'
+import { useToast } from './ToastContext'
 
 export interface User {
   id?: string
@@ -21,9 +23,14 @@ export interface User {
   photoURL?: string
 }
 
+/** `restoring` while the server is asked whether a session exists (page load / refresh). */
+export type AuthStatus = 'restoring' | 'signedIn' | 'signedOut'
+
 export interface AuthContextType {
   user: User | null
-  logout: () => void
+  status: AuthStatus
+  /** Ends the session on the server. Never rejects: a failure is reported with a toast and the user stays signed in. */
+  logout: () => Promise<void>
   loginWithEmail: (email: string, password: string) => Promise<User>
   loginWithPhone: (dialCode: string, phone: string, otp: string) => Promise<User>
   sendPhoneOtp: (dialCode: string, phone: string) => Promise<void>
@@ -55,71 +62,152 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 /** Key used by the removed simulated sign-in; cleared so no stale "session" is kept. */
 const LEGACY_SESSION_KEY = 's90_mock_user'
+/** Re-check the session when the tab becomes visible again, at most this often. */
+const REVALIDATE_MS = 60_000
 
+const mapAuthUser = (authUser: AuthUser): User => ({
+  id: authUser.id,
+  name: authUser.name,
+  firstName: authUser.firstName,
+  lastName: authUser.lastName,
+  email: authUser.email,
+  dialCode: authUser.dialCode,
+  phone: authUser.phone,
+  photoURL: authUser.photoURL,
+})
+
+/**
+ * Customer session state. The signed-in user always comes from the server
+ * (sign-in, registration or GET /api/auth/me) — never from browser storage.
+ */
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  // No session is restored from browser storage: a signed-in user only comes
-  // from a successful authService call (the backend, once connected).
+  const { showToast } = useToast()
   const [user, setUser] = useState<User | null>(null)
+  const [status, setStatus] = useState<AuthStatus>('restoring')
+  const lastCheck = useRef(0)
 
+  const signedOut = useCallback(() => {
+    setCsrfToken('customer', null)
+    setUser(null)
+    setStatus('signedOut')
+  }, [])
+
+  /** Applies the server's answer to "who is signed in?" (cookie session). */
+  const applySession = useCallback(
+    (authUser: AuthUser | null) => {
+      if (authUser) {
+        setUser(mapAuthUser(authUser))
+        setStatus('signedIn')
+      } else {
+        signedOut()
+      }
+    },
+    [signedOut]
+  )
+
+  const applySessionError = useCallback(
+    (err: unknown) => {
+      const error = toAuthError(err)
+      // Blocked (server ended the session) or server unreachable: nobody can be confirmed as signed in.
+      signedOut()
+      if (error.code === 'ACCOUNT_BLOCKED') showToast(error.message, { type: 'error' })
+    },
+    [showToast, signedOut]
+  )
+
+  /** Asks the server who is signed in. */
+  const restore = useCallback(async () => {
+    lastCheck.current = Date.now()
+    await authService.getSession().then(applySession, applySessionError)
+  }, [applySession, applySessionError])
+
+  // Restore the session on page load / refresh.
   useEffect(() => {
     try {
       localStorage.removeItem(LEGACY_SESSION_KEY)
     } catch {
       // ignore
     }
-  }, [])
+    let active = true
+    lastCheck.current = Date.now()
+    authService.getSession().then(
+      (authUser) => {
+        if (active) applySession(authUser)
+      },
+      (err: unknown) => {
+        if (active) applySessionError(err)
+      }
+    )
+    return () => {
+      active = false
+    }
+  }, [applySession, applySessionError])
 
-  // End the session immediately if the signed-in account gets blocked.
-  useEffect(
-    () =>
-      subscribeAccountAccess(() => {
-        setUser((current) => (current && isAccountBlocked(current.id) ? null : current))
-      }),
-    []
-  )
+  // Any customer API call that finds the session gone (expired, signed out
+  // elsewhere, account blocked) signs the user out here too.
+  useEffect(() => {
+    onUnauthorized('customer', (error) => {
+      signedOut()
+      if (error.code === 'ACCOUNT_BLOCKED') showToast(toAuthError(error).message, { type: 'error' })
+    })
+    return () => onUnauthorized('customer', null)
+  }, [showToast, signedOut])
 
-  const mapAuthUser = (authUser: AuthUser): User => ({
-    id: authUser.id,
-    name: authUser.name,
-    firstName: authUser.firstName,
-    lastName: authUser.lastName,
-    email: authUser.email,
-    dialCode: authUser.dialCode,
-    phone: authUser.phone,
-    photoURL: authUser.photoURL,
-  })
+  // Returning to the tab: confirm the session is still valid (blocked, expired, signed out in another tab).
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck.current > REVALIDATE_MS) void restore()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [restore])
 
-  const logout = useCallback(() => {
-    setUser(null)
-  }, [])
-
-  const loginWithEmail = useCallback(async (email: string, password: string): Promise<User> => {
-    const authUser = await authService.loginWithEmail(email, password)
+  const signedIn = useCallback((authUser: AuthUser): User => {
     const mapped = mapAuthUser(authUser)
+    lastCheck.current = Date.now()
     setUser(mapped)
+    setStatus('signedIn')
     return mapped
   }, [])
 
+  const logout = useCallback(async () => {
+    try {
+      await authService.logout()
+      signedOut()
+    } catch (err) {
+      const error = toAuthError(err)
+      if (error.code === 'CSRF_TOKEN_INVALID') {
+        // The page lost its CSRF token: re-read the session (recovers the token) and retry once.
+        await restore()
+        try {
+          await authService.logout()
+          signedOut()
+          return
+        } catch (retryErr) {
+          showToast(toAuthError(retryErr).message, { type: 'error' })
+          return
+        }
+      }
+      showToast(error.message, { type: 'error' })
+    }
+  }, [restore, showToast, signedOut])
+
+  const loginWithEmail = useCallback(
+    async (email: string, password: string): Promise<User> => signedIn(await authService.loginWithEmail(email, password)),
+    [signedIn]
+  )
+
   const loginWithPhone = useCallback(
-    async (dialCode: string, phone: string, otp: string): Promise<User> => {
-      const authUser = await authService.verifyPhoneOtp(dialCode, phone, otp)
-      const mapped = mapAuthUser(authUser)
-      setUser(mapped)
-      return mapped
-    },
-    []
+    async (dialCode: string, phone: string, otp: string): Promise<User> =>
+      signedIn(await authService.verifyPhoneOtp(dialCode, phone, otp)),
+    [signedIn]
   )
 
   const sendPhoneOtp = useCallback(async (dialCode: string, phone: string): Promise<void> => {
     await authService.sendPhoneOtp(dialCode, phone)
   }, [])
 
-  const loginWithGoogle = useCallback(async (): Promise<User> => {
-    const authUser = await authService.loginWithGoogle()
-    const mapped = mapAuthUser(authUser)
-    setUser(mapped)
-    return mapped
-  }, [])
+  const loginWithGoogle = useCallback(async (): Promise<User> => signedIn(await authService.loginWithGoogle()), [signedIn])
 
   const signup = useCallback(
     async (data: {
@@ -129,13 +217,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       dialCode: string
       phone: string
       password: string
-    }): Promise<User> => {
-      const authUser = await authService.signup(data)
-      const mapped = mapAuthUser(authUser)
-      setUser(mapped)
-      return mapped
-    },
-    []
+    }): Promise<User> => signedIn(await authService.signup(data)),
+    [signedIn]
   )
 
   const sendPasswordResetEmail = useCallback(async (email: string) => {
@@ -164,6 +247,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     <AuthContext.Provider
       value={{
         user,
+        status,
         logout,
         loginWithEmail,
         loginWithPhone,

@@ -1,6 +1,6 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
-import { Check, X } from 'lucide-react'
+import { AlertCircle, Check, X } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { useLocale } from '../../context/LocaleContext'
 import './Toast.css'
@@ -15,6 +15,7 @@ export const Toast: React.FC = () => {
 
   const displayText = toast ? t(toast.message, { defaultValue: toast.message }) : ''
   const isArabic = language === 'ar'
+  const isError = toast?.type === 'error'
 
   return createPortal(
     <div
@@ -24,16 +25,16 @@ export const Toast: React.FC = () => {
     >
       {displayText && (
         <div
-          className={`s90-toast ${isExiting ? 'is-exiting' : ''}`}
-          role="status"
-          aria-live="polite"
+          className={`s90-toast ${isError ? 's90-toast--error' : ''} ${isExiting ? 'is-exiting' : ''}`}
+          role={isError ? 'alert' : 'status'}
+          aria-live={isError ? 'assertive' : 'polite'}
           aria-atomic="true"
           onMouseEnter={pauseToast}
           onMouseLeave={resumeToast}
         >
           <div className="s90-toast-content">
             <span className="s90-toast-icon-badge" aria-hidden="true">
-              <Check size={12} strokeWidth={3} />
+              {isError ? <AlertCircle size={12} strokeWidth={3} /> : <Check size={12} strokeWidth={3} />}
             </span>
             <span className="s90-toast-message">{displayText}</span>
           </div>

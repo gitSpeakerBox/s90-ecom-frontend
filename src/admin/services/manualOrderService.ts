@@ -7,8 +7,7 @@ import { isProductBlocked } from '../../shared/services/productAvailability'
 import { getBadgeById, visibleBadgesFor, visibleSponsorsFor } from '../../shared/services/badgeService'
 import { validateEmail, validatePhoneNumber } from '../../shared/utils/authValidation'
 import { BASE_CURRENCY } from '../../shared/constants/currency'
-import { JERSEY_OPTION_PRICES } from '../../user/constants/jerseyOptions'
-import { selectableSizes, shortsOptionFor } from '../../shared/services/productOptions'
+import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered } from '../../shared/services/productOptions'
 import type { JerseyVersion } from '../../user/constants/jerseyOptions'
 import { DEMO_COUPONS, calculateCartTotals } from '../../user/constants/cart'
 import type { CartTotals, CouponDefinition } from '../../user/constants/cart'
@@ -121,18 +120,21 @@ export function priceLine(line: ManualOrderLine): PricedLine | null {
     const { badges, sponsors } = jerseyBadgeOptions(product)
     const chosenBadges = badges.filter((b) => line.badgeIds.includes(b.id))
     const chosenSponsors = sponsors.filter((s) => line.sponsorIds.includes(s.id))
-    if (line.version === 'authentic') unit += JERSEY_OPTION_PRICES.authentic
+    // Versions and the Authentic price come from the product's settings (Admin › Products).
+    const authentic = authenticOptionFor(product)
+    const version = authentic && (line.version === 'authentic' || !stadiumOffered(product)) ? 'authentic' : 'stadium'
+    if (version === 'authentic' && authentic) unit += authentic.price
     // Shorts only when the jersey offers them (Admin › Products), at its own price.
     const shorts = shortsOptionFor(product)
     const withShorts = Boolean(shorts) && line.shorts
     if (shorts && withShorts) unit += shorts.price
     for (const b of [...chosenBadges, ...chosenSponsors]) unit += b.price
-    options.push(line.version === 'authentic' ? 'Authentic' : 'Stadium')
+    options.push(version === 'authentic' ? 'Authentic' : 'Stadium')
     if (withShorts) options.push('Shorts')
     for (const b of chosenBadges) options.push(`Badge: ${b.name}`)
     for (const s of chosenSponsors) options.push(`Sponsor: ${s.name}`)
     customization = {
-      version: line.version,
+      version,
       shorts: withShorts,
       badges: chosenBadges.map((b) => b.name),
       sponsorBadges: chosenSponsors.map((s) => s.name),

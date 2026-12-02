@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { findProductBySlug, productSlugExists } from '../services/productService'
+import { isCatalogLoaded } from '../../shared/data/products'
 import {
   getProductAvailabilityVersion,
   subscribeProductAvailability,
@@ -49,9 +50,9 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
                 return ''
               })
               .filter(Boolean)
-            // Remove entries whose product no longer exists. Blocked products still
-            // exist: they are kept (hidden below) so they return when unblocked.
-            return slugs.filter((slug) => productSlugExists(slug))
+            // Before the catalog loads from the backend, keep saved slugs;
+            // once loaded, remove entries whose product no longer exists.
+            return isCatalogLoaded() ? slugs.filter((slug) => productSlugExists(slug)) : slugs
           }
         }
       }

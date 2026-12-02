@@ -225,3 +225,13 @@
   width: min(240px, 100%);
   margin-top: 4px;
 }
+
+.adm-pf-spin {
+  animation: adm-pf-spin 0.9s linear infinite;
+}
+
+@keyframes adm-pf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

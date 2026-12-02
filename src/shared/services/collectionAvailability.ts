@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 /**
  * Collection-level Active / Inactive status.
  *
@@ -9,62 +11,38 @@
  * This is deliberately separate from header-menu visibility (which only
  * controls whether a collection is listed in the menu) — both are kept.
  *
- * Storage: inactive collection slugs in a separate set, persisted in
- * localStorage (no backend yet) so a deactivated collection stays hidden after
- * reloads / direct URL visits in this browser, and synced across tabs via the
- * `storage` event. Replace load/save with an API once a backend exists.
+ * Source of truth: the category's `isActive` flag in MongoDB. The set below is
+ * filled when categories are loaded (shared/services/categoryService) and
+ * updated after the Admin saves a change through the API.
  */
-
-const STORAGE_KEY = 's90_inactive_collection_slugs'
 
 type Listener = () => void
 const listeners = new Set<Listener>()
 let version = 0
-
-function load(): Set<string> {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [])
-  } catch {
-    return new Set()
-  }
-}
-
-function save(): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(inactiveSlugs)))
-  } catch {
-    // Storage unavailable: the status still applies for this session.
-  }
-}
 
 function notify(): void {
   version++
   listeners.forEach((l) => l())
 }
 
-let inactiveSlugs = load()
+let inactiveSlugs = new Set<string>()
 
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === STORAGE_KEY) {
-      inactiveSlugs = load()
-      notify()
-    }
-  })
-}
-
-/** True unless the collection (by canonical slug) has been deactivated. */
+/** True unless the collection (by canonical slug) is inactive. */
 export function isCollectionActive(slug: string): boolean {
   return !inactiveSlugs.has(slug)
 }
 
+/** Records a status the backend confirmed. */
 export function setCollectionActive(slug: string, active: boolean): void {
   if (active === !inactiveSlugs.has(slug)) return
   if (active) inactiveSlugs.delete(slug)
   else inactiveSlugs.add(slug)
-  save()
+  notify()
+}
+
+/** Replaces every status with the backend's (after categories are loaded). Always notifies: the list itself changed. */
+export function replaceCollectionStatuses(inactive: string[]): void {
+  inactiveSlugs = new Set(inactive)
   notify()
 }
 
@@ -75,4 +53,9 @@ export function subscribeCollectionAvailability(listener: Listener): () => void 
 
 export function getCollectionAvailabilityVersion(): number {
   return version
+}
+
+/** Re-renders the calling component when categories or their status change. */
+export function useCollectionsVersion(): number {
+  return useSyncExternalStore(subscribeCollectionAvailability, getCollectionAvailabilityVersion)
 }

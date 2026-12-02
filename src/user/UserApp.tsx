@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { AppRoutes } from './routes/AppRoutes'
 import { LocaleProvider } from './context/LocaleContext'
 import { ToastProvider } from './context/ToastContext'
@@ -10,6 +11,8 @@ import { CartDrawer } from './components/cart/CartDrawer'
 import { QuickAddModal } from './components/common/QuickAddModal'
 import { Toast } from './components/common/Toast'
 import { ScrollToTop } from './components/common/ScrollToTop'
+import { loadStorefrontCatalog } from './services/productService'
+import { loadStorefrontCategories } from '../shared/services/categoryService'
 import './App.css'
 
 /**
@@ -19,6 +22,15 @@ import './App.css'
  * for every URL outside /admin/*, so none of this is inherited by the admin area.
  */
 export function UserApp() {
+  useEffect(() => {
+    void loadStorefrontCatalog().catch(() => {
+      // Storefront pages handle empty/offline catalogs gracefully without crashing.
+    })
+    void loadStorefrontCategories().catch(() => {
+      // Without categories the menus stay empty; collection pages still query the API by slug.
+    })
+  }, [])
+
   return (
     <LocaleProvider>
       <ToastProvider>

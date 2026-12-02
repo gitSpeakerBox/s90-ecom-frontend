@@ -8,6 +8,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { AuthError } from '../../services/authService'
 import { useLocale } from '../../context/LocaleContext'
 import { COUNTRIES } from '../../../shared/data/countries'
 import {
@@ -240,6 +241,10 @@ export const Signup: React.FC = () => {
       const errorMsg =
         err instanceof Error ? err.message : 'Registration failed. Please try again.'
       setGeneralError(errorMsg)
+      // Server-side field problems (e.g. email already registered) appear under their fields.
+      if (err instanceof AuthError && Object.keys(err.fieldErrors).length) {
+        setErrors((prev) => ({ ...prev, ...err.fieldErrors }))
+      }
     } finally {
       setIsLoading(false)
     }

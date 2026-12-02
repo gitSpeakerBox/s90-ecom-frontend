@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import { getOrders, getOrderById } from '../../services/orderService'
+import { errorMessage } from '../../../shared/api/client'
 import type { Order, OrderStatus } from '../../../shared/types/order'
 import { formatPrice, formatPaginationNumber } from '../../../shared/utils/formatters'
 import './Orders.css'
@@ -87,6 +88,8 @@ export const Orders: React.FC = () => {
 
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [fetchedOrder, setFetchedOrder] = useState<Order | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
@@ -139,26 +142,39 @@ export const Orders: React.FC = () => {
   // Load orders
   useEffect(() => {
     let mounted = true
-    getOrders().then((data) => {
-      if (mounted) {
-        setOrders(data)
-        setLoading(false)
-      }
-    })
+    getOrders()
+      .then((data) => {
+        if (mounted) {
+          setOrders(data)
+          setLoadError(null)
+          setLoading(false)
+        }
+      })
+      .catch((err: unknown) => {
+        if (mounted) {
+          setOrders([])
+          setLoadError(errorMessage(err))
+          setLoading(false)
+        }
+      })
     return () => {
       mounted = false
     }
-  }, [])
+  }, [reloadKey])
 
   // If orderId is in URL, fetch order by ID if not already in orders list
   useEffect(() => {
     let mounted = true
     if (orderId) {
-      getOrderById(orderId).then((found) => {
-        if (mounted) {
-          setFetchedOrder(found)
-        }
-      })
+      getOrderById(orderId)
+        .then((found) => {
+          if (mounted) {
+            setFetchedOrder(found)
+          }
+        })
+        .catch(() => {
+          if (mounted) setFetchedOrder(null)
+        })
     }
     return () => {
       mounted = false
@@ -840,6 +856,23 @@ export const Orders: React.FC = () => {
       {/* Loading state */}
       {loading ? (
         <div className="orders-loading-spinner" aria-label="Loading orders..." />
+      ) : loadError ? (
+        /* Load error (server unreachable, session ended…) */
+        <div className="orders-empty-state" role="alert">
+          <Package size={44} className="orders-empty-icon" />
+          <h2 className="orders-empty-title">{t('orders.loadErrorTitle', { defaultValue: 'Your orders could not be loaded' })}</h2>
+          <p className="orders-empty-desc">{loadError}</p>
+          <button
+            type="button"
+            className="orders-action-btn dark"
+            onClick={() => {
+              setLoading(true)
+              setReloadKey((k) => k + 1)
+            }}
+          >
+            {t('orders.retry', { defaultValue: 'Try again' })}
+          </button>
+        </div>
       ) : filteredOrders.length === 0 ? (
         /* Empty State */
         <div className="orders-empty-state">

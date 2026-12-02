@@ -1,28 +1,31 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, ImagePlus, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleAlert, ImagePlus, LoaderCircle, RefreshCw, Trash2, Upload } from 'lucide-react'
 import type { Product, ProductType } from '../../shared/types/product'
 import { Dialog } from '../components/Dialog'
 import { Toggle } from '../components/Toggle'
 import { useAdminData } from '../context/AdminDataContext'
 import {
   MAX_PRODUCT_IMAGES,
+  PRODUCT_IMAGE_MAX_BYTES,
+  PRODUCT_IMAGE_TYPES,
   PRODUCT_NAME_MAX,
   PRODUCT_TYPE_OPTIONS,
   SIZE_OPTIONS,
-  createProduct,
+  createAdminProduct,
   emptyFormValues,
   extraBadgeNames,
   hasProductErrors,
   normalBadgeOptions,
+  parseProductApiError,
   productCategoryOptions,
   sponsorBadgeOptions,
   toFormValues,
-  updateProduct,
+  updateAdminProduct,
   validateProduct,
   valuesForType,
 } from '../services/productAdminService'
-import type { ProductFormErrors, ProductFormValues } from '../services/productAdminService'
+import type { ProductFormErrors, ProductFormImageItem, ProductFormValues } from '../services/productAdminService'
 import './ProductFormModal.css'
 
 interface Props {
@@ -34,40 +37,59 @@ interface Props {
 
 export function ProductFormModal({ open, product, onClose }: Props) {
   const formId = useId()
+  const [submitting, setSubmitting] = useState(false)
+
+  const handleClose = () => {
+    if (!submitting) onClose()
+  }
+
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title={product ? 'Edit product' : 'Add product'}
-      subtitle={product ? product.name : 'Adds to the live catalog for this session'}
+      subtitle={product ? product.name : 'Saves to MongoDB and uploads images to Cloudinary'}
       footer={
         <>
-          <button type="button" className="adm-btn" onClick={onClose}>
+          <button type="button" className="adm-btn" onClick={handleClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="submit" form={formId} className="adm-btn adm-btn--primary">
-            {product ? 'Save changes' : 'Add product'}
+          <button type="submit" form={formId} className="adm-btn adm-btn--primary" disabled={submitting} aria-busy={submitting}>
+            {submitting ? (
+              <>
+                <LoaderCircle size={15} className="adm-pf-spin" aria-hidden="true" />{' '}
+                {product ? 'Saving…' : 'Creating…'}
+              </>
+            ) : product ? (
+              'Save changes'
+            ) : (
+              'Add product'
+            )}
           </button>
         </>
       }
     >
-      {open && <ProductForm key={product?.id ?? 'new'} formId={formId} product={product} onDone={onClose} />}
+      {open && (
+        <ProductForm
+          key={product?.id ?? 'new'}
+          formId={formId}
+          product={product}
+          submitting={submitting}
+          setSubmitting={setSubmitting}
+          onDone={onClose}
+        />
+      )}
     </Dialog>
   )
 }
 
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
-const IMAGE_MAX_BYTES = 2 * 1024 * 1024
-
-function readImage(file: File): Promise<string> {
-  if (!IMAGE_TYPES.includes(file.type)) return Promise.reject(new Error(`“${file.name}” isn’t a PNG, JPG or WebP image.`))
-  if (file.size > IMAGE_MAX_BYTES) return Promise.reject(new Error(`“${file.name}” is larger than 2 MB.`))
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error(`Could not read “${file.name}”.`))
-    reader.readAsDataURL(file)
-  })
+function validateImageFile(file: File): string | null {
+  if (!(PRODUCT_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+    return `“${file.name}” isn’t a PNG, JPG, WebP or AVIF image.`
+  }
+  if (file.size === 0) return `“${file.name}” is empty.`
+  if (file.size > PRODUCT_IMAGE_MAX_BYTES) return `“${file.name}” is larger than 5 MB.`
+  return null
 }
 
 const FIELD_ORDER: (keyof ProductFormValues)[] = [
@@ -82,15 +104,56 @@ const FIELD_ORDER: (keyof ProductFormValues)[] = [
   'images',
   'badge',
   'sponsorBadge',
+  'stadium',
+  'authenticPrice',
   'shortsPrice',
+  'trackPrice',
 ]
 
-function ProductForm({ formId, product, onDone }: { formId: string; product: Product | null; onDone: () => void }) {
-  const { commit } = useAdminData()
+function ProductForm({
+  formId,
+  product,
+  submitting,
+  setSubmitting,
+  onDone,
+}: {
+  formId: string
+  product: Product | null
+  submitting: boolean
+  setSubmitting: (busy: boolean) => void
+  onDone: () => void
+}) {
+  const { refreshProducts, notify } = useAdminData()
   const [values, setValues] = useState<ProductFormValues>(() => (product ? toFormValues(product) : emptyFormValues()))
   const [errors, setErrors] = useState<ProductFormErrors>({})
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const inFlight = useRef(false)
+  const objectUrls = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    const urls = objectUrls.current
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url))
+      urls.clear()
+    }
+  }, [])
+
+  const makeImageUrl = (file: File): string => {
+    const url = URL.createObjectURL(file)
+    objectUrls.current.add(url)
+    return url
+  }
+
+  const revokeIfOwned = (url: string) => {
+    if (objectUrls.current.has(url)) {
+      URL.revokeObjectURL(url)
+      objectUrls.current.delete(url)
+    }
+  }
+
   const extraBadges = useMemo(() => (product ? extraBadgeNames(product) : []), [product])
-  const categories = productCategoryOptions(values.type)
+  // Active categories of the chosen type (plus the product's current one when editing).
+  const categories = productCategoryOptions(values.type, values.category)
   const badges = normalBadgeOptions()
   const sponsors = sponsorBadgeOptions()
   const sponsor = sponsors.find((s) => s.id === values.sponsorBadge)
@@ -99,11 +162,13 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
   const set = <K extends keyof ProductFormValues>(key: K, value: ProductFormValues[K]) => {
     setValues((v) => ({ ...v, [key]: value }))
     setErrors((e) => ({ ...e, [key]: undefined }))
+    setSaveError(null)
   }
 
   const chooseType = (type: ProductType | '') => {
     setValues((v) => valuesForType(v, type))
-    setErrors((e) => ({ ...e, type: undefined, category: undefined, sizes: undefined, shortsPrice: undefined }))
+    setErrors((e) => ({ ...e, type: undefined, category: undefined, sizes: undefined, stadium: undefined, authenticPrice: undefined, shortsPrice: undefined, trackPrice: undefined }))
+    setSaveError(null)
   }
 
   /* Sizes */
@@ -124,30 +189,55 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
   }
 
   /* Images */
-  const addImages = async (e: ChangeEvent<HTMLInputElement>) => {
+  const addImages = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
     if (!files.length) return
     const room = MAX_PRODUCT_IMAGES - values.images.length
-    const results = await Promise.allSettled(files.slice(0, Math.max(0, room)).map(readImage))
-    const added = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
-    const problems = results.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []))
-    if (files.length > room) problems.push(`Only ${MAX_PRODUCT_IMAGES} images are allowed; ${files.length - Math.max(0, room)} not added.`)
-    setValues((v) => ({ ...v, images: [...v.images, ...added].slice(0, MAX_PRODUCT_IMAGES) }))
+    const accepted: ProductFormImageItem[] = []
+    const problems: string[] = []
+    for (const file of files.slice(0, Math.max(0, room))) {
+      const problem = validateImageFile(file)
+      if (problem) {
+        problems.push(problem)
+      } else {
+        accepted.push({
+          key: `new-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+          previewUrl: makeImageUrl(file),
+          file,
+        })
+      }
+    }
+    if (files.length > room) {
+      problems.push(`Only ${MAX_PRODUCT_IMAGES} images are allowed; ${files.length - Math.max(0, room)} not added.`)
+    }
+    setValues((v) => ({ ...v, images: [...v.images, ...accepted].slice(0, MAX_PRODUCT_IMAGES) }))
     setErrors((er) => ({ ...er, images: problems.length ? problems.join(' ') : undefined }))
+    setSaveError(null)
   }
-  const replaceImage = async (index: number, e: ChangeEvent<HTMLInputElement>) => {
+
+  const replaceImage = (index: number, e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    try {
-      const src = await readImage(file)
-      setValues((v) => ({ ...v, images: v.images.map((img, i) => (i === index ? src : img)) }))
-      setErrors((er) => ({ ...er, images: undefined }))
-    } catch (err) {
-      setErrors((er) => ({ ...er, images: (err as Error).message }))
+    const problem = validateImageFile(file)
+    if (problem) {
+      setErrors((er) => ({ ...er, images: problem }))
+      return
     }
+    const nextUrl = makeImageUrl(file)
+    setValues((v) => ({
+      ...v,
+      images: v.images.map((img, i) => {
+        if (i !== index) return img
+        revokeIfOwned(img.previewUrl)
+        return { ...img, previewUrl: nextUrl, file }
+      }),
+    }))
+    setErrors((er) => ({ ...er, images: undefined }))
+    setSaveError(null)
   }
+
   const moveImage = (index: number, delta: -1 | 1) =>
     setValues((v) => {
       const images = [...v.images]
@@ -155,10 +245,19 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
       images.splice(index + delta, 0, img)
       return { ...v, images }
     })
-  const removeImage = (index: number) => setValues((v) => ({ ...v, images: v.images.filter((_, i) => i !== index) }))
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const removeImage = (index: number) =>
+    setValues((v) => {
+      const target = v.images[index]
+      if (target) revokeIfOwned(target.previewUrl)
+      return { ...v, images: v.images.filter((_, i) => i !== index) }
+    })
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (inFlight.current) return
+    setSaveError(null)
+
     const errs = validateProduct(values)
     setErrors(errs)
     if (hasProductErrors(errs)) {
@@ -166,13 +265,33 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
       e.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
       return
     }
+
     const name = values.name.trim()
-    if (product) commit(() => updateProduct(product, values), `Saved “${name}”.`)
-    else
-      commit(() => {
-        createProduct(values)
-      }, `Added “${name}” to the catalog for this session.`)
-    onDone()
+    inFlight.current = true
+    setSubmitting(true)
+    try {
+      if (product) {
+        await updateAdminProduct(product, values)
+      } else {
+        await createAdminProduct(values)
+      }
+      await refreshProducts()
+      notify(product ? `Saved “${name}”.` : `Added “${name}” to the catalog.`, 'success')
+      onDone()
+    } catch (err) {
+      const parsed = parseProductApiError(err)
+      setSaveError(parsed.summary)
+      if (hasProductErrors(parsed.fieldErrors)) {
+        setErrors((prev) => ({ ...prev, ...parsed.fieldErrors }))
+      }
+      if (product) {
+        // Keep listing in sync if field updates succeeded before a later image step failed.
+        void refreshProducts().catch(() => {})
+      }
+    } finally {
+      inFlight.current = false
+      setSubmitting(false)
+    }
   }
 
   const err = (key: keyof ProductFormValues) =>
@@ -193,8 +312,15 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
 
   return (
     <form id={formId} className="adm-pf" onSubmit={submit} noValidate>
+      {saveError && (
+        <div className="adm-form-errors" role="alert" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 16 }}>
+          <CircleAlert size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+          <span>{saveError}</span>
+        </div>
+      )}
+
       {/* 1. Product information */}
-      <fieldset className="adm-pf-section">
+      <fieldset className="adm-pf-section" disabled={submitting}>
         <legend className="adm-dialog-section__title">Product information</legend>
         <div className="adm-form-grid">
           <label className="adm-field">
@@ -223,9 +349,13 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
           </label>
           <label className="adm-field">
             <span className="adm-label">Category {req}</span>
-            <select className="adm-select" name="category" value={values.category} disabled={!values.type} onChange={(e) => set('category', e.target.value)} {...aria('category')}>
-              <option value="" disabled>
-                {values.type ? 'Select a category' : 'Choose a type first'}
+            <select className="adm-select" name="category" value={values.category} disabled={!values.type || categories.length === 0} onChange={(e) => set('category', e.target.value)} {...aria('category')}>
+              <option value="" disabled={categories.length > 0}>
+                {!values.type
+                  ? 'Choose a type first'
+                  : categories.length === 0
+                    ? 'No categories available yet'
+                    : 'Select a category'}
               </option>
               {categories.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -234,6 +364,9 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
                 </option>
               ))}
             </select>
+            {values.type && categories.length === 0 && !errors.category && (
+              <span className="adm-hint">No active {values.type === 'jersey' ? 'jersey' : 'shoe'} categories yet — add one in Admin › Categories first.</span>
+            )}
             {err('category')}
           </label>
           <label className="adm-field">
@@ -256,7 +389,7 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
       </fieldset>
 
       {/* 2. Sizes */}
-      <fieldset className="adm-pf-section" aria-describedby={errors.sizes ? 'pf-sizes-error' : 'pf-sizes-hint'}>
+      <fieldset className="adm-pf-section" disabled={submitting} aria-describedby={errors.sizes ? 'pf-sizes-error' : 'pf-sizes-hint'}>
         <legend className="adm-dialog-section__title">Size availability {req}</legend>
         {values.type ? (
           <>
@@ -290,14 +423,14 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
       </fieldset>
 
       {/* 3. Images */}
-      <fieldset className="adm-pf-section">
+      <fieldset className="adm-pf-section" disabled={submitting}>
         <legend className="adm-dialog-section__title">Product images {req}</legend>
         <p className="adm-hint adm-pf-intro">The first image is the main image. Use the arrows to change the order.</p>
         {values.images.length > 0 && (
           <ol className="adm-pf-images">
-            {values.images.map((src, i) => (
-              <li key={`${i}-${src.slice(-24)}`} className="adm-pf-image">
-                <img src={src} alt={`Product image ${i + 1}`} />
+            {values.images.map((item, i) => (
+              <li key={item.key} className="adm-pf-image">
+                <img src={item.previewUrl} alt={`Product image ${i + 1}`} />
                 <span className="adm-pf-image__tag">{i === 0 ? 'Main' : i + 1}</span>
                 <div className="adm-pf-image__actions">
                   <button type="button" className="adm-icon-btn" aria-label={`Move image ${i + 1} left`} disabled={i === 0} onClick={() => moveImage(i, -1)}>
@@ -308,7 +441,7 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
                   </button>
                   <label className="adm-icon-btn" title="Replace">
                     <RefreshCw size={14} aria-hidden="true" />
-                    <input type="file" accept={IMAGE_TYPES.join(',')} className="adm-sr-only" aria-label={`Replace image ${i + 1}`} onChange={(e) => void replaceImage(i, e)} />
+                    <input type="file" accept={PRODUCT_IMAGE_TYPES.join(',')} className="adm-sr-only" aria-label={`Replace image ${i + 1}`} onChange={(e) => replaceImage(i, e)} />
                   </label>
                   <button type="button" className="adm-icon-btn adm-pf-image__remove" aria-label={`Remove image ${i + 1}`} onClick={() => removeImage(i)}>
                     <Trash2 size={14} />
@@ -321,17 +454,17 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
         <div className="adm-pf-upload">
           <label className={`adm-btn adm-btn--sm${values.images.length >= MAX_PRODUCT_IMAGES ? ' is-disabled' : ''}`}>
             {values.images.length ? <Upload size={14} aria-hidden="true" /> : <ImagePlus size={14} aria-hidden="true" />} {values.images.length ? 'Add more images' : 'Upload images'}
-            <input type="file" name="images" multiple accept={IMAGE_TYPES.join(',')} className="adm-sr-only" disabled={values.images.length >= MAX_PRODUCT_IMAGES} onChange={(e) => void addImages(e)} aria-describedby={errors.images ? 'pf-images-error' : undefined} />
+            <input type="file" name="images" multiple accept={PRODUCT_IMAGE_TYPES.join(',')} className="adm-sr-only" disabled={values.images.length >= MAX_PRODUCT_IMAGES || submitting} onChange={addImages} aria-describedby={errors.images ? 'pf-images-error' : undefined} />
           </label>
           <span className="adm-hint">
-            PNG, JPG or WebP, up to 2 MB each · {values.images.length}/{MAX_PRODUCT_IMAGES} images. Kept for this session only.
+            PNG, JPG, WebP or AVIF, up to 5 MB each · {values.images.length}/{MAX_PRODUCT_IMAGES} images.
           </span>
         </div>
         {err('images')}
       </fieldset>
 
       {/* 4. Badges */}
-      <fieldset className="adm-pf-section">
+      <fieldset className="adm-pf-section" disabled={submitting}>
         <legend className="adm-dialog-section__title">Badges</legend>
         <div className="adm-form-grid">
           <label className="adm-field">
@@ -374,11 +507,41 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
 
       {/* 5–6. Jersey options */}
       {isJersey && (
-        <fieldset className="adm-pf-section">
+        <fieldset className="adm-pf-section" disabled={submitting}>
           <legend className="adm-dialog-section__title">Jersey options</legend>
           <div className="adm-pf-option">
             <Toggle checked={values.nameNumber} onChange={(on) => set('nameNumber', on)} label="Allow Name & Number Customization" />
             <span className="adm-hint">{values.nameNumber ? 'Customers can add a name and number on the product page.' : 'Name and number fields are hidden on the product page.'}</span>
+          </div>
+          <div className="adm-pf-option">
+            <Toggle
+              checked={values.stadium}
+              onChange={(on) => {
+                set('stadium', on)
+                setErrors((e) => ({ ...e, stadium: undefined }))
+              }}
+              label="Stadium"
+            />
+            <span className="adm-hint">{values.stadium ? 'Default version, sold at the product price.' : 'Stadium is hidden; customers can buy the Authentic version only.'}</span>
+            {err('stadium')}
+          </div>
+          <div className="adm-pf-option">
+            <Toggle
+              checked={values.authentic}
+              onChange={(on) => {
+                set('authentic', on)
+                setErrors((e) => ({ ...e, authenticPrice: undefined, stadium: undefined }))
+              }}
+              label="Authentic"
+            />
+            <span className="adm-hint">{values.authentic ? 'Customers can choose the Authentic version; its price is added to the product price.' : 'The Authentic option and its info are hidden on the product page.'}</span>
+            {values.authentic && (
+              <label className="adm-field adm-pf-shorts">
+                <span className="adm-label">Authentic Price (QAR) {req}</span>
+                <input className="adm-input adm-num" name="authenticPrice" inputMode="decimal" placeholder="0.00" value={values.authenticPrice} autoComplete="off" onChange={(e) => set('authenticPrice', e.target.value)} {...aria('authenticPrice')} />
+                {err('authenticPrice')}
+              </label>
+            )}
           </div>
           <div className="adm-pf-option">
             <Toggle
@@ -387,14 +550,32 @@ function ProductForm({ formId, product, onDone }: { formId: string; product: Pro
                 set('shorts', on)
                 setErrors((e) => ({ ...e, shortsPrice: undefined }))
               }}
-              label="Add Shorts"
+              label="Shorts"
             />
-            <span className="adm-hint">{values.shorts ? 'Customers can add matching shorts; the price is added only when they choose them.' : 'The shorts option is hidden on the product page.'}</span>
+            <span className="adm-hint">{values.shorts ? 'Customers can add matching shorts; the price is added only when they choose them.' : 'The Shorts option is hidden on the product page.'}</span>
             {values.shorts && (
               <label className="adm-field adm-pf-shorts">
                 <span className="adm-label">Shorts Price (QAR) {req}</span>
                 <input className="adm-input adm-num" name="shortsPrice" inputMode="decimal" placeholder="0.00" value={values.shortsPrice} autoComplete="off" onChange={(e) => set('shortsPrice', e.target.value)} {...aria('shortsPrice')} />
                 {err('shortsPrice')}
+              </label>
+            )}
+          </div>
+          <div className="adm-pf-option">
+            <Toggle
+              checked={values.track}
+              onChange={(on) => {
+                set('track', on)
+                setErrors((e) => ({ ...e, trackPrice: undefined }))
+              }}
+              label="Track"
+            />
+            <span className="adm-hint">{values.track ? 'Customers can add the matching track; the price is added only when they choose it.' : 'The Track option is hidden on the product page.'}</span>
+            {values.track && (
+              <label className="adm-field adm-pf-shorts">
+                <span className="adm-label">Track Price (QAR) {req}</span>
+                <input className="adm-input adm-num" name="trackPrice" inputMode="decimal" placeholder="0.00" value={values.trackPrice} autoComplete="off" onChange={(e) => set('trackPrice', e.target.value)} {...aria('trackPrice')} />
+                {err('trackPrice')}
               </label>
             )}
           </div>

@@ -30,8 +30,7 @@ import type {
   ManualPaymentMethod,
   PricedLine,
 } from '../services/manualOrderService'
-import { JERSEY_OPTION_PRICES } from '../../user/constants/jerseyOptions'
-import { selectableSizes, shortsOptionFor } from '../../shared/services/productOptions'
+import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered } from '../../shared/services/productOptions'
 import { money } from '../utils/format'
 import './ManualOrderModal.css'
 
@@ -469,6 +468,9 @@ function LineEditor({
   const { line, product, isJersey } = priced
   const sizes = selectableSizes(product)
   const shorts = shortsOptionFor(product)
+  const authentic = authenticOptionFor(product)
+  const stadium = stadiumOffered(product)
+  const version = authentic && (line.version === 'authentic' || !stadium) ? 'authentic' : 'stadium'
   const options = isJersey ? jerseyBadgeOptions(product) : null
   const setQty = (q: number) => onChange({ quantity: Math.max(1, Math.min(MAX_QUANTITY, Math.round(q) || 1)) })
   const errorId = `mo-line-${line.key}-error`
@@ -545,12 +547,16 @@ function LineEditor({
           <div className="adm-mo-opt">
             <span className="adm-label">Jersey version</span>
             <div className="adm-segmented" role="group" aria-label="Jersey version">
-              <button type="button" aria-pressed={line.version === 'stadium'} onClick={() => onChange({ version: 'stadium' })}>
-                Stadium
-              </button>
-              <button type="button" aria-pressed={line.version === 'authentic'} onClick={() => onChange({ version: 'authentic' })}>
-                Authentic (+ {money(JERSEY_OPTION_PRICES.authentic)})
-              </button>
+              {stadium && (
+                <button type="button" aria-pressed={version === 'stadium'} onClick={() => onChange({ version: 'stadium' })}>
+                  Stadium
+                </button>
+              )}
+              {authentic && (
+                <button type="button" aria-pressed={version === 'authentic'} onClick={() => onChange({ version: 'authentic' })}>
+                  Authentic (+ {money(authentic.price)})
+                </button>
+              )}
             </div>
           </div>
           {shorts && (

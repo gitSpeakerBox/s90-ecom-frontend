@@ -513,6 +513,24 @@ html[lang="ar"] .search-results-count,
   margin: 0;
 }
 
+.search-retry-btn {
+  margin-top: 14px;
+  padding: 8px 18px;
+  background: var(--color-text-main, #111111);
+  color: #ffffff;
+  border: none;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.search-retry-btn:hover {
+  opacity: 0.85;
+}
+
 html[lang="ar"] .search-no-results-title,
 [lang="ar"] .search-no-results-title,
 html[lang="ar"] .search-no-results-hint,

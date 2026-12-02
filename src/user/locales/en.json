@@ -387,6 +387,7 @@
     "page": "Page {{page}}"
   },
   "common": {
+    "breadcrumb": "Breadcrumb",
     "bestSellers": "Best Sellers",
     "product": "product",
     "products": "products",
@@ -453,6 +454,8 @@
     }
   },
   "orders": {
+    "loadErrorTitle": "Your orders could not be loaded",
+    "retry": "Try again",
     "title": "Track Your Orders",
     "subtitle": "Track real-time shipment status and review your previous orders.",
     "searchPlaceholder": "Enter order number",
@@ -530,6 +533,7 @@
   "toast": {
     "cartAdded": "Product added to cart successfully.",
     "cartRemoved": "Product removed from cart.",
+    "cartItemChanged": "An item in your bag is no longer available with the chosen options and was removed.",
     "wishlistAdded": "Product added to wishlist successfully.",
     "wishlistRemoved": "Product removed from wishlist.",
     "close": "Close"
@@ -641,6 +645,7 @@
     "pleaseSelectSize": "PLEASE SELECT A SIZE",
     "sizeUnavailable": "Unavailable",
     "addMatchingShorts": "ADD MATCHING SHORTS",
+    "addMatchingTrack": "ADD MATCHING TRACK",
     "completeYourKit": "Complete your kit",
     "total": "TOTAL",
     "youMayAlsoLike": "YOU MAY ALSO LIKE",
@@ -731,6 +736,20 @@
     "passwordResetSuccess": "Password has been successfully updated! You can now sign in.",
     "accountCreatedSuccess": "Account created successfully! Welcome to S90 SPORT.",
     "errors": {
+      "api": {
+        "INVALID_CREDENTIALS": "Incorrect email or password.",
+        "ACCOUNT_BLOCKED": "This account has been blocked. Please contact customer support.",
+        "ACCOUNT_LOCKED": "Too many failed sign-in attempts. Please try again in 15 minutes.",
+        "TOO_MANY_REQUESTS": "Too many attempts. Please wait a few minutes and try again.",
+        "EMAIL_TAKEN": "An account with this email address already exists.",
+        "PHONE_TAKEN": "An account with this phone number already exists.",
+        "NETWORK_ERROR": "Could not reach the server. Check your connection and try again.",
+        "VALIDATION_ERROR": "Some details are not valid. Please check the highlighted fields.",
+        "CSRF_TOKEN_INVALID": "Your session could not be verified. Please reload the page and try again.",
+        "ORIGIN_NOT_ALLOWED": "This request was blocked for security reasons. Please reload the page and try again.",
+        "methodUnavailable": "This sign-in method is not available yet. Please use your email and password.",
+        "unknown": "Something went wrong. Please try again."
+      },
       "firstNameRequired": "First name is required (min 2 characters)",
       "lastNameRequired": "Last name is required (min 2 characters)",
       "emailRequired": "Email address is required",

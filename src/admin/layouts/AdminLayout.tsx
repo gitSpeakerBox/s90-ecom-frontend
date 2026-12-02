@@ -1,13 +1,36 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { CircleCheck, LogOut, Menu, Store, X } from 'lucide-react'
+import { CircleAlert, CircleCheck, LogOut, Menu, Store, X } from 'lucide-react'
 import { ADMIN_NAV, adminPath } from '../routes/navConfig'
+import { useAdminAuth } from '../context/AdminAuthContext'
 import { useAdminData } from '../context/AdminDataContext'
 import { useNewOrders } from '../hooks/useNewOrders'
+import { initials } from '../utils/format'
 import './AdminLayout.css'
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { user, logout } = useAdminAuth()
+  const { notify } = useAdminData()
   const newOrderCount = useNewOrders().length
+  const [signingOut, setSigningOut] = useState(false)
+
+  const displayName = user
+    ? [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || user.email || 'Admin'
+    : 'Admin'
+  const roleLabel = user?.roles.includes('admin') ? 'Admin' : 'Staff'
+  const metaLabel = user?.email ? `${roleLabel} · ${user.email}` : roleLabel
+
+  const handleSignOut = async () => {
+    if (signingOut) return
+    setSigningOut(true)
+    try {
+      await logout()
+    } catch {
+      notify('Could not sign out cleanly. Reload and try again.', 'error')
+      setSigningOut(false)
+    }
+  }
+
   return (
     <aside className={`adm-sidebar ${open ? 'is-open' : ''}`} aria-label="Admin navigation">
       <div className="adm-sidebar__brand">
@@ -47,17 +70,24 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div className="adm-sidebar__footer">
         <div className="adm-profile">
           <span className="adm-profile__avatar" aria-hidden="true">
-            AD
+            {initials(displayName)}
           </span>
           <div className="adm-profile__text">
-            <span className="adm-profile__name">Admin preview</span>
-            <span className="adm-profile__meta">Sign-in not connected yet</span>
+            <span className="adm-profile__name">{displayName}</span>
+            <span className="adm-profile__meta" title={metaLabel}>
+              {metaLabel}
+            </span>
           </div>
         </div>
-        <Link to="/" className="adm-sidebar__exit">
+        <button
+          type="button"
+          className="adm-sidebar__exit"
+          onClick={() => void handleSignOut()}
+          disabled={signingOut}
+        >
           <LogOut size={16} aria-hidden="true" />
-          Exit admin
-        </Link>
+          {signingOut ? 'Signing out…' : 'Sign out'}
+        </button>
       </div>
     </aside>
   )
@@ -66,9 +96,14 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
 function Toast() {
   const { notice, dismissNotice } = useAdminData()
   if (!notice) return null
+  const isError = notice.tone === 'error'
   return (
-    <div className="adm-toast" role="status" key={notice.id}>
-      <CircleCheck size={16} aria-hidden="true" />
+    <div
+      className={`adm-toast${isError ? ' adm-toast--error' : ''}`}
+      role={isError ? 'alert' : 'status'}
+      key={notice.id}
+    >
+      {isError ? <CircleAlert size={16} aria-hidden="true" /> : <CircleCheck size={16} aria-hidden="true" />}
       <span style={{ flex: 1 }}>{notice.message}</span>
       <button type="button" className="adm-icon-btn" onClick={dismissNotice} aria-label="Dismiss">
         <X size={14} />

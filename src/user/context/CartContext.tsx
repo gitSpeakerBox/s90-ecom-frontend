@@ -15,12 +15,20 @@ import {
   subscribeProductAvailability,
 } from '../../shared/services/productAvailability'
 import { findProductBySlug, productSlugExists } from '../services/productService'
+import { quoteCartLines, type CartSelection } from '../services/cartPricingService'
 import { useToast } from './ToastContext'
+
+export type { CartSelection }
 
 export interface CartItem {
   productSlug: string
+  /** MongoDB product ID (products from the API): used to price the line on the server. */
+  productId?: string
+  /** Chosen jersey version / add-on / name & number (no prices). */
+  selection?: CartSelection
   size?: string | number
   quantity: number
+  /** Price of one item with its options; confirmed by the server quote (never sent to the server). */
   price: number
   name?: string
   image?: string
@@ -32,6 +40,8 @@ export interface CartItem {
 
 export interface AddToCartPayload {
   productSlug: string
+  productId?: string
+  selection?: CartSelection
   size?: string | number
   quantity?: number
   price: number
@@ -155,6 +165,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
         const newItem: CartItem = {
           productSlug: payload.productSlug,
+          ...(payload.productId ? { productId: payload.productId } : {}),
+          ...(payload.selection ? { selection: payload.selection } : {}),
           size: payload.size,
           quantity: payload.quantity || 1,
           price: payload.price,
@@ -236,6 +248,65 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     },
     [showGlobalToast]
   )
+
+  // Server-side prices: every line of an API product is re-priced from MongoDB
+  // (POST /api/checkout/quote) whenever the lines or quantities change. Lines
+  // whose options are no longer offered are removed with a notice.
+  const itemsRef = useRef(items)
+  useEffect(() => {
+    itemsRef.current = items
+  }, [items])
+  const quoteKey = JSON.stringify(
+    items.filter((i) => i.productId).map((i) => [cartLineKey(i), i.quantity, i.productId, i.selection ?? null])
+  )
+  useEffect(() => {
+    const lines = itemsRef.current.filter((i) => i.productId)
+    if (lines.length === 0) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      quoteCartLines(
+        lines.map((i) => ({ productId: i.productId as string, size: String(i.size ?? ''), quantity: i.quantity || 1, selection: i.selection })),
+        controller.signal
+      )
+        .then(({ items: quoted }) => {
+          if (controller.signal.aborted) return
+          const priceByKey = new Map<string, number>()
+          const removed = new Set<string>()
+          lines.forEach((line, index) => {
+            const q = quoted[index]
+            if (!q) return
+            if (q.ok) priceByKey.set(cartLineKey(line), q.itemPrice)
+            // A product that is not loaded in this browser is not removed on a 404-type answer.
+            else if (q.code === 'OPTION_UNAVAILABLE' || q.code === 'SIZE_UNAVAILABLE' || q.code === 'PRODUCT_UNAVAILABLE') removed.add(cartLineKey(line))
+          })
+          setItems((prev) => {
+            let changed = false
+            const next = prev.flatMap((item) => {
+              const key = cartLineKey(item)
+              if (removed.has(key)) {
+                changed = true
+                return []
+              }
+              const price = priceByKey.get(key)
+              if (price !== undefined && price !== item.price) {
+                changed = true
+                return [{ ...item, price }]
+              }
+              return [item]
+            })
+            return changed ? next : prev
+          })
+          if (removed.size > 0) showGlobalToast('toast.cartItemChanged')
+        })
+        .catch(() => {
+          // Offline / server unreachable: keep the prices shown (from the product data); checkout prices again.
+        })
+    }, 250)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [quoteKey, showGlobalToast])
 
   // Re-render when the admin blocks/unblocks a product (also across tabs).
   useSyncExternalStore(subscribeProductAvailability, getProductAvailabilityVersion)

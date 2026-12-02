@@ -1,6 +1,7 @@
-import type { Order } from '../../shared/types/order'
+import type { Order, OrderStatus } from '../../shared/types/order'
+import { ApiError, apiRequest } from '../../shared/api/client'
 import { DUMMY_ORDERS } from '../../shared/data/orders'
-import { findProductBySlug } from './productService'
+import { findProductById, findProductBySlug } from './productService'
 
 /**
  * Hydrate orders with catalog product details if missing.
@@ -22,26 +23,163 @@ function hydrateOrder(order: Order): Order {
   }
 }
 
+/* ───────────── Customer order history (server, session-protected) ───────────── */
+
+interface ApiOrderItem {
+  productId: string
+  productType: 'jersey' | 'shoe'
+  name: { en: string; ar: string }
+  image?: string
+  size: string
+  quantity: number
+  lineTotal: number
+  options: { code: 'authentic_version' | 'name_number' | 'shorts'; label: string; value?: string; price: number }[]
+  badges: { type: 'normal' | 'sponsor'; name: { en: string; ar: string }; price: number }[]
+}
+
+interface ApiCustomerOrder {
+  orderNumber: string
+  createdAt: string
+  status: 'processing' | 'packed' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled'
+  statusHistory: { status: ApiCustomerOrder['status']; changedAt: string }[]
+  paymentMethod: 'card' | 'apple_pay' | 'cash_on_delivery'
+  contact: { email: string }
+  shippingAddress: {
+    fullName: string
+    phone: { dialCode: string; number: string }
+    countryCode: string
+    region?: string
+    city: string
+    street: string
+    postalCode?: string
+  }
+  items: ApiOrderItem[]
+  subtotal: number
+  discount: { amount: number; couponCode?: string }
+  shippingFee: number
+  total: number
+  currency: string
+}
+
+const STATUS_STEPS: { api: ApiCustomerOrder['status']; status: OrderStatus; titleKey: string }[] = [
+  { api: 'processing', status: 'Processing', titleKey: 'orders.status.processing' },
+  { api: 'packed', status: 'Packed', titleKey: 'orders.status.packed' },
+  { api: 'shipped', status: 'Shipped', titleKey: 'orders.status.shipped' },
+  { api: 'out_for_delivery', status: 'Out for delivery', titleKey: 'orders.status.outForDelivery' },
+  { api: 'delivered', status: 'Delivered', titleKey: 'orders.status.delivered' },
+]
+
+const PAYMENT_LABELS: Record<ApiCustomerOrder['paymentMethod'], string> = {
+  card: 'Card',
+  apple_pay: 'Apple Pay',
+  cash_on_delivery: 'Cash on delivery',
+}
+
+const stampDate = (iso: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(new Date(iso))
+const stampTime = (iso: string) => new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+
 /**
- * Fetch all orders. Returns a Promise so a real API backend can seamlessly replace it later.
+ * Server order → the storefront's Order shape. Returns null for cancelled
+ * orders: the order pages have no "Cancelled" state yet (no cancellation flow
+ * exists), so they are not shown rather than shown with a wrong status.
+ */
+function fromApiOrder(o: ApiCustomerOrder): Order | null {
+  const current = STATUS_STEPS.findIndex((s) => s.api === o.status)
+  if (current < 0) return null
+  return {
+    id: o.orderNumber,
+    createdAt: o.createdAt,
+    date: o.createdAt.slice(0, 10),
+    status: STATUS_STEPS[current].status,
+    paymentMethod: PAYMENT_LABELS[o.paymentMethod] ?? o.paymentMethod,
+    shippingAddress: {
+      fullName: o.shippingAddress.fullName,
+      street: o.shippingAddress.street,
+      city: o.shippingAddress.city,
+      country: o.shippingAddress.countryCode,
+      ...(o.shippingAddress.region ? { region: o.shippingAddress.region } : {}),
+      ...(o.shippingAddress.postalCode ? { postalCode: o.shippingAddress.postalCode } : {}),
+      phone: `${o.shippingAddress.phone.dialCode} ${o.shippingAddress.phone.number}`,
+    },
+    customerEmail: o.contact.email,
+    currency: o.currency,
+    subtotal: o.subtotal,
+    shippingFee: o.shippingFee,
+    ...(o.discount.amount > 0 ? { discount: o.discount.amount, couponCode: o.discount.couponCode } : {}),
+    total: o.total,
+    items: o.items.map((item) => {
+      const codes = new Set(item.options.map((opt) => opt.code))
+      return {
+        productSlug: findProductById(item.productId)?.slug ?? '',
+        productName: item.name.en,
+        productImage: item.image ?? '',
+        size: item.size,
+        quantity: item.quantity,
+        // Unit price including options and badges (the order line's own snapshot).
+        price: Math.round((item.lineTotal / item.quantity) * 100) / 100,
+        category: item.productType === 'shoe' ? 'shoes' : 'jerseys',
+        ...(item.productType === 'jersey'
+          ? {
+              customization: {
+                version: codes.has('authentic_version') ? 'authentic' : 'stadium',
+                shorts: codes.has('shorts'),
+                badges: item.badges.filter((b) => b.type === 'normal').map((b) => b.name.en),
+                sponsorBadges: item.badges.filter((b) => b.type === 'sponsor').map((b) => b.name.en),
+              },
+            }
+          : {}),
+      }
+    }),
+    timeline: STATUS_STEPS.map((step, i) => {
+      const change = [...o.statusHistory].reverse().find((h) => h.status === step.api)
+      return {
+        status: step.status,
+        titleKey: step.titleKey,
+        completed: i <= current,
+        isCurrent: i === current,
+        ...(change ? { date: stampDate(change.changedAt), time: stampTime(change.changedAt) } : {}),
+      }
+    }),
+  }
+}
+
+/**
+ * The signed-in customer's orders, newest first. The server identifies the
+ * customer from the session cookie, so only their own orders can ever be
+ * returned. Rejects with the API error (401 when not signed in).
  */
 export async function getOrders(): Promise<Order[]> {
-  // Simulate slight asynchronous resolution typical of API calls
-  return Promise.resolve(DUMMY_ORDERS.map(hydrateOrder))
+  const orders: Order[] = []
+  for (let page = 1; ; page++) {
+    const res = await apiRequest<{ data: ApiCustomerOrder[]; pagination: { totalPages: number } }>('/api/account/orders', {
+      query: { page, limit: 50 },
+    })
+    for (const o of res.data) {
+      const mapped = fromApiOrder(o)
+      if (mapped) orders.push(hydrateOrder(mapped))
+    }
+    if (page >= res.pagination.totalPages) break
+  }
+  return orders
 }
 
 /**
- * Fetch a single order by ID (e.g. 'S90-100245'). Case-insensitive.
+ * One of the signed-in customer's orders by order number (e.g. 'S90-100245').
+ * Another customer's order is answered by the server exactly like a missing
+ * one, so null is returned for both.
  */
 export async function getOrderById(id: string): Promise<Order | null> {
-  if (!id) return Promise.resolve(null)
-  const trimmed = id.trim().toLowerCase()
-  const found = DUMMY_ORDERS.find(
-    (order) => order.id.toLowerCase() === trimmed
-  )
-  return Promise.resolve(found ? hydrateOrder(found) : null)
+  const orderNumber = id?.trim()
+  if (!orderNumber) return null
+  try {
+    const res = await apiRequest<{ data: ApiCustomerOrder }>(`/api/account/orders/${encodeURIComponent(orderNumber.toUpperCase())}`)
+    const mapped = fromApiOrder(res.data)
+    return mapped ? hydrateOrder(mapped) : null
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null
+    throw err
+  }
 }
-
 
 /**
  * Saves a new order to the order store (currently the in-memory demo orders:
@@ -60,7 +198,20 @@ export async function createOrder(order: Order): Promise<Order> {
 export interface CheckoutOrderRequest {
   contact: { email: string; phone: string }
   shippingAddress: Order['shippingAddress']
-  items: { productSlug: string; size: string; quantity: number; options?: string[] }[]
+  /**
+   * What was chosen per line — never a price. The order API prices each line
+   * from MongoDB (same rules as POST /api/checkout/quote).
+   */
+  items: {
+    productSlug: string
+    productId?: string
+    size: string
+    quantity: number
+    version?: 'stadium' | 'authentic'
+    addOn?: 'shorts' | 'track'
+    nameNumber?: { name?: string; number?: string }
+    options?: string[]
+  }[]
   couponCode?: string
 }
 

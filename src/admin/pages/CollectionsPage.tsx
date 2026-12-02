@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ImagePlus, Layers, Pencil, Plus, Upload } from 'lucide-react'
@@ -16,6 +16,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Badge } from '../components/StatusBadge'
 import { Toggle } from '../components/Toggle'
 import { useAdminData } from '../context/AdminDataContext'
+import { ApiError, errorMessage } from '../../shared/api/client'
 import { usePagination } from '../hooks/usePagination'
 import {
   CATEGORY_NAME_MAX,
@@ -34,7 +35,8 @@ import { includesText, num } from '../utils/format'
 import './CollectionsPage.css'
 
 export function CollectionsPage() {
-  const { commit } = useAdminData()
+  const { notify, refreshProducts } = useAdminData()
+  const [busySlug, setBusySlug] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [type, setType] = useState('all')
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
@@ -42,11 +44,20 @@ export function CollectionsPage() {
 
   const all = listCollections()
 
-  const toggleActive = (c: CollectionView, active: boolean) =>
-    commit(
-      () => setActive(c.config, active),
-      active ? `“${c.name}” is active — visible on the storefront.` : `“${c.name}” deactivated — hidden from the storefront.`
-    )
+  // Saved in MongoDB first; the notice only appears once the backend confirmed the change.
+  const toggleActive = async (c: CollectionView, active: boolean) => {
+    if (busySlug) return
+    setBusySlug(c.config.slug)
+    try {
+      await setActive(c.config, active)
+      await refreshProducts().catch(() => {})
+      notify(active ? `“${c.name}” is active — visible on the storefront.` : `“${c.name}” deactivated — hidden from the storefront.`, 'success')
+    } catch (err) {
+      notify(`Could not update “${c.name}”: ${errorMessage(err)}`, 'error')
+    } finally {
+      setBusySlug(null)
+    }
+  }
 
   const columns: Column<CollectionView>[] = [
     {
@@ -86,12 +97,13 @@ export function CollectionsPage() {
         <div className="adm-collection-status">
           <Toggle
             checked={c.active}
-            onChange={(v) => toggleActive(c, v)}
+            disabled={busySlug !== null}
+            onChange={(v) => void toggleActive(c, v)}
             label={c.active ? `Deactivate ${c.name}` : `Activate ${c.name}`}
             hideLabel
             title={c.active ? 'Active — click to deactivate' : 'Inactive — click to activate'}
           />
-          {c.active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Inactive</Badge>}
+          {c.active ? <Badge tone='success'>Active</Badge> : <Badge tone="neutral">Inactive</Badge>}
         </div>
       ),
       sortValue: (c) => (c.active ? 0 : 1),
@@ -188,8 +200,9 @@ export function CollectionsPage() {
   )
 }
 
-const CATEGORY_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
-const CATEGORY_IMAGE_MAX_BYTES = 300 * 1024
+// Same formats and limit the backend accepts for Cloudinary uploads.
+const CATEGORY_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/avif']
+const CATEGORY_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
 /** Add / Edit Category form: English name, Arabic name, image. */
 function CategoryForm({
@@ -199,8 +212,14 @@ function CategoryForm({
   config: CollectionConfig | null
   onDone: () => void
 }) {
-  const { commit } = useAdminData()
+  const { notify, refreshProducts } = useAdminData()
   const editing = Boolean(config)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const previewUrl = useRef<string | null>(null)
+  useEffect(() => () => {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+  }, [])
   const [values, setValues] = useState<CategoryInput>(() =>
     config
       ? {
@@ -222,21 +241,23 @@ function CategoryForm({
     e.target.value = '' // allow choosing the same file again after replacing
     if (!file) return
     if (!CATEGORY_IMAGE_TYPES.includes(file.type)) {
-      setErrors((er) => ({ ...er, image: 'Use a PNG, JPG, WebP or SVG image.' }))
+      setErrors((er) => ({ ...er, image: 'Use a PNG, JPG, WebP or AVIF image.' }))
       return
     }
     if (file.size > CATEGORY_IMAGE_MAX_BYTES) {
-      setErrors((er) => ({ ...er, image: 'Image must be 300 KB or smaller.' }))
+      setErrors((er) => ({ ...er, image: 'Image must be 5 MB or smaller.' }))
       return
     }
-    const reader = new FileReader()
-    reader.onload = () => set('image', String(reader.result))
-    reader.onerror = () => setErrors((er) => ({ ...er, image: 'Could not read that file. Try another image.' }))
-    reader.readAsDataURL(file)
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+    previewUrl.current = URL.createObjectURL(file)
+    setValues((v) => ({ ...v, image: previewUrl.current ?? '', imageFile: file }))
+    setErrors((er) => ({ ...er, image: undefined }))
   }
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (saving) return
+    setSaveError(null)
     const errs = validateCategory(values, config ?? undefined)
     setErrors(errs)
     const firstInvalid = (['name', 'nameAr', 'type'] as const).find((k) => errs[k])
@@ -245,14 +266,29 @@ function CategoryForm({
       return
     }
     const name = values.name.trim()
-    commit(
-      () => {
-        if (config) updateCategory(config, values)
-        else createCategory(values)
-      },
-      config ? `Category “${name}” updated.` : `Category “${name}” added.`
-    )
-    onDone()
+    setSaving(true)
+    try {
+      // Saved in MongoDB (image uploaded to Cloudinary) before anything is shown as done.
+      if (config) await updateCategory(config, values)
+      else await createCategory(values)
+      await refreshProducts().catch(() => {})
+      notify(config ? `Category “${name}” updated.` : `Category “${name}” added.`, 'success')
+      onDone()
+    } catch (err) {
+      setSaveError(errorMessage(err))
+      if (err instanceof ApiError) {
+        const fieldErrors: Partial<Record<keyof CategoryInput, string>> = {}
+        for (const issue of err.issues) {
+          if (issue.path === 'name.en') fieldErrors.name = issue.message
+          else if (issue.path === 'name.ar') fieldErrors.nameAr = issue.message
+          else if (issue.path === 'type') fieldErrors.type = issue.message
+          else if (issue.file) fieldErrors.image = `${issue.file}: ${issue.message}`
+        }
+        setErrors((prev) => ({ ...prev, ...fieldErrors }))
+      }
+    } finally {
+      setSaving(false)
+    }
   }
 
   const fieldError = (key: keyof CategoryInput) =>
@@ -267,7 +303,13 @@ function CategoryForm({
   })
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={(e) => void submit(e)} noValidate>
+      {saveError && (
+        <div className="adm-form-errors" role="alert" style={{ marginBottom: 16 }}>
+          {saveError}
+        </div>
+      )}
+      <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="adm-form-grid">
         <label className="adm-field">
           <span className="adm-label">
@@ -355,25 +397,26 @@ function CategoryForm({
                   />
                 </label>
                 {values.image && (
-                  <button type="button" className="adm-btn adm-btn--sm adm-btn--ghost" onClick={() => set('image', '')}>
+                  <button type="button" className="adm-btn adm-btn--sm adm-btn--ghost" onClick={() => setValues((v) => ({ ...v, image: '', imageFile: undefined }))}>
                     Remove
                   </button>
                 )}
               </div>
               <p className="adm-hint" style={{ marginTop: 6 }}>
-                PNG, JPG, WebP or SVG, up to 300 KB. Kept for this session only (no file storage yet).
+                PNG, JPG, WebP or AVIF, up to 5 MB. Stored in Cloudinary when you save.
               </p>
               {fieldError('image')}
             </div>
           </div>
         </div>
       </div>
+      </fieldset>
       <div className="adm-dialog__footer" style={{ margin: '20px -24px -20px' }}>
-        <button type="button" className="adm-btn" onClick={onDone}>
+        <button type="button" className="adm-btn" onClick={onDone} disabled={saving}>
           Cancel
         </button>
-        <button type="submit" className="adm-btn adm-btn--primary">
-          {editing ? 'Save Category' : 'Add Category'}
+        <button type="submit" className="adm-btn adm-btn--primary" disabled={saving} aria-busy={saving}>
+          {saving ? 'Saving…' : editing ? 'Save Category' : 'Add Category'}
         </button>
       </div>
     </form>

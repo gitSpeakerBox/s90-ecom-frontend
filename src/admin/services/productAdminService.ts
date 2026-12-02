@@ -1,55 +1,84 @@
-import { allProducts, allJerseys, allShoes, registerProduct, moveProductToType } from '../../shared/data/products'
+import { ApiError, apiRequest, errorMessage } from '../../shared/api/client'
+import {
+  mapApiProduct,
+  type ApiDataResponse,
+  type ApiPaginatedResponse,
+  type ApiProductResponse,
+} from '../../shared/api/productMapper'
+import { allJerseys, allProducts, allShoes, replaceCatalog } from '../../shared/data/products'
 import type {
+  JerseyProduct,
+  JerseySize,
   Product,
   ProductType,
-  JerseyProduct,
-  ShoeProduct,
-  JerseyCategory,
-  JerseyVariant,
-  ShoeCategory,
-  ShoeVariant,
-  ShoeSize,
-  JerseySize,
 } from '../../shared/types/product'
-import { isProductBlocked, setProductBlocked } from '../../shared/services/productAvailability'
+import { isProductBlocked } from '../../shared/services/productAvailability'
 import { getBadgeById, getBadgeByName, listBadges } from '../../shared/services/badgeService'
 import type { BadgeDefinition } from '../../shared/types/badge'
-import { allowsNameNumber, isSizeAvailable, shortsOptionFor } from '../../shared/services/productOptions'
-import { arabicProductTranslations } from '../../shared/data/translations'
-import { ALL_COLLECTION_CONFIGS } from '../../user/data/collections'
-import type { CollectionConfig } from '../../user/data/collections'
+import {
+  allowsNameNumber,
+  authenticOptionFor,
+  isSizeAvailable,
+  shortsOptionFor,
+  stadiumOffered,
+  trackOptionFor,
+} from '../../shared/services/productOptions'
 import { getLocalizedProduct } from '../../user/services/productService'
 import { JERSEY_OPTION_PRICES } from '../../user/constants/jerseyOptions'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
+import { categoryConfigsOfType } from '../../shared/services/categoryService'
 import { collectionName } from './collectionAdminService'
 import { slugify } from '../utils/format'
-import { createdNow } from '../../shared/utils/createdAt'
 
 /**
- * Admin adapter over the existing catalog (src/shared/data/products).
- * Reads and edits the very same product objects the storefront renders; new
- * products are registered into the same arrays and lookup maps. Arabic text
- * goes to the existing product translations (shared/data/translations),
- * categories are the Admin Categories (user/data/collections) and badges are
- * the badge records (Admin › Badges). Changes live in memory for the session.
+ * Admin adapter for the backend Product API (`/api/admin/products`).
+ *
+ * Products, status changes (block/unblock), and Cloudinary images are persisted
+ * in MongoDB + Cloudinary through the centralized API client.
  */
 
-/** Badge names offered in the product form — from the badge registry (Admin › Badges). */
-export function productBadgeNames(): string[] {
-  return listBadges().map((b) => b.name)
-}
+const OBJECT_ID_RE = /^[a-f\d]{24}$/i
 
 export function listProducts(): Product[] {
   return allProducts
 }
 
+/** Loads every admin product (all statuses) from MongoDB and refreshes the catalog store. */
+export async function fetchAdminProducts(): Promise<Product[]> {
+  const collected: Product[] = []
+  let page = 1
+  let totalPages = 1
+
+  while (page <= totalPages) {
+    const res = await apiRequest<ApiPaginatedResponse<ApiProductResponse>>('/api/admin/products', {
+      query: { page, limit: 100, sort: 'newest' },
+      scope: 'admin',
+    })
+    collected.push(...res.data.map(mapApiProduct).map(withCategoryNames))
+    totalPages = Math.max(1, res.pagination.totalPages)
+    page += 1
+  }
+
+  replaceCatalog(collected, { loaded: true })
+  return collected
+}
+
+/**
+ * Admin responses carry only category IDs: fill in the category name and slug
+ * from the categories loaded from the backend (Products list, filters, search).
+ */
+function withCategoryNames(p: Product): Product {
+  const configs = (p.categoryIds ?? [])
+    .map((id) => categoryConfigsOfType(p.productType).find((c) => c.id === id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c))
+  if (configs.length === 0) return p
+  const names = configs.map((c) => collectionName(c, 'en'))
+  return { ...p, category: names[0], categories: names, categorySlug: configs[0].slug } as Product
+}
+
 /** Product-level availability. Blocked products are hidden from the storefront. */
 export function isBlocked(product: Product): boolean {
   return isProductBlocked(product)
-}
-
-export function setBlocked(product: Product, blocked: boolean): void {
-  setProductBlocked(product.id, blocked)
 }
 
 export function productTypeLabel(product: Product): 'Jersey' | 'Shoe' {
@@ -61,8 +90,10 @@ export function categoriesFor(type: ProductType): string[] {
   const source: Product[] = type === 'jersey' ? allJerseys : allShoes
   const set = new Set<string>()
   for (const p of source) {
-    set.add(p.category)
-    for (const c of p.categories as string[]) set.add(c)
+    if (p.category) set.add(p.category)
+    for (const c of p.categories as string[]) {
+      if (c) set.add(c)
+    }
   }
   return Array.from(set).sort()
 }
@@ -86,72 +117,70 @@ export interface CategoryOption {
   active: boolean
 }
 
-/** Admin Categories (Admin › Categories) of a type. */
-export function productCategoryOptions(type: ProductType | ''): CategoryOption[] {
+/**
+ * Categories of a product type from MongoDB (Admin › Categories), as
+ * options whose value is the category's ObjectId. Inactive categories are
+ * listed only when `keepId` is one (a product already assigned to it).
+ */
+export function productCategoryOptions(type: ProductType | '', keepId = ''): CategoryOption[] {
   if (!type) return []
-  const configs = ALL_COLLECTION_CONFIGS.filter((c) => c.type === type)
+  const configs = categoryConfigsOfType(type).filter((c) => isCollectionActive(c.slug) || c.id === keepId)
   const names = configs.map((c) => collectionName(c, 'en'))
-  // Some catalog categories share a name; their URL slug tells them apart.
   return configs.map((c, i) => ({
-    value: c.slug,
+    value: c.id as string,
     label: names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : `${names[i]} (${c.slug})`,
     active: isCollectionActive(c.slug),
   }))
 }
 
 export function normalBadgeOptions(): BadgeDefinition[] {
-  return listBadges('Normal Badge')
+  return listBadges('Normal Badge').filter((b) => OBJECT_ID_RE.test(b.id))
 }
 
 export function sponsorBadgeOptions(): BadgeDefinition[] {
-  return listBadges('Sponsor Badge')
+  return listBadges('Sponsor Badge').filter((b) => OBJECT_ID_RE.test(b.id))
 }
 
-/**
- * The Admin Category a product belongs to: the one chosen in the Admin, else
- * the category its catalog data names (e.g. “Club jerseys” → Club Jerseys).
- */
-export function productCategorySlug(p: Product): string {
-  if (p.categorySlug && ALL_COLLECTION_CONFIGS.some((c) => c.slug === p.categorySlug)) return p.categorySlug
-  const configs = ALL_COLLECTION_CONFIGS.filter((c) => c.type === p.productType)
-  for (const label of [p.category, ...(p.categories as string[])]) {
-    const text = label.toLowerCase()
-    const match = configs.find((c) => text.includes(c.category))
-    if (match) return match.slug
-  }
-  return ''
-}
-
-/** Arabic text saved for a product (existing translations or Admin edits). */
-function arabicEntry(p: Product) {
-  return arabicProductTranslations[p.id] ?? arabicProductTranslations[p.slug]
+/** The product's category (MongoDB ID) when it is a known category of its type; '' otherwise. */
+export function productCategoryId(p: Product): string {
+  const id = p.categoryIds?.find((cid) => OBJECT_ID_RE.test(cid)) ?? ''
+  return id && categoryConfigsOfType(p.productType).some((c) => c.id === id) ? id : ''
 }
 
 /* ───────────────────────────── Form values ───────────────────────────── */
+
+export interface ProductFormImageItem {
+  key: string
+  previewUrl: string
+  /** Existing Cloudinary publicId on the server (present for saved images and in-place replacements). */
+  publicId?: string
+  /** File selected in the browser to upload (new image or replacement). */
+  file?: File
+}
 
 export interface ProductFormValues {
   name: string
   nameAr: string
   type: ProductType | ''
-  /** Admin Category slug. */
   category: string
   description: string
   descriptionAr: string
-  /** Raw input, validated on save. */
   price: string
-  /** Offered sizes. */
   sizes: string[]
-  /** Offered sizes customers cannot select. */
   unavailableSizes: string[]
-  /** Image sources in display order (paths or uploaded data URLs); the first is the main image. */
-  images: string[]
-  /** Normal Badge id, or ''. */
+  images: ProductFormImageItem[]
   badge: string
-  /** Sponsor Badge id, or ''. */
   sponsorBadge: string
   nameNumber: boolean
+  /** Jersey versions: Stadium (default, product price) and Authentic (+ authenticPrice). */
+  stadium: boolean
+  authentic: boolean
+  authenticPrice: string
+  /** Jersey add-ons, each with its own price. */
   shorts: boolean
   shortsPrice: string
+  track: boolean
+  trackPrice: string
 }
 
 export type ProductFormErrors = Partial<Record<keyof ProductFormValues, string>>
@@ -171,8 +200,14 @@ export function emptyFormValues(): ProductFormValues {
     badge: '',
     sponsorBadge: '',
     nameNumber: false,
+    // Stadium is the default jersey version.
+    stadium: true,
+    authentic: false,
+    authenticPrice: '',
     shorts: false,
     shortsPrice: '',
+    track: false,
+    trackPrice: '',
   }
 }
 
@@ -190,7 +225,7 @@ export function valuesForType(values: ProductFormValues, type: ProductType | '')
 function badgeIdsOfType(p: Product, type: BadgeDefinition['type']): string[] {
   return p.badges
     .map((name) => getBadgeByName(name))
-    .filter((b): b is BadgeDefinition => Boolean(b && b.type === type))
+    .filter((b): b is BadgeDefinition => Boolean(b && b.type === type && OBJECT_ID_RE.test(b.id)))
     .map((b) => b.id)
 }
 
@@ -209,29 +244,44 @@ export function toFormValues(p: Product): ProductFormValues {
   const ar = getLocalizedProduct(p, 'ar')
   const sizes = (p.availableSizes as (string | number)[]).map(String)
   const shorts = shortsOptionFor(p)
+  const track = trackOptionFor(p)
+  const authentic = authenticOptionFor(p)
+  const assets = p.imageAssets ?? p.images.map((url) => ({ url, publicId: '' }))
   return {
     name: p.name,
-    nameAr: ar.name !== p.name ? ar.name : '',
+    nameAr: p.nameAr || (ar.name !== p.name ? ar.name : ''),
     type: p.productType,
-    category: productCategorySlug(p),
+    category: productCategoryId(p),
     description: p.description,
-    descriptionAr: arabicEntry(p)?.description ?? '',
+    descriptionAr: p.descriptionAr || (ar.description && ar.description !== p.description ? ar.description : ''),
     price: String(p.price),
     sizes,
     unavailableSizes: sizes.filter((s) => !isSizeAvailable(p, s)),
-    images: [...p.images],
+    images: assets.map((asset, i) => ({
+      key: asset.publicId ? `asset-${asset.publicId}` : `img-${i}-${asset.url.slice(-16)}`,
+      previewUrl: asset.url,
+      ...(asset.publicId ? { publicId: asset.publicId } : {}),
+    })),
     badge: badgeIdsOfType(p, 'Normal Badge')[0] ?? '',
     sponsorBadge: badgeIdsOfType(p, 'Sponsor Badge')[0] ?? '',
     nameNumber: allowsNameNumber(p),
+    stadium: p.productType === 'jersey' ? stadiumOffered(p) : true,
+    authentic: Boolean(authentic),
+    authenticPrice: authentic ? String(authentic.price) : '',
     shorts: Boolean(shorts),
-    shortsPrice: String(shorts?.price ?? (p.productType === 'jersey' ? JERSEY_OPTION_PRICES.shorts : '')),
+    shortsPrice: shorts ? String(shorts.price) : '',
+    track: Boolean(track),
+    trackPrice: track ? String(track.price) : '',
   }
 }
 
 /* ───────────────────────────── Validation ───────────────────────────── */
 
 export const PRODUCT_NAME_MAX = 120
-export const MAX_PRODUCT_IMAGES = 8
+export const MAX_PRODUCT_IMAGES = 12
+export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+export const PRODUCT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/avif'] as const
+
 const ARABIC_LETTERS = /\p{Script=Arabic}/u
 const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/
 
@@ -256,22 +306,39 @@ export function validateProduct(v: ProductFormValues): ProductFormErrors {
   else if (!ARABIC_LETTERS.test(nameAr)) e.nameAr = 'Use Arabic characters for the Arabic name.'
   if (v.type !== 'jersey' && v.type !== 'shoe') e.type = 'Choose the product type.'
   else {
-    if (!v.category) e.category = 'Choose a category.'
-    else if (!productCategoryOptions(v.type).some((c) => c.value === v.category)) e.category = 'Choose a category for this product type.'
+    // A category is required; the list holds the type's active categories from MongoDB.
+    const catOptions = productCategoryOptions(v.type, v.category)
+    if (catOptions.length === 0) e.category = 'Add a category for this product type in Admin › Categories first.'
+    else if (!v.category) e.category = 'Choose a category.'
+    else if (!catOptions.some((c) => c.value === v.category)) e.category = 'Choose a category for this product type.'
     const offered = v.sizes.filter((s) => SIZE_OPTIONS[v.type as ProductType].includes(s))
     if (offered.length === 0) e.sizes = 'Select at least one size.'
     else if (offered.every((s) => v.unavailableSizes.includes(s))) e.sizes = 'At least one selected size must be available.'
   }
-  if (v.descriptionAr.trim() && !ARABIC_LETTERS.test(v.descriptionAr)) e.descriptionAr = 'Use Arabic characters for the Arabic description.'
+  if (v.descriptionAr.trim()) {
+    if (!ARABIC_LETTERS.test(v.descriptionAr)) e.descriptionAr = 'Use Arabic characters for the Arabic description.'
+    if (!v.description.trim()) e.description = 'Enter the English description as well, or clear the Arabic description.'
+  }
   const price = priceError(v.price, 'price')
   if (price) e.price = price
   if (v.images.length === 0) e.images = 'Add at least one product image.'
   else if (v.images.length > MAX_PRODUCT_IMAGES) e.images = `Use up to ${MAX_PRODUCT_IMAGES} images.`
   if (v.badge && getBadgeById(v.badge)?.type !== 'Normal Badge') e.badge = 'Choose a badge from the list.'
   if (v.sponsorBadge && getBadgeById(v.sponsorBadge)?.type !== 'Sponsor Badge') e.sponsorBadge = 'Choose a sponsor badge from the list.'
-  if (v.type === 'jersey' && v.shorts) {
-    const shorts = priceError(v.shortsPrice, 'shorts price')
-    if (shorts) e.shortsPrice = shorts
+  if (v.type === 'jersey') {
+    if (!v.stadium && !v.authentic) e.stadium = 'Enable Stadium or Authentic: a jersey needs at least one version.'
+    if (v.authentic) {
+      const authentic = priceError(v.authenticPrice, 'Authentic price')
+      if (authentic) e.authenticPrice = authentic
+    }
+    if (v.shorts) {
+      const shorts = priceError(v.shortsPrice, 'shorts price')
+      if (shorts) e.shortsPrice = shorts
+    }
+    if (v.track) {
+      const track = priceError(v.trackPrice, 'track price')
+      if (track) e.trackPrice = track
+    }
   }
   return e
 }
@@ -280,192 +347,392 @@ export function hasProductErrors(e: ProductFormErrors): boolean {
   return Object.values(e).some(Boolean)
 }
 
-/* ───────────────────────────── Save ───────────────────────────── */
+/* ───────────────────────────── API payloads ───────────────────────────── */
 
-const NEW_VARIANT_STOCK = 100 // stock is not managed: sizes are simply available or not
-
-function findTemplateVariant<T extends JerseyVariant | ShoeVariant>(source: Product[], size: string): T | undefined {
-  for (const p of source) {
-    const v = (p.variants as (JerseyVariant | ShoeVariant)[]).find((x) => String(x.size) === size)
-    if (v) return v as T
-  }
-  return undefined
+function buildSlug(name: string, suffix = ''): string {
+  const raw = slugify(name) || 'product'
+  const cleanSuffix = suffix ? `-${suffix}` : ''
+  const maxBase = Math.max(1, 120 - cleanSuffix.length)
+  const trimmedBase = raw.slice(0, maxBase).replace(/-+$/, '') || 'product'
+  return `${trimmedBase}${cleanSuffix}`
 }
 
-/** One variant per offered size; existing variants (IDs, SKUs) are kept, availability is set per size. */
-function buildVariants(p: Product, type: ProductType, offered: string[], unavailable: string[]): JerseyVariant[] | ShoeVariant[] {
-  const existing = new Map((p.variants as (JerseyVariant | ShoeVariant)[]).map((v) => [String(v.size), v]))
-  const sameType = p.productType === type
-  if (type === 'jersey') {
-    return offered.map((size): JerseyVariant => {
-      const own = sameType ? (existing.get(size) as JerseyVariant | undefined) : undefined
-      const inStock = !unavailable.includes(size)
-      if (own) return { ...own, inStock }
-      const t = findTemplateVariant<JerseyVariant>(allJerseys, size)
-      return { id: `${p.id}-${size.toLowerCase()}`, sku: `${p.sku}-${size}`, size: size as JerseySize, chestInches: t?.chestInches ?? '', stockQuantity: NEW_VARIANT_STOCK, inStock }
-    })
-  }
-  return offered.map((size): ShoeVariant => {
-    const own = sameType ? (existing.get(size) as ShoeVariant | undefined) : undefined
-    const inStock = !unavailable.includes(size)
-    if (own) return { ...own, inStock }
-    const t = findTemplateVariant<ShoeVariant>(allShoes, size)
-    const n = Number(size) as ShoeSize
-    return { id: `${p.id}-${size}`, sku: `${p.sku}-${size}`, size: n, sizeEu: n, sizeUs: t?.sizeUs ?? n - 32.5, sizeUk: t?.sizeUk ?? n - 33.5, ...(t?.width ? { width: t.width } : {}), stockQuantity: NEW_VARIANT_STOCK, inStock }
-  })
-}
-
-/** Switches the type-specific fields (jersey ↔ shoes); ID, slug, SKU and references stay. */
-function convertType(p: Product, type: ProductType): void {
-  if (p.productType === type) return
-  const record = p as unknown as Record<string, unknown>
-  if (type === 'shoe') {
-    for (const key of ['team', 'material', 'customization', 'comparisonImages', 'shorts']) delete record[key]
-    Object.assign(record, {
-      productType: 'shoe',
-      _type: 'shoeProduct',
-      construction: { upperMaterial: '', liningMaterial: '', soleMaterial: '', closureType: '' },
-      fit: 'True to size',
-    })
-  } else {
-    delete record.construction
-    Object.assign(record, { productType: 'jersey', _type: 'jerseyProduct', team: p.brandOrTeam, material: '', fit: 'Regular Fit' })
-  }
-  moveProductToType(p, type)
-}
-
-function applyCategory(p: Product, config: CollectionConfig): void {
-  const label = collectionName(config, 'en') || config.slug
-  p.categorySlug = config.slug
-  ;(p as { category: string }).category = label
-  ;(p as { categories: string[] }).categories = [label]
-}
-
-/** Writes all form values onto the product object (shared by create and edit). */
-function applyValues(p: Product, v: ProductFormValues): void {
-  const type = v.type as ProductType
-  const typeChanged = p.productType !== type
-  const offered = SIZE_OPTIONS[type].filter((s) => v.sizes.includes(s))
-  const unavailable = offered.filter((s) => v.unavailableSizes.includes(s))
-  const config = ALL_COLLECTION_CONFIGS.find((c) => c.slug === v.category)
-  const categoryChanged = typeChanged || productCategorySlug(p) !== v.category
-
-  // Arabic: read the current localized text before anything changes.
-  const before = getLocalizedProduct(p, 'ar')
-  const previous = arabicEntry(p)
-
-  const variants = buildVariants(p, type, offered, unavailable)
-  if (typeChanged) convertType(p, type)
-
-  p.name = v.name.trim()
-  p.description = v.description.trim()
-  p.price = Math.round(Number(v.price) * 100) / 100
-  p.images = [...v.images]
-  ;(p as { availableSizes: (string | number)[] }).availableSizes = type === 'shoe' ? offered.map(Number) : offered
-  ;(p as { variants: (JerseyVariant | ShoeVariant)[] }).variants = variants
-  if (config && categoryChanged) applyCategory(p, config)
-
-  // Badges: the chosen Normal Badge and Sponsor Badge, referenced by name (no new records).
-  p.badges = [getBadgeById(v.badge)?.name, getBadgeById(v.sponsorBadge)?.name].filter((n): n is string => Boolean(n))
-
-  if (p.productType === 'jersey') {
-    p.customization = {
-      ...(p.customization ?? { patchOptions: [] }),
-      playerPrintingAvailable: v.nameNumber,
-      customNameAllowed: v.nameNumber,
-      customNumberAllowed: v.nameNumber,
-    }
-    p.shorts = { enabled: v.shorts, price: v.shorts ? Math.round(Number(v.shortsPrice) * 100) / 100 : (p.shorts?.price ?? JERSEY_OPTION_PRICES.shorts) }
-  }
-
-  const descriptionAr = v.descriptionAr.trim()
-  arabicProductTranslations[p.id] = {
-    name: v.nameAr.trim(),
-    category: config && categoryChanged ? collectionName(config, 'ar') || before.category : (previous?.category ?? before.category),
-    ...(descriptionAr ? { description: descriptionAr } : {}),
-  }
-}
-
-/** Saves form values to an existing catalog product, in place (ID, slug and SKU unchanged). */
-export function updateProduct(p: Product, v: ProductFormValues): void {
-  applyValues(p, v)
+function buildSku(slug: string, suffix = ''): string {
+  const cleanSuffix = suffix ? `-${suffix.toUpperCase()}` : ''
+  const maxBase = Math.max(1, 64 - 4 - cleanSuffix.length)
+  const body = slug.toUpperCase().slice(0, maxBase).replace(/-+$/, '') || 'ITEM'
+  return `ADM-${body}${cleanSuffix}`
 }
 
 function uniqueSlug(name: string): string {
-  const base = slugify(name) || 'product'
-  let slug = base
+  const base = buildSlug(name)
+  if (!allProducts.some((p) => p.slug === base)) return base
   let i = 2
-  while (allProducts.some((p) => p.slug === slug || p.id === `adm-${slug}`)) slug = `${base}-${i++}`
-  return slug
+  while (allProducts.some((p) => p.slug === buildSlug(name, String(i)))) i += 1
+  return buildSlug(name, String(i))
 }
 
 function uniqueSku(slug: string): string {
-  const base = `ADM-${slug.toUpperCase().slice(0, 40)}`
-  let sku = base
+  const base = buildSku(slug)
+  if (!allProducts.some((p) => p.sku.toUpperCase() === base)) return base
   let i = 2
-  while (allProducts.some((p) => p.sku.toLowerCase() === sku.toLowerCase())) sku = `${base}-${i++}`
-  return sku
+  while (allProducts.some((p) => p.sku.toUpperCase() === buildSku(slug, String(i)))) i += 1
+  return buildSku(slug, String(i))
 }
 
-/** Creates a product from the form and registers it in the live catalog. */
-export function createProduct(v: ProductFormValues): Product {
+function roundMoney(raw: string): number {
+  return Math.round(Number(raw.trim()) * 100) / 100
+}
+
+function buildVariantsPayload(
+  type: ProductType,
+  v: ProductFormValues,
+  existingProduct?: Product
+) {
+  const offered = SIZE_OPTIONS[type].filter((s) => v.sizes.includes(s))
+  const existingMap =
+    existingProduct && existingProduct.productType === type
+      ? new Map(existingProduct.variants.map((item) => [String(item.size), item]))
+      : null
+
+  return offered.map((size) => {
+    const prev = existingMap?.get(size)
+    return {
+      size,
+      isAvailable: !v.unavailableSizes.includes(size),
+      ...(prev?.sku ? { sku: prev.sku } : {}),
+      ...(prev && 'chestInches' in prev && prev.chestInches ? { chestInches: prev.chestInches } : {}),
+      ...(prev && 'sizeUs' in prev && prev.sizeUs !== undefined ? { sizeUs: prev.sizeUs } : {}),
+      ...(prev && 'sizeUk' in prev && prev.sizeUk !== undefined ? { sizeUk: prev.sizeUk } : {}),
+      ...(prev && 'width' in prev && prev.width ? { width: prev.width } : {}),
+    }
+  })
+}
+
+function buildCustomizationPayload(type: ProductType, v: ProductFormValues, existingProduct?: Product) {
+  if (type === 'shoe') {
+    // Jersey options do not apply to shoes.
+    return {
+      nameNumber: { enabled: false, price: 0 },
+      stadium: { enabled: false },
+      authenticVersion: { enabled: false, price: 0 },
+      shorts: { enabled: false, price: 0 },
+      track: { enabled: false, price: 0 },
+    }
+  }
+  const existingJersey = existingProduct?.productType === 'jersey' ? (existingProduct as JerseyProduct) : undefined
+  const nameNumberPrice =
+    existingJersey?.nameNumberPrice && existingJersey.nameNumberPrice > 0
+      ? existingJersey.nameNumberPrice
+      : JERSEY_OPTION_PRICES.personalisation
+  return {
+    nameNumber: {
+      enabled: v.nameNumber,
+      price: v.nameNumber ? nameNumberPrice : 0,
+    },
+    stadium: { enabled: v.stadium },
+    authenticVersion: {
+      enabled: v.authentic,
+      price: v.authentic ? roundMoney(v.authenticPrice) : 0,
+    },
+    shorts: {
+      enabled: v.shorts,
+      price: v.shorts ? roundMoney(v.shortsPrice) : 0,
+    },
+    track: {
+      enabled: v.track,
+      price: v.track ? roundMoney(v.trackPrice) : 0,
+    },
+  }
+}
+
+function buildDescriptionPayload(v: ProductFormValues, forUpdate: boolean) {
+  const en = v.description.trim()
+  const ar = v.descriptionAr.trim()
+  if (!en) return forUpdate ? null : undefined
+  return ar ? { en, ar } : { en }
+}
+
+function createFormDataForProduct(payload: Record<string, unknown>, files: File[]): FormData {
+  const formData = new FormData()
+  formData.append('data', JSON.stringify(payload))
+  for (const file of files) {
+    formData.append('images', file)
+  }
+  return formData
+}
+
+/** Creates a product in MongoDB with its images uploaded to Cloudinary. */
+export async function createAdminProduct(v: ProductFormValues): Promise<Product> {
   const type = v.type as ProductType
   const slug = uniqueSlug(v.name)
-  const id = `adm-${slug}`
-  const base = {
-    id,
-    _id: id,
-    name: v.name.trim(),
-    slug,
-    sku: uniqueSku(slug),
-    brand: '',
-    brandOrTeam: '',
-    description: '',
-    images: [] as string[],
-    color: '',
-    price: 0,
-    currency: 'QAR',
-    badges: [] as string[],
-    stockQuantity: NEW_VARIANT_STOCK,
-    inStock: true,
-    rating: 0,
-    reviewCount: 0,
-    isFeatured: false,
-    featured: false,
-    createdAt: createdNow(),
+  const sku = uniqueSku(slug)
+  const files = v.images.map((item) => item.file).filter((f): f is File => Boolean(f))
+  if (files.length === 0) {
+    throw new Error('Add at least one product image.')
   }
-  const product: Product =
-    type === 'jersey'
-      ? ({
-          ...base,
-          _type: 'jerseyProduct',
-          productType: 'jersey',
-          team: '',
-          category: '' as JerseyCategory,
-          categories: [],
-          availableSizes: [],
-          variants: [],
-          fit: 'Regular Fit',
-          material: '',
-          customization: { playerPrintingAvailable: false, customNameAllowed: false, customNumberAllowed: false, patchOptions: [] },
-        } satisfies JerseyProduct)
-      : ({
-          ...base,
-          _type: 'shoeProduct',
-          productType: 'shoe',
-          category: '' as ShoeCategory,
-          categories: [],
-          availableSizes: [],
-          variants: [],
-          construction: { upperMaterial: '', liningMaterial: '', soleMaterial: '', closureType: '' },
-          fit: 'True to size',
-        } satisfies ShoeProduct)
-  applyValues(product, v)
-  registerProduct(product)
-  return product
+
+  // Required: validateProduct only passes with a real category ID.
+  if (!OBJECT_ID_RE.test(v.category)) throw new Error('Choose a category.')
+  const categoryIds = [v.category]
+  const badgeIds = [v.badge, v.sponsorBadge].filter((id) => OBJECT_ID_RE.test(id))
+  const description = buildDescriptionPayload(v, false)
+
+  const buildPayload = (nextSlug: string, nextSku: string) => ({
+    type,
+    status: 'active',
+    slug: nextSlug,
+    sku: nextSku,
+    name: { en: v.name.trim(), ar: v.nameAr.trim() },
+    ...(description ? { description } : {}),
+    categoryIds,
+    badgeIds,
+    variants: buildVariantsPayload(type, v),
+    price: roundMoney(v.price),
+    customization: buildCustomizationPayload(type, v),
+  })
+
+  try {
+    const res = await apiRequest<ApiDataResponse<ApiProductResponse>>('/api/admin/products', {
+      method: 'POST',
+      body: createFormDataForProduct(buildPayload(slug, sku), files),
+      scope: 'admin',
+    })
+    return mapApiProduct(res.data)
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409 && (err.code === 'SLUG_TAKEN' || err.code === 'SKU_TAKEN')) {
+      const salt = Date.now().toString(36).slice(-4)
+      const retrySlug = buildSlug(v.name, salt)
+      const retrySku = buildSku(retrySlug)
+      const retryRes = await apiRequest<ApiDataResponse<ApiProductResponse>>('/api/admin/products', {
+        method: 'POST',
+        body: createFormDataForProduct(buildPayload(retrySlug, retrySku), files),
+        scope: 'admin',
+      })
+      return mapApiProduct(retryRes.data)
+    }
+    throw err
+  }
 }
 
-/** True for products created in the Admin during this session. */
-export function isAdminCreated(p: Product): boolean {
-  return p.id.startsWith('adm-')
+async function appendProductImages(productId: string, files: File[]): Promise<ApiProductResponse> {
+  const formData = new FormData()
+  for (const file of files) {
+    formData.append('images', file)
+  }
+  const res = await apiRequest<ApiDataResponse<ApiProductResponse>>(
+    `/api/admin/products/${encodeURIComponent(productId)}/images`,
+    { method: 'POST', body: formData, scope: 'admin' }
+  )
+  return res.data
+}
+
+async function replaceServerProductImage(
+  productId: string,
+  publicId: string,
+  file: File
+): Promise<ApiProductResponse> {
+  const formData = new FormData()
+  formData.append('publicId', publicId)
+  formData.append('image', file)
+  const res = await apiRequest<ApiDataResponse<ApiProductResponse>>(
+    `/api/admin/products/${encodeURIComponent(productId)}/images`,
+    { method: 'PUT', body: formData, scope: 'admin' }
+  )
+  return res.data
+}
+
+async function removeServerProductImage(productId: string, publicId: string): Promise<ApiProductResponse> {
+  const res = await apiRequest<ApiDataResponse<ApiProductResponse>>(
+    `/api/admin/products/${encodeURIComponent(productId)}/images`,
+    {
+      method: 'DELETE',
+      query: { publicId },
+      scope: 'admin',
+    }
+  )
+  return res.data
+}
+
+async function reorderServerProductImages(productId: string, publicIds: string[]): Promise<ApiProductResponse> {
+  const res = await apiRequest<ApiDataResponse<ApiProductResponse>>(
+    `/api/admin/products/${encodeURIComponent(productId)}/images/order`,
+    {
+      method: 'PATCH',
+      body: { publicIds },
+      scope: 'admin',
+    }
+  )
+  return res.data
+}
+
+/**
+ * Updates product fields and synchronizes Cloudinary images (replace, add,
+ * remove, reorder) against the backend product endpoints.
+ */
+export async function updateAdminProduct(product: Product, v: ProductFormValues): Promise<Product> {
+  const type = v.type as ProductType
+  const description = buildDescriptionPayload(v, true)
+
+  const patch: Record<string, unknown> = {
+    type,
+    name: { en: v.name.trim(), ar: v.nameAr.trim() },
+    description,
+    variants: buildVariantsPayload(type, v, product),
+    price: roundMoney(v.price),
+    customization: buildCustomizationPayload(type, v, product),
+  }
+
+  if (!OBJECT_ID_RE.test(v.category)) throw new Error('Choose a category.')
+  patch.categoryIds = [v.category]
+  if (normalBadgeOptions().length > 0 || sponsorBadgeOptions().length > 0) {
+    patch.badgeIds = [v.badge, v.sponsorBadge].filter((id) => OBJECT_ID_RE.test(id))
+  }
+
+  const patchRes = await apiRequest<ApiDataResponse<ApiProductResponse>>(
+    `/api/admin/products/${encodeURIComponent(product.id)}`,
+    {
+      method: 'PATCH',
+      body: patch,
+      scope: 'admin',
+    }
+  )
+  let latest = patchRes.data
+
+  const originalPublicIds = (product.imageAssets ?? [])
+    .map((a) => a.publicId)
+    .filter((id): id is string => Boolean(id))
+
+  const slots = v.images.map((item) => ({ ...item }))
+
+  // 1. Replace any existing image slot that has a new file (avoids LAST_IMAGE on 1-image active products).
+  for (const slot of slots) {
+    if (!slot.publicId || !slot.file) continue
+    const prevIdx = latest.images.findIndex((img) => img.publicId === slot.publicId)
+    latest = await replaceServerProductImage(product.id, slot.publicId, slot.file)
+    const replaced = prevIdx >= 0 ? latest.images[prevIdx] : undefined
+    slot.publicId = replaced?.publicId ?? slot.publicId
+    slot.file = undefined
+  }
+
+  // 2. Delete removed existing images & upload new images without ever dropping active images to 0 or exceeding 12.
+  const keptPublicIds = new Set(slots.map((s) => s.publicId).filter((id): id is string => Boolean(id)))
+  const removedPublicIds = originalPublicIds.filter((pid) => !keptPublicIds.has(pid))
+  const newSlots = slots.filter((s) => !s.publicId && Boolean(s.file))
+
+  const assignAddedIds = (addedCount: number, targetSlots: typeof slots, updated: ApiProductResponse) => {
+    const addedAssets = updated.images.slice(-addedCount)
+    targetSlots.forEach((slot, idx) => {
+      slot.publicId = addedAssets[idx]?.publicId
+      slot.file = undefined
+    })
+  }
+
+  if (keptPublicIds.size === 0 && newSlots.length > 0) {
+    // Keep one old image until at least one new image is uploaded, then delete it.
+    for (const pid of removedPublicIds.slice(1)) {
+      latest = await removeServerProductImage(product.id, pid)
+    }
+    const firstBatchCount = Math.min(newSlots.length, MAX_PRODUCT_IMAGES - latest.images.length)
+    if (firstBatchCount > 0) {
+      const firstBatch = newSlots.slice(0, firstBatchCount)
+      latest = await appendProductImages(
+        product.id,
+        firstBatch.map((s) => s.file!)
+      )
+      assignAddedIds(firstBatchCount, firstBatch, latest)
+    }
+    if (removedPublicIds[0]) {
+      latest = await removeServerProductImage(product.id, removedPublicIds[0])
+    }
+    if (firstBatchCount < newSlots.length) {
+      const remaining = newSlots.slice(firstBatchCount)
+      latest = await appendProductImages(
+        product.id,
+        remaining.map((s) => s.file!)
+      )
+      assignAddedIds(remaining.length, remaining, latest)
+    }
+  } else {
+    for (const pid of removedPublicIds) {
+      latest = await removeServerProductImage(product.id, pid)
+    }
+    if (newSlots.length > 0) {
+      latest = await appendProductImages(
+        product.id,
+        newSlots.map((s) => s.file!)
+      )
+      assignAddedIds(newSlots.length, newSlots, latest)
+    }
+  }
+
+  // 3. Reorder if the user moved images around.
+  const desiredOrder = slots.map((s) => s.publicId).filter((id): id is string => Boolean(id))
+  const serverOrder = latest.images.map((img) => img.publicId).filter((id): id is string => Boolean(id))
+  const orderMatches =
+    desiredOrder.length === serverOrder.length && desiredOrder.every((id, idx) => id === serverOrder[idx])
+  if (desiredOrder.length > 0 && !orderMatches && desiredOrder.length === serverOrder.length) {
+    latest = await reorderServerProductImages(product.id, desiredOrder)
+  }
+
+  return mapApiProduct(latest)
+}
+
+export async function setAdminProductStatus(
+  product: Product,
+  status: 'active' | 'blocked' | 'draft'
+): Promise<Product> {
+  const res = await apiRequest<ApiDataResponse<ApiProductResponse>>(
+    `/api/admin/products/${encodeURIComponent(product.id)}/status`,
+    {
+      method: 'PATCH',
+      body: { status },
+      scope: 'admin',
+    }
+  )
+  return mapApiProduct(res.data)
+}
+
+export async function deleteAdminProduct(product: Product): Promise<void> {
+  await apiRequest<void>(`/api/admin/products/${encodeURIComponent(product.id)}`, {
+    method: 'DELETE',
+    scope: 'admin',
+  })
+}
+
+/**
+ * Extracts field-level errors and a top-level summary from a backend `ApiError`.
+ */
+export function parseProductApiError(err: unknown): {
+  summary: string
+  fieldErrors: ProductFormErrors
+} {
+  const fieldErrors: ProductFormErrors = {}
+  if (err instanceof ApiError) {
+    for (const issue of err.issues) {
+      const path = issue.path ?? ''
+      if (path === 'name.en') fieldErrors.name = issue.message
+      else if (path === 'name.ar') fieldErrors.nameAr = issue.message
+      else if (path === 'type') fieldErrors.type = issue.message
+      else if (path.startsWith('categoryIds')) fieldErrors.category = issue.message
+      else if (path.startsWith('badgeIds')) fieldErrors.badge = issue.message
+      else if (path === 'price' || path === 'originalPrice') fieldErrors.price = issue.message
+      else if (path === 'description.en') fieldErrors.description = issue.message
+      else if (path === 'description.ar') fieldErrors.descriptionAr = issue.message
+      else if (path.startsWith('variants')) fieldErrors.sizes = issue.message
+      else if (path === 'images' || issue.file) fieldErrors.images = issue.file ? `${issue.file}: ${issue.message}` : issue.message
+      else if (path.startsWith('customization.shorts')) fieldErrors.shortsPrice = issue.message
+      else if (path.startsWith('customization.track')) fieldErrors.trackPrice = issue.message
+      else if (path.startsWith('customization.authenticVersion')) fieldErrors.authenticPrice = issue.message
+      else if (path.startsWith('customization.stadium')) fieldErrors.stadium = issue.message
+    }
+    const issueText = err.issues
+      .map((i) => (i.file ? `${i.file}: ${i.message}` : i.path ? `${i.path}: ${i.message}` : i.message))
+      .join('; ')
+    return {
+      summary: issueText ? `${err.message} (${issueText})` : err.message,
+      fieldErrors,
+    }
+  }
+  return { summary: errorMessage(err), fieldErrors }
 }

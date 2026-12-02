@@ -1,10 +1,201 @@
 import type { Product, JerseyProduct, ShoeProduct } from '../../shared/types/product'
-import { allJerseys, allShoes, allProducts, getProductBySlug, getProductById } from '../../shared/data/products'
-import { arabicProductTranslations } from '../../shared/data/translations'
+import { ApiError, apiRequest } from '../../shared/api/client'
+import {
+  mapApiProduct,
+  type ApiDataResponse,
+  type ApiPaginatedResponse,
+  type ApiProductResponse,
+} from '../../shared/api/productMapper'
+import {
+  allJerseys,
+  allShoes,
+  allProducts,
+  getProductBySlug,
+  getProductById,
+  replaceCatalog,
+  setCatalogLoaded,
+  upsertCatalogProducts,
+} from '../../shared/data/products'
 import { isProductAvailable } from '../../shared/services/productAvailability'
 import { ALL_COLLECTION_CONFIGS } from '../data/collections'
 
 export { allJerseys, allShoes, allProducts } from '../../shared/data/products'
+
+let catalogFetchError: string | null = null
+let activeCatalogFetch: Promise<Product[]> | null = null
+
+export function getStorefrontCatalogError(): string | null {
+  return catalogFetchError
+}
+
+/**
+ * Loads all active, purchasable products from the public storefront API
+ * (`GET /api/products?view=full`) and populates the shared catalog arrays.
+ */
+export async function loadStorefrontCatalog(): Promise<Product[]> {
+  if (activeCatalogFetch) return activeCatalogFetch
+
+  activeCatalogFetch = (async () => {
+    try {
+      const collected: Product[] = []
+      let page = 1
+      let totalPages = 1
+
+      while (page <= totalPages) {
+        const res = await apiRequest<ApiPaginatedResponse<ApiProductResponse>>('/api/products', {
+          query: { page, limit: 100, view: 'full' },
+          scope: 'customer',
+        })
+        collected.push(...res.data.map(mapApiProduct))
+        totalPages = Math.max(1, res.pagination.totalPages)
+        page += 1
+      }
+
+      catalogFetchError = null
+      replaceCatalog(collected, { loaded: true })
+      return collected
+    } catch (err) {
+      catalogFetchError = err instanceof Error ? err.message : 'Failed to load products.'
+      setCatalogLoaded(true)
+      throw err
+    } finally {
+      activeCatalogFetch = null
+    }
+  })()
+
+  return activeCatalogFetch
+}
+
+/**
+ * Fetches a single active product by slug from `GET /api/products/slug/:slug`.
+ * Returns `null` when the product does not exist or is blocked/draft (`404`).
+ */
+export async function fetchStorefrontProductBySlug(
+  slug: string,
+  signal?: AbortSignal
+): Promise<Product | null> {
+  if (!slug) return null
+  try {
+    const res = await apiRequest<ApiDataResponse<ApiProductResponse>>(
+      `/api/products/slug/${encodeURIComponent(slug)}`,
+      { scope: 'customer', signal }
+    )
+    const product = mapApiProduct(res.data)
+    upsertCatalogProducts([product])
+    return product
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return null
+    }
+    throw err
+  }
+}
+
+export interface StorefrontProductQuery {
+  type?: 'jersey' | 'shoe'
+  category?: string
+  q?: string
+  sizes?: string[]
+  teams?: string[]
+  brands?: string[]
+  colors?: string[]
+  minPrice?: number
+  maxPrice?: number
+  featured?: boolean
+  sort?: SortOption | string
+  page?: number
+  limit?: number
+  view?: 'card' | 'full'
+  signal?: AbortSignal
+}
+
+const SUPPORTED_SORTS = new Set(['featured', 'newest', 'price-asc', 'price-desc'])
+
+function toCsvParam(values?: string[]): string | undefined {
+  if (!values || values.length === 0) return undefined
+  const clean = values.map((v) => v.trim()).filter((v) => v && v !== 'all')
+  return clean.length > 0 ? clean.join(',') : undefined
+}
+
+/**
+ * Fetches server-filtered, sorted, and paginated active products from `GET /api/products`.
+ */
+export async function fetchStorefrontProducts(
+  query: StorefrontProductQuery = {}
+): Promise<PaginatedResult<Product>> {
+  const sort = query.sort && SUPPORTED_SORTS.has(query.sort) ? query.sort : undefined
+  const res = await apiRequest<ApiPaginatedResponse<ApiProductResponse>>('/api/products', {
+    query: {
+      type: query.type,
+      category: query.category && query.category !== 'all' ? query.category : undefined,
+      q: query.q?.trim() || undefined,
+      sizes: toCsvParam(query.sizes),
+      teams: toCsvParam(query.teams),
+      brands: toCsvParam(query.brands),
+      colors: toCsvParam(query.colors),
+      minPrice: query.minPrice !== undefined ? query.minPrice : undefined,
+      maxPrice: query.maxPrice !== undefined ? query.maxPrice : undefined,
+      featured: query.featured,
+      sort,
+      page: query.page ?? 1,
+      limit: query.limit ?? 12,
+      view: query.view ?? 'full',
+    },
+    scope: 'customer',
+    signal: query.signal,
+  })
+
+  const items = res.data.map(mapApiProduct)
+  upsertCatalogProducts(items)
+
+  return {
+    items,
+    total: res.pagination.total,
+    totalPages: Math.max(1, res.pagination.totalPages),
+    page: res.pagination.page,
+    limit: res.pagination.limit,
+  }
+}
+
+/**
+ * Searches active storefront products through `GET /api/products?q=...`.
+ */
+export async function searchStorefrontProducts(
+  query: string,
+  signal?: AbortSignal,
+  limit: number = 24
+): Promise<Product[]> {
+  const trimmed = query.trim()
+  if (!trimmed) return []
+  const result = await fetchStorefrontProducts({
+    q: trimmed,
+    page: 1,
+    limit,
+    view: 'full',
+    signal,
+  })
+  return result.items
+}
+
+/**
+ * Fetches related active products from `GET /api/products` excluding the current slug.
+ */
+export async function fetchRelatedStorefrontProducts(
+  type: 'jersey' | 'shoe',
+  excludeSlug: string,
+  signal?: AbortSignal,
+  limit: number = 6
+): Promise<Product[]> {
+  const result = await fetchStorefrontProducts({
+    type,
+    page: 1,
+    limit: Math.min(100, limit + 4),
+    sort: 'featured',
+    view: 'full',
+    signal,
+  })
+  return result.items.filter((p) => p.slug !== excludeSlug).slice(0, limit)
+}
 
 /**
  * Returns the full catalog product array for a given type.
@@ -53,10 +244,18 @@ export interface PaginatedResult<T> {
  * the rule-based matching below.
  */
 function inAssignedCategory(item: Product, category: string): boolean {
+  const cat = category.toLowerCase().trim()
+  if (
+    item.resolvedCategories?.some(
+      (c) => c.slug.toLowerCase() === cat || c.name.en.toLowerCase() === cat
+    )
+  ) {
+    return true
+  }
   if (!item.categorySlug) return false
+  if (item.categorySlug.toLowerCase() === cat) return true
   const config = ALL_COLLECTION_CONFIGS.find((c) => c.slug === item.categorySlug)
   if (!config) return false
-  const cat = category.toLowerCase().trim()
   return config.slug === cat || config.category === cat || Boolean(config.aliases?.includes(cat))
 }
 
@@ -337,6 +536,8 @@ function sortProducts<T extends Product>(list: T[], sort: string = 'featured'): 
       return result.sort((a, b) => b.price - a.price)
     case 'newest':
       return result.sort((a, b) => {
+        const byDate = (b.createdAt || '').localeCompare(a.createdAt || '')
+        if (byDate !== 0) return byDate
         const aNew = a.badges?.includes('New Arrival') ? 1 : 0
         const bNew = b.badges?.includes('New Arrival') ? 1 : 0
         return bNew - aNew
@@ -346,7 +547,8 @@ function sortProducts<T extends Product>(list: T[], sort: string = 'featured'): 
       return result.sort((a, b) => {
         const aFeatured = a.isFeatured || a.featured ? 1 : 0
         const bFeatured = b.isFeatured || b.featured ? 1 : 0
-        return bFeatured - aFeatured
+        if (bFeatured !== aFeatured) return bFeatured - aFeatured
+        return (b.createdAt || '').localeCompare(a.createdAt || '')
       })
   }
 }
@@ -605,46 +807,17 @@ export function getLocalizedProduct<T extends Product>(product: T, lang: string)
     return product
   }
 
-  const lookupKey = product.id || product._id || product.slug
-  let translation =
-    arabicProductTranslations[lookupKey] || arabicProductTranslations[product.slug]
-
-  if (!translation && product.name) {
-    if (product.name.includes('(Heritage Edition)')) {
-      const baseName = product.name.replace(' (Heritage Edition)', '').trim()
-      const baseMatch = Object.entries(arabicProductTranslations).find(
-        ([, t]) => t.name === baseName
-      )
-      if (baseMatch) {
-        translation = {
-          name: `${baseMatch[1].name} (إصدار تراثي)`,
-          category: baseMatch[1].category,
-        }
-      }
-    } else if (product.name.includes('(Signature Series)')) {
-      const baseName = product.name.replace(' (Signature Series)', '').trim()
-      const baseMatch = Object.entries(arabicProductTranslations).find(
-        ([, t]) => t.name === baseName
-      )
-      if (baseMatch) {
-        translation = {
-          name: `${baseMatch[1].name} (سلسلة مميزة)`,
-          category: baseMatch[1].category,
-        }
-      }
+  const resolvedCategoryAr = product.resolvedCategories?.[0]?.name.ar
+  if (product.nameAr || product.descriptionAr || resolvedCategoryAr) {
+    return {
+      ...product,
+      name: product.nameAr || product.name,
+      category: resolvedCategoryAr || product.category,
+      description: product.descriptionAr || product.description,
     }
   }
 
-  if (!translation) {
-    return product
-  }
-
-  return {
-    ...product,
-    name: translation.name || product.name,
-    category: translation.category || product.category,
-    description: translation.description || product.description,
-  }
+  return product
 }
 
 /**

@@ -23,8 +23,15 @@ export interface CollectionConfig {
   parentLabelKey: string
   titleKey: string
   aliases?: string[]
-  /** Category image set in Admin › Categories (uploaded data URL). Optional. */
+  /** Category image set in Admin › Categories (Cloudinary URL). Optional. */
   image?: string
+  /** MongoDB ID of the category (categories loaded from the backend). */
+  id?: string
+  /** Listed in the header menu (backend `showInMenu`). */
+  showInMenu?: boolean
+  menuOrder?: number
+  /** Products assigned to the category (Admin listing). */
+  productCount?: number
   /** When the record was created in the Admin (ISO 8601). Unset for catalog / demo records. */
   createdAt?: string
 }
@@ -111,8 +118,15 @@ export function getCollectionSlugForCategory(type: 'jersey' | 'shoe', category: 
  * shared/services/collectionAvailability.
  */
 export function isCollectionSlugActive(slug: string): boolean {
+  const normalized = (slug || '').toLowerCase().trim()
+  const known = ALL_COLLECTION_CONFIGS.some((c) => c.slug === normalized || c.aliases?.includes(normalized))
+  // Once the backend's categories are loaded, a slug that is not one of them is not a category.
+  if (!known && COLLECTIONS_STATE.loaded) return false
   return isCollectionActive(getCollectionBySlug(slug).slug)
 }
+
+/** Set by shared/services/categoryService when categories arrive from the backend. */
+export const COLLECTIONS_STATE = { loaded: false }
 
 /**
  * Same check for a storefront link. Links that are not collection pages

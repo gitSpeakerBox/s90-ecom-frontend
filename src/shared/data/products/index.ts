@@ -99,6 +99,65 @@ export function registerProduct(product: Product): void {
   }
 }
 
+type CatalogListener = () => void;
+const catalogListeners = new Set<CatalogListener>();
+let catalogVersion = 0;
+let catalogLoaded = false;
+
+function notifyCatalog(): void {
+  catalogVersion += 1;
+  catalogListeners.forEach((listener) => listener());
+}
+
+/** Subscribe to in-place catalog refreshes (for `useSyncExternalStore`). */
+export function subscribeCatalog(listener: CatalogListener): () => void {
+  catalogListeners.add(listener);
+  return () => catalogListeners.delete(listener);
+}
+
+export function getCatalogVersion(): number {
+  return catalogVersion;
+}
+
+export function isCatalogLoaded(): boolean {
+  return catalogLoaded;
+}
+
+export function setCatalogLoaded(loaded: boolean): void {
+  if (catalogLoaded === loaded) return;
+  catalogLoaded = loaded;
+  notifyCatalog();
+}
+
+/**
+ * Replaces the whole in-memory catalog with products loaded from the backend
+ * (storefront: active products; Admin: every status). The arrays and lookup
+ * maps are updated in place, so every module holding a reference to them sees
+ * the new data.
+ */
+export function replaceCatalog(products: Product[], options: { loaded?: boolean } = {}): void {
+  allJerseys.length = 0;
+  allShoes.length = 0;
+  allProducts.length = 0;
+  productMapBySlug.clear();
+  productMapById.clear();
+  for (const product of products) {
+    if (productMapBySlug.has(product.slug) || productMapById.has(product.id)) continue;
+    if (product.productType === 'jersey') allJerseys.push(product);
+    else allShoes.push(product);
+    allProducts.push(product);
+    productMapBySlug.set(product.slug, product);
+    productMapById.set(product.id, product);
+    if (product._id && product._id !== product.id) {
+      productMapById.set(product._id, product);
+    }
+  }
+  if (options.loaded !== undefined) {
+    catalogLoaded = options.loaded;
+  }
+  notifyCatalog();
+}
+
 /**
  * Moves a product between the jersey and shoe arrays after its type changes
  * in the Admin. The object itself (ID, slug, lookups) stays the same.
@@ -109,4 +168,57 @@ export function moveProductToType(product: Product, type: ProductType): void {
   const i = from.indexOf(product);
   if (i >= 0) from.splice(i, 1);
   if (!to.includes(product)) to.push(product);
+}
+
+function replaceInArray(list: Product[], existing: Product | undefined, next: Product): void {
+  if (existing) {
+    const idx = list.indexOf(existing);
+    if (idx >= 0) {
+      list[idx] = next;
+      return;
+    }
+  }
+  if (!list.includes(next)) {
+    list.push(next);
+  }
+}
+
+/**
+ * Merges freshly fetched storefront products into the shared in-memory lookup
+ * maps and typed arrays without discarding other cached items.
+ */
+export function upsertCatalogProducts(products: Product[]): void {
+  if (products.length === 0) return;
+
+  for (const product of products) {
+    const existing =
+      (product.slug ? productMapBySlug.get(product.slug) : undefined) ||
+      (product.id ? productMapById.get(product.id) : undefined) ||
+      (product._id ? productMapById.get(product._id) : undefined);
+
+    if (existing && existing.productType !== product.productType) {
+      const oldArr: Product[] = existing.productType === 'jersey' ? allJerseys : allShoes;
+      const oldIdx = oldArr.indexOf(existing);
+      if (oldIdx >= 0) oldArr.splice(oldIdx, 1);
+    }
+
+    const targetArr: Product[] = product.productType === 'jersey' ? allJerseys : allShoes;
+    replaceInArray(targetArr, existing, product);
+    replaceInArray(allProducts, existing, product);
+
+    if (existing?.slug && existing.slug !== product.slug) {
+      productMapBySlug.delete(existing.slug);
+    }
+    if (product.slug) {
+      productMapBySlug.set(product.slug, product);
+    }
+    if (product.id) {
+      productMapById.set(product.id, product);
+    }
+    if (product._id && product._id !== product.id) {
+      productMapById.set(product._id, product);
+    }
+  }
+
+  notifyCatalog();
 }

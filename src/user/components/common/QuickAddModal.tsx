@@ -7,6 +7,7 @@ import { useCartDrawer } from '../../context/CartDrawerContext'
 import { getLocalizedProduct } from '../../services/productService'
 import { formatPrice } from '../../../shared/utils/formatters'
 import type { Product } from '../../../shared/types/product'
+import { defaultVersionFor, itemPriceFor } from '../../../shared/services/productOptions'
 import './QuickAddModal.css'
 
 interface QuickAddModalDialogProps {
@@ -113,11 +114,16 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
     setIsSuccess(true)
     setError(null)
 
+    // Quick Add uses the default version (Stadium, or Authentic for a jersey sold only as Authentic), no add-ons.
+    const version = defaultVersionFor(product)
     addToCart({
       productSlug: product.slug,
+      ...(product.id ? { productId: product.id } : {}),
+      ...(version ? { selection: { version } } : {}),
+      ...(version === 'authentic' ? { options: ['Authentic Player Fit'] } : {}),
       size: selectedSize ?? undefined,
       quantity: 1,
-      price: product.price,
+      price: itemPriceFor(product, version ? { version } : {}) ?? product.price,
       name: localizedProduct.name,
       image: displayImage,
       brandOrTeam: brandLine || undefined,

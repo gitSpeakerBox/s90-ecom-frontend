@@ -2,8 +2,21 @@ import { useLayoutEffect } from 'react'
 // Base admin styles first, so component/page stylesheets (imported below via
 // the routes) come later in the cascade and can refine them.
 import './styles/admin.css'
+import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext'
 import { AdminDataProvider } from './context/AdminDataContext'
+import { AdminLoginPage, AdminSessionLoading } from './pages/AdminLoginPage'
 import { AdminRoutes } from './routes/AdminRoutes'
+
+function AdminGate() {
+  const { status } = useAdminAuth()
+  if (status === 'checking') return <AdminSessionLoading />
+  if (status === 'unauthenticated') return <AdminLoginPage />
+  return (
+    <AdminDataProvider>
+      <AdminRoutes />
+    </AdminDataProvider>
+  )
+}
 
 /**
  * Admin application boundary (mounted by the root App for /admin/*).
@@ -16,10 +29,6 @@ import { AdminRoutes } from './routes/AdminRoutes'
  *   restores the previous values when the visitor returns to the storefront.
  * - All admin CSS is scoped to .adm-* classes and lives in this lazily loaded
  *   chunk, so it cannot restyle storefront markup.
- *
- * Data: the admin reads and edits the existing storefront data modules in
- * memory (see src/admin/services). There is no backend, persistence or admin
- * authentication in this phase.
  */
 export default function AdminApp() {
   useLayoutEffect(() => {
@@ -36,8 +45,8 @@ export default function AdminApp() {
   }, [])
 
   return (
-    <AdminDataProvider>
-      <AdminRoutes />
-    </AdminDataProvider>
+    <AdminAuthProvider>
+      <AdminGate />
+    </AdminAuthProvider>
   )
 }

@@ -69,12 +69,28 @@ export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
 }
 
 /** Product-level storefront availability. */
-export function ProductStatusBadge({ blocked }: { blocked: boolean }) {
-  return blocked ? (
-    <Badge tone="danger" icon={Ban}>
-      Blocked
-    </Badge>
-  ) : (
+export function ProductStatusBadge({
+  blocked,
+  status,
+}: {
+  blocked: boolean
+  status?: 'draft' | 'active' | 'blocked'
+}) {
+  if (status === 'blocked' || blocked) {
+    return (
+      <Badge tone="danger" icon={Ban}>
+        Blocked
+      </Badge>
+    )
+  }
+  if (status === 'draft') {
+    return (
+      <Badge tone="neutral" icon={EyeOff}>
+        Draft
+      </Badge>
+    )
+  }
+  return (
     <Badge tone="success" icon={CircleCheck}>
       Active
     </Badge>

@@ -61,6 +61,22 @@ export function productsWithBadge(name: string): Product[] {
  * preserving the previous behaviour for any unexpected data.
  */
 export function visibleBadgesFor(product: Product): BadgeDefinition[] {
+  if (product.resolvedBadges) {
+    return product.resolvedBadges
+      .filter((b) => b.type === 'normal')
+      .map((b) => ({
+        id: b.id,
+        name: b.name.en,
+        nameAr: b.name.ar ?? '',
+        price: b.price,
+        type: 'Normal Badge',
+        image: b.image?.url ?? '',
+        label: { en: b.name.en, ar: b.name.ar ?? '' },
+        style: b.style,
+        active: true,
+        builtIn: false,
+      }))
+  }
   const result: BadgeDefinition[] = []
   for (const name of product.badges) {
     const def = getBadgeByName(name)
@@ -86,6 +102,16 @@ export function visibleBadgesFor(product: Product): BadgeDefinition[] {
 
 /** Active Sponsor Badges (with an image) to show as logos on a product. */
 export function visibleSponsorsFor(product: Product): SponsorBadge[] {
+  if (product.resolvedBadges) {
+    return product.resolvedBadges
+      .filter((b) => b.type === 'sponsor' && Boolean(b.image?.url))
+      .map((b) => ({
+        id: b.id,
+        name: b.name.en,
+        logo: b.image?.url ?? '',
+        active: true,
+      }))
+  }
   const result: SponsorBadge[] = []
   for (const name of product.badges) {
     const def = getBadgeByName(name)

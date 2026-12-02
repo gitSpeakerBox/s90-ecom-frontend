@@ -1,50 +1,24 @@
-import {
-  ALL_COLLECTION_CONFIGS,
-  JERSEY_COLLECTIONS,
-  SHOE_COLLECTIONS,
-  getCollectionBySlug,
-} from '../../user/data/collections'
-import type { CollectionConfig, CollectionItem } from '../../user/data/collections'
+import { ALL_COLLECTION_CONFIGS } from '../../user/data/collections'
+import type { CollectionConfig } from '../../user/data/collections'
 import { jerseyCollectionCards, shoesCollectionCards } from '../../user/data/collectionBanners'
 import { landingData } from '../../user/data/landing'
-import { getPaginatedJerseys, getPaginatedShoes } from '../../user/services/productService'
-import { isCollectionActive, setCollectionActive } from '../../shared/services/collectionAvailability'
+import { allProducts } from '../../shared/data/products'
+import { apiRequest } from '../../shared/api/client'
+import { isCollectionActive } from '../../shared/services/collectionAvailability'
+import { loadAdminCategories, type ApiCategory } from '../../shared/services/categoryService'
 import type { Product } from '../../shared/types/product'
-import { ManagedList } from './managedList'
-import { getText, setText } from './localeTextService'
-import { slugify } from '../utils/format'
-import { createdNow } from '../../shared/utils/createdAt'
+import { getText } from './localeTextService'
 
 /**
- * Admin adapter over the existing collection definitions
- * (src/user/data/collections.ts → ALL_COLLECTION_CONFIGS). New collections are
- * added to that same list; nothing is duplicated.
+ * Admin › Categories, backed by the Category API (`/api/admin/categories`).
  *
- * - Product membership uses the storefront's own collection filter
- *   (productService), so counts match /collection/:slug.
- * - Active / Inactive (shared/services/collectionAvailability) controls
- *   whether customers can see the collection at all. It is separate from the
- *   header-menu listing below, which is preserved unchanged.
- * - Names are the storefront translations (English / Arabic).
- * Everything except the Active status lives in memory for the session.
+ * Categories are stored in MongoDB and loaded into the existing collection
+ * list (src/user/data/collections.ts → ALL_COLLECTION_CONFIGS), which the
+ * storefront and the other Admin pages already read. Every change is saved
+ * through the API first; the list is then reloaded from the backend, so
+ * nothing is kept only in the browser. Category images are uploaded to
+ * Cloudinary by the backend.
  */
-
-const menus = {
-  jersey: new ManagedList<CollectionItem>(JERSEY_COLLECTIONS),
-  shoe: new ManagedList<CollectionItem>(SHOE_COLLECTIONS),
-}
-
-/** Menu items created by the admin for collections not originally in the menu. */
-const createdMenuItems = new Map<string, CollectionItem>()
-
-function slugFromLink(link: string): string {
-  return getCollectionBySlug(link.replace(/^\/collections?\//, '')).slug
-}
-
-function menuItemFor(config: CollectionConfig): CollectionItem | undefined {
-  const existing = menus[config.type].list().find((e) => slugFromLink(e.item.link) === config.slug)
-  return existing?.item ?? createdMenuItems.get(config.slug)
-}
 
 export type CollectionTypeLabel = 'Jerseys' | 'Shoes'
 
@@ -61,10 +35,10 @@ export interface CollectionView {
   active: boolean
 }
 
+/** Products assigned to the category (Admin view: includes blocked and draft products). */
 export function collectionProducts(config: CollectionConfig): Product[] {
-  // Admin view: include blocked products (the storefront hides them).
-  const query = { filters: { category: config.category }, limit: 10_000, includeBlocked: true }
-  return config.type === 'jersey' ? getPaginatedJerseys(query).items : getPaginatedShoes(query).items
+  if (!config.id) return []
+  return allProducts.filter((p) => p.productType === config.type && (p.categoryIds ?? []).includes(config.id as string))
 }
 
 export function collectionName(config: CollectionConfig, lang: 'en' | 'ar' = 'en'): string {
@@ -77,7 +51,7 @@ export function listCollections(): CollectionView[] {
     name: collectionName(config, 'en'),
     nameAr: collectionName(config, 'ar'),
     type: typeLabel(config.type),
-    productCount: collectionProducts(config).length,
+    productCount: config.productCount ?? collectionProducts(config).length,
     active: isCollectionActive(config.slug),
   }))
 }
@@ -86,8 +60,20 @@ export function getCollection(slug: string): CollectionConfig | undefined {
   return ALL_COLLECTION_CONFIGS.find((c) => c.slug === slug)
 }
 
-export function setActive(config: CollectionConfig, active: boolean): void {
-  setCollectionActive(config.slug, active)
+/** Reloads every category from the backend into the shared list. */
+export async function refreshCategories(): Promise<void> {
+  await loadAdminCategories()
+}
+
+/** Activates / deactivates a category in MongoDB, then reloads the list. */
+export async function setActive(config: CollectionConfig, active: boolean): Promise<void> {
+  if (!config.id) throw new Error('This category is not saved in the database.')
+  await apiRequest<{ data: ApiCategory }>(`/api/admin/categories/${encodeURIComponent(config.id)}`, {
+    method: 'PATCH',
+    body: { isActive: active },
+    scope: 'admin',
+  })
+  await refreshCategories()
 }
 
 /* ───────────────────────────── Add / Edit ───────────────────────────── */
@@ -98,15 +84,17 @@ export interface CategoryInput {
   nameAr: string
   /** Section: 'shoe' (Shoes) or 'jersey' (Jerseys); '' until chosen. */
   type: CollectionConfig['type'] | ''
-  /** Uploaded image (data URL), an existing image path, or '' for none. */
+  /** Preview URL: the saved Cloudinary image, a local preview of `imageFile`, or '' for none. */
   image: string
+  /** New image chosen in the form, uploaded on save. */
+  imageFile?: File
 }
 
 export const CATEGORY_NAME_MAX = 48
 const ARABIC_LETTERS = /\p{Script=Arabic}/u
 
 /**
- * The category's current image: one uploaded in Admin, otherwise the image
+ * The category's current image: the one stored for it, otherwise the image
  * its existing collection card / home-page category strip already uses.
  */
 export function categoryImage(config: CollectionConfig): string {
@@ -132,7 +120,9 @@ export function validateCategory(
   else if (name.length > CATEGORY_NAME_MAX) errors.name = `Use ${CATEGORY_NAME_MAX} characters or fewer.`
   else if (
     nameChanged &&
-    ALL_COLLECTION_CONFIGS.some((c) => c !== editing && collectionName(c, 'en').toLowerCase() === name.toLowerCase())
+    ALL_COLLECTION_CONFIGS.some(
+      (c) => c !== editing && c.type === input.type && collectionName(c, 'en').toLowerCase() === name.toLowerCase()
+    )
   ) {
     errors.name = `A category named “${name}” already exists.`
   }
@@ -146,88 +136,43 @@ export function validateCategory(
   return errors
 }
 
-function uniqueSlug(base: string): string {
-  const root = slugify(base) || 'category'
-  const taken = (s: string) =>
-    ALL_COLLECTION_CONFIGS.some((c) => c.slug === s || (c.aliases ?? []).includes(s))
-  let slug = root
-  let i = 2
-  while (taken(slug)) slug = `${root}-${i++}`
-  return slug
+/** JSON, or multipart (fields in `data` + the `image` file) when a new image is uploaded. */
+function categoryBody(fields: Record<string, unknown>, file?: File): FormData | Record<string, unknown> {
+  if (!file) return fields
+  const form = new FormData()
+  form.append('data', JSON.stringify(fields))
+  form.append('image', file)
+  return form
 }
 
-/** A translation key used only by this category (created on first rename). */
-function ownTitleKey(config: CollectionConfig): string {
-  const own = `collections.custom.${config.slug}`
-  if (config.titleKey === own) return own
-  // Copy the current wording so the other language keeps its text.
-  setText(own, 'en', getText(config.titleKey, 'en'))
-  setText(own, 'ar', getText(config.titleKey, 'ar'))
-  config.titleKey = own
-  const item = menuItemFor(config)
-  if (item) item.labelKey = own
-  return own
+/** Creates a category in MongoDB (active, listed in its section's menu), then reloads the list. */
+export async function createCategory(input: CategoryInput): Promise<void> {
+  const fields = { name: { en: input.name.trim(), ar: input.nameAr.trim() }, type: input.type }
+  await apiRequest<{ data: ApiCategory }>('/api/admin/categories', {
+    method: 'POST',
+    body: categoryBody(fields, input.imageFile),
+    scope: 'admin',
+  })
+  await refreshCategories()
 }
 
 /**
- * Creates a category in the existing collection list (same data source),
- * listed in its section's header menu and active. Its products come from the
- * storefront's standard name-based rule within the chosen section.
+ * Updates a category's names, type and image in MongoDB. The slug (its URL)
+ * and Active status are unchanged. The backend refuses a type change while
+ * products are assigned to the category.
  */
-export function createCategory(input: CategoryInput): CollectionConfig {
-  const type: CollectionConfig['type'] = input.type === 'shoe' ? 'shoe' : 'jersey'
-  const slug = uniqueSlug(input.name)
-  const titleKey = `collections.custom.${slug}`
-  setText(titleKey, 'en', input.name.trim())
-  setText(titleKey, 'ar', input.nameAr.trim())
-  const config: CollectionConfig = {
-    slug,
-    category: slug,
-    type,
-    parentPath: type === 'jersey' ? '/jerseys' : '/shoes',
-    parentLabelKey: type === 'jersey' ? 'nav.jerseys' : 'nav.shoes',
-    titleKey,
-    aliases: [],
-    image: input.image || undefined,
-    createdAt: createdNow(),
+export async function updateCategory(config: CollectionConfig, input: CategoryInput): Promise<void> {
+  if (!config.id) throw new Error('This category is not saved in the database.')
+  const fields: Record<string, unknown> = {
+    name: { en: input.name.trim(), ar: input.nameAr.trim() },
+    ...(input.type && input.type !== config.type ? { type: input.type } : {}),
+    // The image was removed in the form (and no new one chosen).
+    ...(!input.imageFile && !input.image && config.image ? { removeImage: true } : {}),
   }
-  ALL_COLLECTION_CONFIGS.push(config)
-  const item: CollectionItem = { id: slug, labelKey: titleKey, link: `/collection/${slug}`, category: config.category }
-  createdMenuItems.set(slug, item)
-  menus[config.type].add(item)
-  setCollectionActive(slug, true)
-  return config
-}
-
-/** Moves a category to the other section, keeping its menu entry's visibility. */
-function changeType(config: CollectionConfig, type: CollectionConfig['type']): void {
-  if (config.type === type) return
-  const item = menuItemFor(config)
-  const wasInMenu = item ? menus[config.type].position(item) !== null : false
-  if (item) menus[config.type].setVisible(item, false)
-  config.type = type
-  config.parentPath = type === 'jersey' ? '/jerseys' : '/shoes'
-  config.parentLabelKey = type === 'jersey' ? 'nav.jerseys' : 'nav.shoes'
-  if (!item) return
-  const target = menus[type]
-  if (!target.list().some((e) => e.item === item)) target.add(item)
-  target.setVisible(item, wasInMenu)
-}
-
-/**
- * Updates a category's names, type and image. Slug, product rule and Active
- * status are untouched, so its ID is preserved. Products are matched within
- * its section, so changing the type changes which products it shows.
- */
-export function updateCategory(config: CollectionConfig, input: CategoryInput): void {
-  const name = input.name.trim()
-  const nameAr = input.nameAr.trim()
-  if (name !== collectionName(config, 'en') || nameAr !== collectionName(config, 'ar')) {
-    const key = ownTitleKey(config)
-    setText(key, 'en', name)
-    setText(key, 'ar', nameAr)
-  }
-  // Store only a changed image; an unchanged existing card/strip image stays derived.
-  if (input.image !== categoryImage(config)) config.image = input.image || undefined
-  if (input.type === 'shoe' || input.type === 'jersey') changeType(config, input.type)
+  await apiRequest<{ data: ApiCategory }>(`/api/admin/categories/${encodeURIComponent(config.id)}`, {
+    method: 'PATCH',
+    body: categoryBody(fields, input.imageFile),
+    scope: 'admin',
+  })
+  await refreshCategories()
 }

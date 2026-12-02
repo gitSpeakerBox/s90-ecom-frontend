@@ -137,8 +137,28 @@ export interface BaseProduct {
    * Unset for catalog products, whose categories come from the rules.
    */
   categorySlug?: string;
-  /** When the record was created in the Admin (ISO 8601). Unset for catalog / demo records. */
+  /** When the record was created (ISO 8601). */
   createdAt?: string;
+  /** Backend publication status (products loaded from the API). Only `active` products reach the storefront. */
+  status?: 'draft' | 'active' | 'blocked';
+  /** Cloudinary image records matching `images` (same order); used by the Admin to replace/remove images. */
+  imageAssets?: { url: string; publicId: string }[];
+  /** Backend category / badge references (MongoDB IDs). */
+  categoryIds?: string[];
+  badgeIds?: string[];
+  /** Arabic product text loaded from the backend. */
+  nameAr?: string;
+  descriptionAr?: string;
+  /** Resolved category / badge summaries returned by storefront endpoints. */
+  resolvedCategories?: { id: string; slug: string; name: { en: string; ar?: string }; type: ProductType }[];
+  resolvedBadges?: {
+    id: string;
+    type: 'normal' | 'sponsor';
+    name: { en: string; ar?: string };
+    image?: { url: string; publicId?: string };
+    price: number;
+    style: 'light' | 'dark' | 'sale' | 'gold' | 'green';
+  }[];
 }
 
 /**
@@ -155,8 +175,17 @@ export interface JerseyProduct extends BaseProduct {
   fit: 'Slim Fit' | 'Regular Fit' | 'Athletic Fit' | 'Relaxed Vintage Fit';
   material: string;
   customization?: JerseyCustomizationOptions;
+  /** Backend name & number surcharge in QAR when enabled. */
+  nameNumberPrice?: number;
+  /** Stadium version (default, sold at `price`). Unset = offered (products saved before this setting existed). */
+  stadiumEnabled?: boolean;
+  /** Backend authentic version option from MongoDB. */
+  authenticEnabled?: boolean;
+  authenticPrice?: number;
   /** Unset = shorts offered at the standard price (catalog behaviour before this setting existed). */
   shorts?: JerseyShortsOption;
+  /** Track add-on set in Admin › Products (same shape as shorts). Unset = not offered. */
+  track?: JerseyShortsOption;
   comparisonImages?: JerseyComparisonImages;
 }
 

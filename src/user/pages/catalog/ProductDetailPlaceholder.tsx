@@ -21,33 +21,85 @@ import {
 import { useLocale } from '../../context/LocaleContext'
 import { useCart } from '../../context/CartContext'
 import { useCartDrawer } from '../../context/CartDrawerContext'
+import { errorMessage } from '../../../shared/api/client'
 import {
-  findProductBySlug,
+  fetchRelatedStorefrontProducts,
+  fetchStorefrontProductBySlug,
   getLocalizedProduct,
-  getCatalogProducts,
 } from '../../services/productService'
 import { formatPrice } from '../../../shared/utils/formatters'
 import { ProductCard } from '../../components/products/ProductCard'
-import type { JerseyProduct, ShoeProduct } from '../../../shared/types/product'
+import type { JerseyProduct, Product, ShoeProduct } from '../../../shared/types/product'
 import { visibleBadgesFor, visibleSponsorsFor } from '../../../shared/services/badgeService'
-import { COMPETITION_BADGE_OPTIONS, JERSEY_OPTION_PRICES } from '../../constants/jerseyOptions'
-import { allowsNameNumber, isSizeAvailable, shortsOptionFor } from '../../../shared/services/productOptions'
+import { COMPETITION_BADGE_OPTIONS, JERSEY_OPTION_PRICES, type JerseyAddOn } from '../../constants/jerseyOptions'
+import {
+  addOnOptionsFor,
+  allowsNameNumber,
+  authenticOptionFor,
+  isSizeAvailable,
+  nameNumberPriceFor,
+  stadiumOffered,
+} from '../../../shared/services/productOptions'
 import './ProductDetailPlaceholder.css'
 
-// Jersey option surcharges (shared with Admin › Manual Order).
-const {
-  authentic: authenticExtra,
-  competitionBadge: badgeExtra,
-  personalisation: personalExtra,
-} = JERSEY_OPTION_PRICES
+// Competition badge surcharge (shared with Admin › Manual Order). Version and
+// add-on prices come from each product's settings stored in MongoDB.
+const { competitionBadge: badgeExtra } = JERSEY_OPTION_PRICES
 
 export const ProductDetailPlaceholder: React.FC = () => {
-  const { t, language, currency, country } = useLocale()
   const { slug = '' } = useParams<{ slug: string }>()
+  return <ProductDetailContent key={slug} slug={slug} />
+}
+
+const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
+  const { t, language, currency, country } = useLocale()
   const { addToCart } = useCart()
   const { openCartDrawer } = useCartDrawer()
+  const [fetchNonce, setFetchNonce] = useState(0)
 
-  const rawProduct = findProductBySlug(slug)
+  const [fetched, setFetched] = useState<{
+    slug: string
+    nonce: number
+    status: 'loaded' | 'not-found' | 'error'
+    product: Product | null
+    errorText: string | null
+  } | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchStorefrontProductBySlug(slug, controller.signal)
+      .then((item) => {
+        if (controller.signal.aborted) return
+        setFetched({
+          slug,
+          nonce: fetchNonce,
+          status: item ? 'loaded' : 'not-found',
+          product: item,
+          errorText: null,
+        })
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+          return
+        }
+        setFetched({
+          slug,
+          nonce: fetchNonce,
+          status: 'error',
+          product: null,
+          errorText: errorMessage(err),
+        })
+      })
+    return () => {
+      controller.abort()
+    }
+  }, [slug, fetchNonce])
+
+  const fetchForSlug =
+    fetched && fetched.slug === slug && fetched.nonce === fetchNonce ? fetched : null
+  const isLoadingProduct = !fetchForSlug
+  const productError = fetchForSlug?.status === 'error' ? fetchForSlug.errorText : null
+  const rawProduct = fetchForSlug?.status === 'loaded' ? (fetchForSlug.product ?? undefined) : undefined
 
   const isJersey = rawProduct?.productType === 'jersey'
   const jerseyProduct = isJersey && rawProduct ? (rawProduct as JerseyProduct) : null
@@ -81,7 +133,8 @@ export const ProductDetailPlaceholder: React.FC = () => {
   const [selectedBadges, setSelectedBadges] = useState<string[]>([])
   const [customName, setCustomName] = useState('')
   const [customNumber, setCustomNumber] = useState('')
-  const [addShorts, setAddShorts] = useState(false)
+  // Shorts or Track (one add-on per item), only among the options the Admin enabled.
+  const [selectedAddOn, setSelectedAddOn] = useState<JerseyAddOn | null>(null)
   const [isAdded, setIsAdded] = useState(false)
   const [isZoomOpen, setIsZoomOpen] = useState(false)
   const [isSizeGuideModalOpen, setIsSizeGuideModalOpen] = useState(false)
@@ -147,7 +200,7 @@ export const ProductDetailPlaceholder: React.FC = () => {
     setSelectedBadges([])
     setCustomName('')
     setCustomNumber('')
-    setAddShorts(false)
+    setSelectedAddOn(null)
     setIsAdded(false)
     setIsZoomOpen(false)
     setIsSizeGuideModalOpen(false)
@@ -375,12 +428,38 @@ export const ProductDetailPlaceholder: React.FC = () => {
     </div>
   )
 
-  // Related products
-  const relatedProducts = useMemo(() => {
-    if (!rawProduct) return []
-    const catalog = getCatalogProducts(rawProduct.productType)
-    return catalog.filter((p) => p.slug !== rawProduct.slug).slice(0, 6)
+  // Related products fetched from backend API
+  const [relatedState, setRelatedState] = useState<{
+    productKey: string
+    items: Product[]
+  } | null>(null)
+
+  const relatedKey = rawProduct ? `${rawProduct.productType}:${rawProduct.slug}` : ''
+
+  useEffect(() => {
+    if (!rawProduct) return
+    const controller = new AbortController()
+    const key = `${rawProduct.productType}:${rawProduct.slug}`
+
+    fetchRelatedStorefrontProducts(rawProduct.productType, rawProduct.slug, controller.signal, 6)
+      .then((items) => {
+        if (controller.signal.aborted) return
+        setRelatedState({ productKey: key, items })
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setRelatedState({ productKey: key, items: [] })
+      })
+
+    return () => {
+      controller.abort()
+    }
   }, [rawProduct])
+
+  const relatedProducts = useMemo(() => {
+    if (!relatedKey || relatedState?.productKey !== relatedKey) return []
+    return relatedState.items
+  }, [relatedKey, relatedState])
 
   // Configurable comparison images: product-specific if defined, otherwise authentic match pair
   const comparisonImages = useMemo(() => {
@@ -393,36 +472,41 @@ export const ProductDetailPlaceholder: React.FC = () => {
   // Pricing calculations
   const basePrice = product?.price || 0
 
-  // Per-product options set in Admin › Products.
+  // Per-product options set in Admin › Products (stored in MongoDB).
   const canPersonalise = rawProduct ? allowsNameNumber(rawProduct) : false
-  const shortsOption = rawProduct ? shortsOptionFor(rawProduct) : null
-  const shortsExtra = shortsOption?.price ?? 0
-  const wantsShorts = Boolean(shortsOption) && addShorts
+  const effectivePersonalExtra = rawProduct ? nameNumberPriceFor(rawProduct) : 0
+  const stadiumAvailable = rawProduct ? stadiumOffered(rawProduct) : false
+  const authenticOption = rawProduct ? authenticOptionFor(rawProduct) : null
+  const authenticExtra = authenticOption?.price ?? 0
+  // Stadium is the default; Authentic only when offered (or when it is the only version).
+  const effectiveStyle: 'stadium' | 'authentic' =
+    authenticOption && (selectedStyle === 'authentic' || !stadiumAvailable) ? 'authentic' : 'stadium'
+  const addOnOptions = useMemo(() => (rawProduct ? addOnOptionsFor(rawProduct) : []), [rawProduct])
+  const chosenAddOn = addOnOptions.find((o) => o.id === selectedAddOn) ?? null
 
   const hasPersonalisation = canPersonalise && (customName.trim().length > 0 || customNumber.trim().length > 0)
 
   const totalPrice = useMemo(() => {
     let sum = basePrice
-    if (isJersey && selectedStyle === 'authentic') {
+    if (isJersey && effectiveStyle === 'authentic') {
       sum += authenticExtra
     }
     if (isJersey) {
       sum += selectedBadges.length * badgeExtra
       if (hasPersonalisation) {
-        sum += personalExtra
+        sum += effectivePersonalExtra
       }
-      if (wantsShorts) {
-        sum += shortsExtra
+      if (chosenAddOn) {
+        sum += chosenAddOn.price
       }
     }
-    return sum
-  }, [basePrice, isJersey, selectedStyle, selectedBadges, hasPersonalisation, wantsShorts, shortsExtra])
+    return Math.round(sum * 100) / 100
+  }, [basePrice, isJersey, effectiveStyle, authenticExtra, selectedBadges, hasPersonalisation, effectivePersonalExtra, chosenAddOn])
 
   const formattedTotalPrice = formatPrice(totalPrice, language, currency)
   const formattedAuthenticExtra = formatPrice(authenticExtra, language, currency)
   const formattedBadgeExtra = formatPrice(badgeExtra, language, currency)
-  const formattedPersonalExtra = formatPrice(personalExtra, language, currency)
-  const formattedShortsExtra = formatPrice(shortsExtra, language, currency)
+  const formattedPersonalExtra = formatPrice(effectivePersonalExtra, language, currency)
 
   // Badge category label at top of right column
   // First ACTIVE badge (Admin › Badges); its Admin label wins, else the badge name.
@@ -471,6 +555,40 @@ export const ProductDetailPlaceholder: React.FC = () => {
     }
   }, [language, country, today])
 
+  if (isLoadingProduct) {
+    return (
+      <div className="product-placeholder-not-found" role="status" aria-live="polite">
+        <p>
+          {language === 'ar'
+            ? t('common.loadingProduct', { defaultValue: 'جاري تحميل المنتج...' })
+            : t('common.loadingProduct', { defaultValue: 'Loading product…' })}
+        </p>
+      </div>
+    )
+  }
+
+  if (productError) {
+    return (
+      <div className="product-placeholder-not-found" role="alert">
+        <h1>
+          {language === 'ar'
+            ? t('common.errorLoadingProduct', { defaultValue: 'تعذر تحميل المنتج' })
+            : t('common.errorLoadingProduct', { defaultValue: 'Unable to load product' })}
+        </h1>
+        <p>{productError}</p>
+        <button
+          type="button"
+          className="product-placeholder-back-btn"
+          onClick={() => setFetchNonce((n) => n + 1)}
+        >
+          {language === 'ar'
+            ? t('common.retry', { defaultValue: 'إعادة المحاولة' })
+            : t('common.retry', { defaultValue: 'Try again' })}
+        </button>
+      </div>
+    )
+  }
+
   if (!rawProduct || !product) {
     return (
       <div className="product-placeholder-not-found">
@@ -501,12 +619,12 @@ export const ProductDetailPlaceholder: React.FC = () => {
     // Build custom specs note if personalized or styled
     const customNotes: string[] = []
     if (isJersey) {
-      if (selectedStyle === 'authentic') customNotes.push('Authentic Player Fit')
+      if (effectiveStyle === 'authentic') customNotes.push('Authentic Player Fit')
       if (selectedBadges.length > 0) customNotes.push(`Badges: ${selectedBadges.join(', ')}`)
       if (hasPersonalisation) {
         customNotes.push(`Name: ${customName.toUpperCase().trim() || 'N/A'}, #${customNumber.trim() || '0'}`)
       }
-      if (wantsShorts) customNotes.push('Includes Matching Shorts')
+      if (chosenAddOn) customNotes.push(chosenAddOn.id === 'shorts' ? 'Includes Matching Shorts' : 'Includes Matching Track')
     }
 
     const itemTitle = customNotes.length > 0
@@ -515,6 +633,19 @@ export const ProductDetailPlaceholder: React.FC = () => {
 
     addToCart({
       productSlug: product.slug,
+      // What was chosen (no prices): the server re-prices the line from MongoDB.
+      ...(rawProduct.id ? { productId: rawProduct.id } : {}),
+      ...(isJersey
+        ? {
+            selection: {
+              version: effectiveStyle,
+              ...(chosenAddOn ? { addOn: chosenAddOn.id } : {}),
+              ...(hasPersonalisation
+                ? { nameNumber: { name: customName.toUpperCase().trim(), number: customNumber.trim() } }
+                : {}),
+            },
+          }
+        : {}),
       size: selectedSize,
       quantity: 1,
       price: totalPrice,
@@ -627,37 +758,45 @@ export const ProductDetailPlaceholder: React.FC = () => {
             </div>
           )}
 
-          {/* Options: Style Selection (Stadium vs Authentic) */}
-          {isJersey && (
+          {/* Options: Style Selection (Stadium vs Authentic) — only the versions the Admin enabled */}
+          {isJersey && (stadiumAvailable || authenticOption) && (
             <div className="option-section">
               <div className="option-label-row">
                 <span className="option-label">{t('productDetail.selectStyle')}</span>
               </div>
               <div className="style-buttons-row">
-                <button
-                  type="button"
-                  className={`style-toggle-btn ${selectedStyle === 'stadium' ? 'is-active' : ''}`}
-                  onClick={() => setSelectedStyle('stadium')}
-                >
-                  {t('productDetail.stadium')}
-                </button>
-                <button
-                  type="button"
-                  className={`style-toggle-btn ${selectedStyle === 'authentic' ? 'is-active' : ''}`}
-                  onClick={() => setSelectedStyle('authentic')}
-                >
-                  {t('productDetail.playerAuthentic', { amount: formattedAuthenticExtra })}
-                </button>
-                <button
-                  type="button"
-                  className="style-info-btn"
-                  aria-label="Stadium vs Authentic comparison"
-                  title="Stadium vs Authentic comparison"
-                  onClick={() => setIsComparisonModalOpen(true)}
-                >
-                  <Info size={14} />
-                  <span>{t('productDetail.info')}</span>
-                </button>
+                {stadiumAvailable && (
+                  <button
+                    type="button"
+                    className={`style-toggle-btn ${effectiveStyle === 'stadium' ? 'is-active' : ''}`}
+                    aria-pressed={effectiveStyle === 'stadium'}
+                    onClick={() => setSelectedStyle('stadium')}
+                  >
+                    {t('productDetail.stadium')}
+                  </button>
+                )}
+                {authenticOption && (
+                  <>
+                    <button
+                      type="button"
+                      className={`style-toggle-btn ${effectiveStyle === 'authentic' ? 'is-active' : ''}`}
+                      aria-pressed={effectiveStyle === 'authentic'}
+                      onClick={() => setSelectedStyle('authentic')}
+                    >
+                      {t('productDetail.playerAuthentic', { amount: formattedAuthenticExtra })}
+                    </button>
+                    <button
+                      type="button"
+                      className="style-info-btn"
+                      aria-label="Stadium vs Authentic comparison"
+                      title="Stadium vs Authentic comparison"
+                      onClick={() => setIsComparisonModalOpen(true)}
+                    >
+                      <Info size={14} />
+                      <span>{t('productDetail.info')}</span>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -767,29 +906,35 @@ export const ProductDetailPlaceholder: React.FC = () => {
             )}
           </div>
 
-          {/* Add Matching Shorts Checkbox (only when Admin offers shorts) */}
-          {isJersey && shortsOption && (
-            <div className="add-shorts-box">
-              <label className="shorts-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={addShorts}
-                  onChange={(e) => setAddShorts(e.target.checked)}
-                  className="shorts-native-checkbox"
-                />
-                <div className="shorts-custom-check">
-                  {addShorts && <Check size={12} />}
+          {/* Shorts / Track add-ons (only those the Admin enabled; one per item) */}
+          {isJersey &&
+            addOnOptions.map((option) => {
+              const checked = selectedAddOn === option.id
+              return (
+                <div className="add-shorts-box" key={option.id}>
+                  <label className="shorts-checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => setSelectedAddOn(e.target.checked ? option.id : null)}
+                      className="shorts-native-checkbox"
+                    />
+                    <div className="shorts-custom-check">
+                      {checked && <Check size={12} />}
+                    </div>
+                    <div className="shorts-text-wrap">
+                      <div className="shorts-title-row">
+                        <span className="shorts-main-text">
+                          {t(option.id === 'shorts' ? 'productDetail.addMatchingShorts' : 'productDetail.addMatchingTrack')}
+                        </span>
+                        <span className="shorts-cost">+ {formatPrice(option.price, language, currency)}</span>
+                      </div>
+                      <span className="shorts-subtext">{t('productDetail.completeYourKit')}</span>
+                    </div>
+                  </label>
                 </div>
-                <div className="shorts-text-wrap">
-                  <div className="shorts-title-row">
-                    <span className="shorts-main-text">{t('productDetail.addMatchingShorts')}</span>
-                    <span className="shorts-cost">+ {formattedShortsExtra}</span>
-                  </div>
-                  <span className="shorts-subtext">{t('productDetail.completeYourKit')}</span>
-                </div>
-              </label>
-            </div>
-          )}
+              )
+            })}
 
           {/* Total Row */}
           <div className="total-calculation-row">
