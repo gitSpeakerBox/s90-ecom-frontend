@@ -5,7 +5,6 @@ export interface Country {
   flag: string
   dialCode?: string
   phoneDigits?: number | [number, number]
-  deliveryDays?: string
   regions?: string[]
 }
 
@@ -17,7 +16,6 @@ export const COUNTRIES: Country[] = [
     flag: 'sa',
     dialCode: '+966',
     phoneDigits: 9,
-    deliveryDays: '7-12 days',
     regions: [
       'Riyadh',
       'Makkah',
@@ -37,7 +35,6 @@ export const COUNTRIES: Country[] = [
     flag: 'qa',
     dialCode: '+974',
     phoneDigits: 8,
-    deliveryDays: '7-12 days',
     regions: [
       'Al Wakrah',
       'Doha',
@@ -56,7 +53,6 @@ export const COUNTRIES: Country[] = [
     flag: 'bh',
     dialCode: '+973',
     phoneDigits: 8,
-    deliveryDays: '7-12 days',
     regions: ['Capital', 'Muharraq', 'Northern', 'Southern'],
   },
   {
@@ -66,7 +62,6 @@ export const COUNTRIES: Country[] = [
     flag: 'om',
     dialCode: '+968',
     phoneDigits: 8,
-    deliveryDays: '7-12 days',
     regions: ['Muscat', 'Dhofar', 'Musandam', 'Al Batinah', 'Al Dakhiliyah'],
   },
   {
@@ -76,7 +71,6 @@ export const COUNTRIES: Country[] = [
     flag: 'ae',
     dialCode: '+971',
     phoneDigits: 9,
-    deliveryDays: '7-12 days',
     regions: [
       'Dubai',
       'Abu Dhabi',
@@ -94,7 +88,6 @@ export const COUNTRIES: Country[] = [
     flag: 'de',
     dialCode: '+49',
     phoneDigits: [10, 11],
-    deliveryDays: '10-15 days',
     regions: ['Bavaria', 'Berlin', 'Hamburg', 'Hesse', 'North Rhine-Westphalia'],
   },
   {
@@ -104,7 +97,6 @@ export const COUNTRIES: Country[] = [
     flag: 'fr',
     dialCode: '+33',
     phoneDigits: 9,
-    deliveryDays: '10-15 days',
     regions: [
       'Île-de-France',
       'Auvergne-Rhône-Alpes',
@@ -119,7 +111,6 @@ export const COUNTRIES: Country[] = [
     flag: 'us',
     dialCode: '+1',
     phoneDigits: 10,
-    deliveryDays: '10-15 days',
     regions: [
       'California',
       'New York',
@@ -136,7 +127,6 @@ export const COUNTRIES: Country[] = [
     flag: 'gb',
     dialCode: '+44',
     phoneDigits: 10,
-    deliveryDays: '10-15 days',
     regions: [
       'Greater London',
       'West Midlands',
@@ -152,7 +142,6 @@ export const COUNTRIES: Country[] = [
     flag: 'in',
     dialCode: '+91',
     phoneDigits: 10,
-    deliveryDays: '10-15 days',
     regions: [
       'Delhi',
       'Maharashtra',

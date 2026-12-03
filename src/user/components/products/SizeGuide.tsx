@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Product } from '../../../shared/types/product'
-import { KIDS_SIZE_CHART, MEN_SIZE_CHART, SHOE_SIZE_CHART, WOMEN_SIZE_CHART_COLUMNS, type JerseyChartKey, type SizeChart } from '../../data/sizeGuideCharts'
-import { loadWomensSizeChart, useWomensSizeChart, womensRowCells } from '../../../shared/services/womensSizeChartService'
+import { KIDS_SIZE_CHART, MEN_SIZE_CHART, SHOE_SIZE_CHART, WOMEN_SIZE_CHART, type JerseyChartKey, type SizeChart } from '../../data/sizeGuideCharts'
 
 interface SizeGuideProps {
   product: Product
@@ -22,14 +21,9 @@ const JERSEY_TABS: JerseyChartKey[] = ['men', 'women', 'kids']
 export function SizeGuide({ product, t, tableClassName = '' }: SizeGuideProps) {
   const isJersey = product.productType === 'jersey'
   const [tab, setTab] = useState<JerseyChartKey>(isJersey ? (product.sizeType ?? 'men') : 'men')
-  // Women's rows are loaded from MongoDB each time the guide opens (Admin › Settings › Women's Size Chart).
-  const womens = useWomensSizeChart()
-  useEffect(() => {
-    if (isJersey) void loadWomensSizeChart()
-  }, [isJersey])
   const charts: Record<JerseyChartKey, SizeChart> = {
     men: MEN_SIZE_CHART,
-    women: { columns: WOMEN_SIZE_CHART_COLUMNS, rows: womens.rows.map(womensRowCells) },
+    women: WOMEN_SIZE_CHART,
     kids: KIDS_SIZE_CHART,
   }
   const chart: SizeChart = isJersey ? charts[tab] : SHOE_SIZE_CHART

@@ -12,6 +12,7 @@ import {
   PackageCheck,
 } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
+import { deliveryDaysFor, formatDeliveryEstimate, useDeliveryDays, useShippingSettings } from '../../../shared/services/shippingService'
 import { useCart } from '../../context/CartContext'
 import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../../shared/utils/formatters'
@@ -91,6 +92,9 @@ export const Checkout: React.FC = () => {
   // Find active country definition for regions & validation
   const currentCountryObj =
     COUNTRIES.find((c) => c.name === selectedCountryName) || country
+  // Saved delivery days of the delivery country (Admin › Settings › Shipping & Delivery).
+  const deliveryDays = useDeliveryDays(currentCountryObj.code)
+  const shippingSettings = useShippingSettings()
 
   // ── Coupon & Totals Shared State ──────────────────────────────────────────
   const [appliedCoupon, setAppliedCoupon] = useState<CouponDefinition | null>(null)
@@ -126,6 +130,8 @@ export const Checkout: React.FC = () => {
     recipientName: string
     deliveryAddress: string
     itemCount: number
+    /** Estimated delivery shown on the confirmation (same as the order summary showed). */
+    deliveryEstimate: string | null
   } | null>(null)
 
   // ── Validation Handlers ───────────────────────────────────────────────────
@@ -403,6 +409,7 @@ export const Checkout: React.FC = () => {
         recipientName: `${firstName.trim()} ${lastName.trim()}`,
         deliveryAddress: `${streetAddress.trim()}, ${cityDistrict.trim()}, ${municipality.trim()}, ${selectedCountryName} (${postalCode.trim()})`,
         itemCount: cartCount,
+        deliveryEstimate: deliveryDays ? formatDeliveryEstimate(t, deliveryDays, language) : null,
       })
       clearCart()
       window.scrollTo({ top: 60, behavior: 'smooth' })
@@ -476,6 +483,11 @@ export const Checkout: React.FC = () => {
               </span>
               <span className="checkout-detail-val">{submittedOrder.recipientName}</span>
               <span className="checkout-detail-val">{submittedOrder.deliveryAddress}</span>
+              {submittedOrder.deliveryEstimate && (
+                <span className="checkout-detail-val checkout-detail-val--delivery">
+                  {t('checkout.estimatedDelivery', { defaultValue: 'Estimated delivery' })}: {submittedOrder.deliveryEstimate}
+                </span>
+              )}
             </div>
           </div>
 
@@ -1003,11 +1015,15 @@ export const Checkout: React.FC = () => {
                           value={selectedCountryName}
                           onChange={handleCountryChange}
                         >
-                          {COUNTRIES.map((c) => (
-                            <option key={c.code} value={c.name}>
-                              {c.name} ({c.deliveryDays || '7-12 days'})
-                            </option>
-                          ))}
+                          {COUNTRIES.map((c) => {
+                            // Saved delivery days of the country (Admin › Settings), when set.
+                            const days = deliveryDaysFor(shippingSettings, c.code)
+                            return (
+                              <option key={c.code} value={c.name}>
+                                {days ? `${c.name} (${days.min === days.max ? days.min : `${days.min}–${days.max}`} ${language === 'ar' ? 'أيام' : 'days'})` : c.name}
+                              </option>
+                            )
+                          })}
                         </select>
                         <ChevronDown size={16} className="checkout-select-chevron" />
                       </div>

@@ -343,6 +343,14 @@
     "toggleBreakdown": "عرض تفاصيل السعر"
   },
   "checkout": {
+    "estimatedDelivery": "التوصيل المتوقع",
+    "estimatedDeliveryRange": "{{start}} – {{end}} ({{min}}–{{max}} أيام)",
+    "estimatedDeliveryExact_zero": "{{date}} ({{count}} يوم)",
+    "estimatedDeliveryExact_one": "{{date}} (يوم واحد)",
+    "estimatedDeliveryExact_two": "{{date}} (يومان)",
+    "estimatedDeliveryExact_few": "{{date}} ({{count}} أيام)",
+    "estimatedDeliveryExact_many": "{{date}} ({{count}} يومًا)",
+    "estimatedDeliveryExact_other": "{{date}} ({{count}} يوم)",
     "title": "إتمام الطلب",
     "orderSummary": "ملخص الطلب ({{count}})",
     "orderSummary_one": "ملخص الطلب ({{count}})",
@@ -656,6 +664,18 @@
     }
   },
   "productDetail": {
+    "deliveryEstimate": {
+      "title": "التوصيل المتوقع",
+      "daysRange": "{{min}}–{{max}} أيام عمل",
+      "daysExact_zero": "{{count}} يوم عمل",
+      "daysExact_one": "يوم عمل واحد",
+      "daysExact_two": "يوما عمل",
+      "daysExact_few": "{{count}} أيام عمل",
+      "daysExact_many": "{{count}} يوم عمل",
+      "daysExact_other": "{{count}} يوم عمل",
+      "note": "تقدير التوصيل بناءً على الدولة التي اخترتها.",
+      "unavailable": "تقدير التوصيل غير متوفر بعد للدولة التي اخترتها."
+    },
     "clickToZoom": "اضغط للتكبير",
     "description": "الوصف",
     "sizingGuide": "دليل المقاسات",
@@ -674,6 +694,9 @@
     "personaliseJersey": "تخصيص القميص",
     "nameAndNumber": "الاسم والرقم: + {{amount}}",
     "sizeChart": {
+      "womenSizes": "مقاسات النساء",
+      "bodyLength": "طول الجسم",
+      "sleeveLength": "طول الكم",
       "label": "الملصق",
       "size": "المقاس",
       "age": "العمر",
@@ -708,6 +731,7 @@
     "youMayAlsoLike": "قد يعجبك أيضاً",
     "info": "معلومات",
     "estimatedDelivery": "التوصيل المتوقع · {{start}} – {{end}}",
+    "estimatedDeliveryExact": "التوصيل المتوقع · {{date}}",
     "addedToBag": "تمت الإضافة إلى الحقيبة ✓",
     "careInstructionsContent": "يُغسل في الغسالة بماء بارد مقلوباً مع ألوان مماثلة. تجنب التجفيف الآلي أو المبيض أو التنظيف الجاف. لا تكوِ مباشرة فوق الشعارات المطبوعة حرارياً أو الأسماء والأرقام المخصصة.",
     "shippingContent": "شحن قياسي مجاني لجميع الطلبات في قطر. يصل التوصيل خلال 2 إلى 4 أيام عمل. تتوفر خدمة التوصيل السريع في نفس اليوم في مناطق محددة.",

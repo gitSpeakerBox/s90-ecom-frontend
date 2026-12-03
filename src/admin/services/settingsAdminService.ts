@@ -13,7 +13,20 @@ export interface AdminShippingRow {
   fee: number
   /** False while the charge is the initial value (not saved yet). */
   saved: boolean
+  /** Estimated delivery days (saved, or example values until saved). */
+  deliveryDays: { min: number; max: number }
+  /** False while the delivery days are the example values (not saved yet). */
+  deliveryDaysSaved: boolean
 }
+
+/** Delivery days as typed in the form. */
+export interface DeliveryDaysInput {
+  min: string
+  max: string
+}
+
+/** Longest delivery estimate accepted (same limit as the server). */
+export const DELIVERY_DAYS_MAX = 60
 
 export interface AdminShippingSettings {
   saved: boolean
@@ -39,6 +52,31 @@ export function validateShippingFee(raw: string): string | undefined {
   return undefined
 }
 
+/**
+ * Delivery days: whole numbers from 1 to DELIVERY_DAYS_MAX (60), minimum ≤ maximum
+ * (equal values mean an exact number of days).
+ */
+export function validateDeliveryDays(input: DeliveryDaysInput | undefined): { min?: string; max?: string } {
+  const problems: { min?: string; max?: string } = {}
+  const check = (raw: string, which: 'minimum' | 'maximum') => {
+    const value = raw.trim()
+    if (!value) return `Enter the ${which} delivery days.`
+    if (!/^\d+$/.test(value)) return 'Use a whole number of days.'
+    const n = Number(value)
+    if (n < 1) return 'Delivery takes at least 1 day.'
+    if (n > DELIVERY_DAYS_MAX) return `Use ${DELIVERY_DAYS_MAX} days or fewer.`
+    return undefined
+  }
+  const minProblem = check(input?.min ?? '', 'minimum')
+  const maxProblem = check(input?.max ?? '', 'maximum')
+  if (minProblem) problems.min = minProblem
+  if (maxProblem) problems.max = maxProblem
+  if (!minProblem && !maxProblem && Number(input?.min) > Number(input?.max)) {
+    problems.max = 'The maximum days must be at least the minimum days.'
+  }
+  return problems
+}
+
 /** Units for free shipping: a whole number from 1 to 99. */
 export function validateMinQuantity(raw: string): string | undefined {
   const value = raw.trim()
@@ -46,8 +84,16 @@ export function validateMinQuantity(raw: string): string | undefined {
   return undefined
 }
 
-/** Saves every country's charge (in its own currency) and the free-shipping quantity; the server validates them again. */
-export async function saveShippingSettings(current: AdminShippingSettings, fees: Record<string, string>, minQuantity: string): Promise<AdminShippingSettings> {
+/**
+ * Saves every country's charge (in its own currency) and delivery days, and the
+ * free-shipping quantity, in one setting; the server validates them again.
+ */
+export async function saveShippingSettings(
+  current: AdminShippingSettings,
+  fees: Record<string, string>,
+  minQuantity: string,
+  days: Record<string, DeliveryDaysInput>
+): Promise<AdminShippingSettings> {
   const res = await apiRequest<{ data: AdminShippingSettings }>('/api/admin/settings/shipping', {
     method: 'PUT',
     scope: 'admin',
@@ -57,49 +103,14 @@ export async function saveShippingSettings(current: AdminShippingSettings, fees:
           countryCode: r.countryCode,
           currency: r.currency,
           fee: Math.round(Number((fees[r.countryCode] ?? '').trim()) * 100) / 100,
+          deliveryDays: {
+            min: Number((days[r.countryCode]?.min ?? '').trim()),
+            max: Number((days[r.countryCode]?.max ?? '').trim()),
+          },
         })),
         freeShippingMinQuantity: Number(minQuantity.trim()),
       },
     },
   })
   return res.data
-}
-
-
-/* ───────────── Women's size chart (Admin › Settings › Women's Size Chart) ───────────── */
-
-export interface WomensChartRow {
-  label: string
-  length: string
-  width: string
-  weight: string
-  height: string
-}
-
-export async function loadAdminWomensSizeChart(): Promise<{ rows: WomensChartRow[]; updatedAt: string | null }> {
-  const res = await apiRequest<{ data: { value: { rows?: WomensChartRow[] } | null; updatedAt: string | null } }>('/api/admin/settings/womens_size_chart', { scope: 'admin' })
-  return { rows: res.data.value?.rows ?? [], updatedAt: res.data.updatedAt }
-}
-
-/** Field problems keyed "rows.<i>.label". */
-export function validateWomensSizeChart(rows: WomensChartRow[]): Record<string, string> {
-  const e: Record<string, string> = {}
-  const seen = new Set<string>()
-  rows.forEach((r, i) => {
-    const label = r.label.trim().toUpperCase()
-    if (!label) e[`rows.${i}.label`] = 'Enter the size label.'
-    else if (seen.has(label)) e[`rows.${i}.label`] = `Size ${r.label.trim()} is listed twice.`
-    seen.add(label)
-  })
-  return e
-}
-
-export async function saveWomensSizeChart(rows: WomensChartRow[]): Promise<{ rows: WomensChartRow[]; updatedAt: string | null }> {
-  const clean = rows.map((r) => ({ label: r.label.trim(), length: r.length.trim(), width: r.width.trim(), weight: r.weight.trim(), height: r.height.trim() }))
-  const res = await apiRequest<{ data: { value: { rows?: WomensChartRow[] } | null; updatedAt: string | null } }>('/api/admin/settings/womens_size_chart', {
-    method: 'PUT',
-    scope: 'admin',
-    body: { value: { rows: clean } },
-  })
-  return { rows: res.data.value?.rows ?? [], updatedAt: res.data.updatedAt }
 }

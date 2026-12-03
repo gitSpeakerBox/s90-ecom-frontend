@@ -8,14 +8,15 @@ import { Badge } from '../components/StatusBadge'
 import type { Column } from '../utils/table'
 import { useAdminData } from '../context/AdminDataContext'
 import { useAdminAuth } from '../context/AdminAuthContext'
-import { WomensSizeChartCard } from './WomensSizeChartCard'
 import { ApiError, errorMessage } from '../../shared/api/client'
 import { loadShippingSettings } from '../../shared/services/shippingService'
 import {
   loadAdminShippingSettings,
   saveShippingSettings,
+  validateDeliveryDays,
   validateMinQuantity,
   validateShippingFee,
+  type DeliveryDaysInput,
   type AdminShippingRow,
   type AdminShippingSettings,
 } from '../services/settingsAdminService'
@@ -32,6 +33,7 @@ export function SettingsPage() {
   const [loaded, setLoaded] = useState<AdminShippingSettings | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [fees, setFees] = useState<Record<string, string>>({})
+  const [days, setDays] = useState<Record<string, DeliveryDaysInput>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [minQuantity, setMinQuantity] = useState('')
   const [saving, setSaving] = useState(false)
@@ -45,6 +47,7 @@ export function SettingsPage() {
         if (cancelled) return
         setLoaded(data)
         setFees(Object.fromEntries(data.rates.map((r) => [r.countryCode, String(r.fee)])))
+        setDays(Object.fromEntries(data.rates.map((r) => [r.countryCode, { min: String(r.deliveryDays.min), max: String(r.deliveryDays.max) }])))
         setMinQuantity(String(data.freeShippingMinQuantity))
         setLoadError(null)
       })
@@ -62,6 +65,12 @@ export function SettingsPage() {
     setSaveError(null)
   }
 
+  const setDay = (code: string, which: 'min' | 'max', value: string) => {
+    setDays((d) => ({ ...d, [code]: { ...(d[code] ?? { min: '', max: '' }), [which]: value } }))
+    setErrors((e) => ({ ...e, [`days-${code}-min`]: '', [`days-${code}-max`]: '' }))
+    setSaveError(null)
+  }
+
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!loaded || saving) return
@@ -70,10 +79,20 @@ export function SettingsPage() {
     for (const row of loaded.rates) {
       const problem = validateShippingFee(fees[row.countryCode] ?? '')
       if (problem) errs[row.countryCode] = problem
+      const dayProblems = validateDeliveryDays(days[row.countryCode])
+      if (dayProblems.min) errs[`days-${row.countryCode}-min`] = dayProblems.min
+      if (dayProblems.max) errs[`days-${row.countryCode}-max`] = dayProblems.max
     }
     const qtyProblem = validateMinQuantity(minQuantity)
     if (qtyProblem) errs.minQuantity = qtyProblem
     setErrors(errs)
+    const firstDays = loaded.rates
+      .flatMap((r) => [`days-${r.countryCode}-min`, `days-${r.countryCode}-max`])
+      .find((k) => errs[k] && !loaded.rates.some((r) => errs[r.countryCode]))
+    if (firstDays) {
+      e.currentTarget.querySelector<HTMLInputElement>(`input[name="${firstDays}"]`)?.focus()
+      return
+    }
     if (qtyProblem && !loaded.rates.some((r) => errs[r.countryCode])) {
       e.currentTarget.querySelector<HTMLInputElement>('input[name="freeShippingMinQuantity"]')?.focus()
       return
@@ -85,13 +104,14 @@ export function SettingsPage() {
     }
     setSaving(true)
     try {
-      const saved = await saveShippingSettings(loaded, fees, minQuantity)
+      const saved = await saveShippingSettings(loaded, fees, minQuantity, days)
       setLoaded(saved)
       setFees(Object.fromEntries(saved.rates.map((r) => [r.countryCode, String(r.fee)])))
+      setDays(Object.fromEntries(saved.rates.map((r) => [r.countryCode, { min: String(r.deliveryDays.min), max: String(r.deliveryDays.max) }])))
       setMinQuantity(String(saved.freeShippingMinQuantity))
       // Keep the storefront copy in this browser current as well.
       void loadShippingSettings().catch(() => {})
-      notify('Shipping charges saved. Checkout uses the new charges.', 'success')
+      notify('Shipping charges and delivery days saved. Checkout and product pages use the new values.', 'success')
     } catch (err) {
       setSaveError(errorMessage(err))
       if (err instanceof ApiError) {
@@ -99,7 +119,9 @@ export function SettingsPage() {
         for (const issue of err.issues) {
           const m = /^value\.rates\.(\d+)\./.exec(issue.path ?? '') ?? /^rates\.(\d+)\./.exec(issue.path ?? '')
           const row = m ? loaded.rates[Number(m[1])] : undefined
-          if (row) fieldErrors[row.countryCode] = issue.message
+          const dayField = /deliveryDays\.(min|max)/.exec(issue.path ?? '')
+          if (row && dayField) fieldErrors[`days-${row.countryCode}-${dayField[1]}`] = issue.message
+          else if (row) fieldErrors[row.countryCode] = issue.message
           if (/freeShippingMinQuantity/.test(issue.path ?? '')) fieldErrors.minQuantity = issue.message
         }
         setErrors((prev) => ({ ...prev, ...fieldErrors }))
@@ -148,6 +170,53 @@ export function SettingsPage() {
         </div>
       ),
     },
+    {
+      key: 'deliveryDays',
+      header: 'Delivery Days',
+      render: (r) => {
+        const minErr = errors[`days-${r.countryCode}-min`]
+        const maxErr = errors[`days-${r.countryCode}-max`]
+        const errId = `days-${r.countryCode}-error`
+        return (
+          <div className="adm-field" style={{ margin: 0, maxWidth: 240 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input
+                className="adm-input adm-num"
+                style={{ width: 64 }}
+                name={`days-${r.countryCode}-min`}
+                inputMode="numeric"
+                aria-label={`Minimum delivery days for ${r.name.en}`}
+                aria-invalid={Boolean(minErr) || undefined}
+                aria-describedby={minErr || maxErr ? errId : undefined}
+                value={days[r.countryCode]?.min ?? ''}
+                disabled={!canEdit || saving}
+                onChange={(e) => setDay(r.countryCode, 'min', e.target.value)}
+              />
+              <span className="adm-muted" aria-hidden="true">–</span>
+              <input
+                className="adm-input adm-num"
+                style={{ width: 64 }}
+                name={`days-${r.countryCode}-max`}
+                inputMode="numeric"
+                aria-label={`Maximum delivery days for ${r.name.en}`}
+                aria-invalid={Boolean(maxErr) || undefined}
+                aria-describedby={minErr || maxErr ? errId : undefined}
+                value={days[r.countryCode]?.max ?? ''}
+                disabled={!canEdit || saving}
+                onChange={(e) => setDay(r.countryCode, 'max', e.target.value)}
+              />
+              <span className="adm-muted">days</span>
+            </span>
+            {(minErr || maxErr) && (
+              <span id={errId} className="adm-field-error" role="alert">
+                {minErr || maxErr}
+              </span>
+            )}
+            {!r.deliveryDaysSaved && !minErr && !maxErr && <span className="adm-hint">Example — not saved yet</span>}
+          </div>
+        )
+      },
+    },
   ]
 
   return (
@@ -161,20 +230,7 @@ export function SettingsPage() {
               <Truck size={18} aria-hidden="true" /> Shipping &amp; Delivery
             </span>
           }
-          subtitle="Shipping charge per delivery country, in that country's currency. Checkout applies the charge of the customer's delivery country."
-          actions={
-            canEdit ? (
-              <button type="submit" className="adm-btn adm-btn--primary" disabled={!loaded || saving} aria-busy={saving}>
-                {saving ? (
-                  <>
-                    <LoaderCircle size={15} className="adm-pf-spin" aria-hidden="true" /> Saving…
-                  </>
-                ) : (
-                  'Save Changes'
-                )}
-              </button>
-            ) : undefined
-          }
+          subtitle="Shipping charge (in that country's currency) and estimated delivery days per delivery country. Checkout applies the charge of the customer's delivery country; the product page, checkout and order confirmation show its delivery days."
           flush
         >
           {saveError && (
@@ -239,17 +295,40 @@ export function SettingsPage() {
                   </span>
                 )}
               </div>
-              {loaded.updatedAt && (
-                <p className="adm-hint" style={{ padding: '0 16px 16px' }}>
-                  Last saved {new Date(loaded.updatedAt).toLocaleString('en-GB')}.
+              {/* Save Changes: below every country's charge and delivery days */}
+              <div
+                className="adm-settings-actions"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                  marginTop: 16,
+                  padding: '14px 16px',
+                  borderTop: '1px solid var(--adm-border)',
+                }}
+              >
+                <p className="adm-hint" style={{ margin: 0 }}>
+                  {loaded.updatedAt ? `Last saved ${new Date(loaded.updatedAt).toLocaleString('en-GB')}.` : 'Not saved yet.'}
                 </p>
-              )}
+                {canEdit && (
+                  <button type="submit" className="adm-btn adm-btn--primary" disabled={saving} aria-busy={saving}>
+                    {saving ? (
+                      <>
+                        <LoaderCircle size={15} className="adm-pf-spin" aria-hidden="true" /> Saving…
+                      </>
+                    ) : (
+                      'Save Changes'
+                    )}
+                  </button>
+                )}
+              </div>
             </>
           )}
         </Card>
       </form>
 
-      <WomensSizeChartCard canEdit={canEdit} />
     </div>
   )
 }

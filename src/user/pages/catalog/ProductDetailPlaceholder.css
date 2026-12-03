@@ -475,6 +475,13 @@
     padding: 11px 8px;
     font-size: 12px;
   }
+
+  /* Two-word headings (e.g. Women's Sizes, Sleeve Length) wrap so the chart fits phones */
+  .size-guide-table th {
+    white-space: normal;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+  }
 }
 
 /* Reviews banner inside accordion */

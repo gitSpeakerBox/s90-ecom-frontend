@@ -17,7 +17,7 @@ import { useCart, cartLineKey } from '../../context/CartContext'
 import { formatPrice } from '../../../shared/utils/formatters'
 import { convertCurrency } from '../../../shared/services/currencyService'
 import { CURRENCY_CONFIG, type SupportedCurrency } from '../../../shared/constants/currency'
-import { feeInBase, feeInCurrency, freeShippingMinQuantity, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
+import { feeInBase, feeInCurrency, formatDeliveryEstimate, freeShippingMinQuantity, useDeliveryDays, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
 import {
   DEMO_COUPONS,
   calculateCartTotals,
@@ -113,6 +113,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   )
   const shipping = useShipping(deliveryCode, quoteLines, totalQuantity)
   const freeFromQuantity = freeShippingMinQuantity(useShippingSettings())
+  // Saved delivery days of the delivery country (Admin › Settings); null when none are saved.
+  const deliveryDays = useDeliveryDays(deliveryCode)
   // The free-shipping status is shown when the delivery country has a shipping charge.
   const showFreeShippingStatus = shipping.status === 'ok'
 
@@ -536,6 +538,18 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
               {shippingText}
             </span>
           </div>
+
+          {/* Estimated delivery to the delivery country (saved delivery days) */}
+          {deliveryDays && shipping.status === 'ok' && (
+            <div className="checkout-breakdown-row checkout-breakdown-row--delivery">
+              <span className="checkout-breakdown-label">
+                {t('checkout.estimatedDelivery', { defaultValue: 'Estimated delivery' })}
+              </span>
+              <span className="checkout-breakdown-value">
+                {formatDeliveryEstimate(t, deliveryDays, language)}
+              </span>
+            </div>
+          )}
 
           {/* Prominent Final Total */}
           <div className="checkout-breakdown-divider" />

@@ -32,6 +32,8 @@ import { ProductCard } from '../../components/products/ProductCard'
 import { SizeGuide } from '../../components/products/SizeGuide'
 import type { JerseyProduct, Product, ShoeProduct } from '../../../shared/types/product'
 import { visibleBadgesFor, visibleSponsorsFor } from '../../../shared/services/badgeService'
+import { deliveryWindow, useDeliveryDays } from '../../../shared/services/shippingService'
+import { DeliveryEstimate } from '../../components/products/DeliveryEstimate'
 import { COMPETITION_BADGE_OPTIONS, JERSEY_OPTION_PRICES, type JerseyAddOn } from '../../constants/jerseyOptions'
 import {
   addOnOptionsFor,
@@ -511,27 +513,14 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
     return shoeProduct?.construction?.upperMaterial || 'Handcrafted Collection'
   }, [isJersey, product, jerseyProduct, shoeProduct])
 
-  // Estimated delivery from the selected country's delivery time (e.g. "7-12 days").
+  // Estimated delivery to the customer's selected country: the delivery days
+  // saved in Admin › Settings › Shipping & Delivery (none shown when not saved).
   const [today] = useState(() => new Date())
-  const deliveryRange = useMemo(() => {
-    const days = /(\d+)\s*[-–]\s*(\d+)/.exec(country?.deliveryDays ?? '')
-    if (!days) return null
-    const startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + Number(days[1]))
-    const endDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + Number(days[2]))
-    const isSameYear = startDate.getFullYear() === endDate.getFullYear()
-
-    const options: Intl.DateTimeFormatOptions = {
-      month: 'short',
-      day: 'numeric',
-      ...(isSameYear ? {} : { year: 'numeric' }),
-    }
-
-    const locale = language === 'ar' ? 'ar' : 'en-US'
-    return {
-      start: new Intl.DateTimeFormat(locale, options).format(startDate),
-      end: new Intl.DateTimeFormat(locale, options).format(endDate),
-    }
-  }, [language, country, today])
+  const deliveryDays = useDeliveryDays(country?.code ?? '')
+  const deliveryRange = useMemo(
+    () => (deliveryDays ? deliveryWindow(deliveryDays, language, today) : null),
+    [deliveryDays, language, today]
+  )
 
   if (isLoadingProduct) {
     return (
@@ -739,10 +728,12 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
             <div className="estimated-delivery-pill">
               <Truck size={14} className="delivery-icon" />
               <span className="delivery-text">
-                {t('productDetail.estimatedDelivery', {
-                  start: deliveryRange.start,
-                  end: deliveryRange.end,
-                })}
+                {deliveryRange.start === deliveryRange.end
+                  ? t('productDetail.estimatedDeliveryExact', { date: deliveryRange.start })
+                  : t('productDetail.estimatedDelivery', {
+                      start: deliveryRange.start,
+                      end: deliveryRange.end,
+                    })}
               </span>
             </div>
           )}
@@ -930,6 +921,9 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
               </p>
             )}
           </div>
+
+          {/* Estimated Delivery (saved delivery days of the customer's selected country) */}
+          <DeliveryEstimate countryCode={country?.code ?? ''} t={t} />
 
           {/* Shorts / Track add-ons (only those the Admin enabled; one per item) */}
           {isJersey &&

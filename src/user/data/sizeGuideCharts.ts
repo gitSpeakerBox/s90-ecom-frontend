@@ -8,13 +8,27 @@
  * - Men's and Kids: the store's existing size charts (S90 SPORT size chart:
  *   Label / Length / Width / Weight / Height for men; Label / Size / Age /
  *   Waist / Chest / Length / Height for kids), values unchanged.
- * - Women's: same layout as Men's; its rows are entered in Admin › Settings ›
- *   Women's Size Chart (MongoDB) and loaded by the size guide (not stored here).
+ * - Women's: the store's women's size chart (Women's Sizes / Body Length /
+ *   Width / Sleeve Length), values exactly as given, no units added or converted.
  * - Shoes: every EU size from 30 to 60, including half sizes.
  */
 
 /** Column heading: a translation key under productDetail.sizeChart. */
-export type SizeChartColumn = 'label' | 'size' | 'age' | 'waist' | 'chest' | 'length' | 'width' | 'weight' | 'height' | 'euSize' | 'euHalfSize'
+export type SizeChartColumn =
+  | 'label'
+  | 'size'
+  | 'age'
+  | 'waist'
+  | 'chest'
+  | 'length'
+  | 'width'
+  | 'weight'
+  | 'height'
+  | 'euSize'
+  | 'euHalfSize'
+  | 'womenSizes'
+  | 'bodyLength'
+  | 'sleeveLength'
 
 export interface SizeChart {
   columns: SizeChartColumn[]
@@ -35,8 +49,16 @@ export const MEN_SIZE_CHART: SizeChart = {
   ],
 }
 
-/** Women's chart layout (same columns as Men's); the rows come from MongoDB (womensSizeChartService). */
-export const WOMEN_SIZE_CHART_COLUMNS: SizeChartColumn[] = ['label', 'length', 'width', 'weight', 'height']
+export const WOMEN_SIZE_CHART: SizeChart = {
+  columns: ['womenSizes', 'bodyLength', 'width', 'sleeveLength'],
+  rows: [
+    ['S', '25', '18', '6.5'],
+    ['M', '26', '19', '6.75'],
+    ['L', '27', '21', '7'],
+    ['XL', '28', '23', '7.25'],
+    ['XXL', '29.5', '25', '7.5'],
+  ],
+}
 
 export const KIDS_SIZE_CHART: SizeChart = {
   columns: ['label', 'size', 'age', 'waist', 'chest', 'length', 'height'],

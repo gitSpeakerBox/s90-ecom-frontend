@@ -327,6 +327,10 @@
     "toggleBreakdown": "Toggle price breakdown"
   },
   "checkout": {
+    "estimatedDelivery": "Estimated delivery",
+    "estimatedDeliveryRange": "{{start}} – {{end}} ({{min}}–{{max}} days)",
+    "estimatedDeliveryExact_one": "{{date}} ({{count}} day)",
+    "estimatedDeliveryExact_other": "{{date}} ({{count}} days)",
     "title": "Checkout",
     "orderSummary": "Order summary ({{count}})",
     "orderSummary_one": "Order summary ({{count}})",
@@ -637,6 +641,14 @@
     }
   },
   "productDetail": {
+    "deliveryEstimate": {
+      "title": "Estimated Delivery",
+      "daysRange": "{{min}}–{{max}} Business Days",
+      "daysExact_one": "{{count}} Business Day",
+      "daysExact_other": "{{count}} Business Days",
+      "note": "Delivery estimate based on your selected country.",
+      "unavailable": "A delivery estimate is not available for your selected country yet."
+    },
     "clickToZoom": "Click to zoom",
     "description": "Description",
     "sizingGuide": "Sizing Guide",
@@ -655,6 +667,9 @@
     "personaliseJersey": "PERSONALISE JERSEY",
     "nameAndNumber": "Name & Number: + {{amount}}",
     "sizeChart": {
+      "womenSizes": "Women's Sizes",
+      "bodyLength": "Body Length",
+      "sleeveLength": "Sleeve Length",
       "label": "Label",
       "size": "Size",
       "age": "Age",
@@ -689,6 +704,7 @@
     "youMayAlsoLike": "YOU MAY ALSO LIKE",
     "info": "Info",
     "estimatedDelivery": "ESTIMATED DELIVERY · {{start}} – {{end}}",
+    "estimatedDeliveryExact": "ESTIMATED DELIVERY · {{date}}",
     "addedToBag": "ADDED TO BAG ✓",
     "careInstructionsContent": "Machine wash cold with like colors inside out. Do not tumble dry, bleach, or dry clean. Do not iron directly over heat-applied crests, sponsor logos, or customized lettering.",
     "shippingContent": "Complimentary standard shipping on all orders across Qatar. Standard delivery arrives within 2-4 business days. Express same-day courier dispatch is available in select metropolitan zones.",

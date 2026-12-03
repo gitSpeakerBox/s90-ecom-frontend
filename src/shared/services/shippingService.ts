@@ -16,10 +16,18 @@ import { BASE_CURRENCY } from '../constants/currency'
  * (POST /api/checkout/quote with `countryCode`). Nothing is stored in localStorage.
  */
 
+/** Estimated delivery time, in days (Admin › Settings › Shipping & Delivery). */
+export interface DeliveryDays {
+  min: number
+  max: number
+}
+
 export interface ShippingRate {
   countryCode: string
   currency: string
   fee: number
+  /** Saved estimated delivery days; absent when none were saved for the country. */
+  deliveryDays?: DeliveryDays
 }
 
 export interface ShippingSettings {
@@ -101,6 +109,34 @@ export function shippingFromSettings(s: State, countryCode: string, totalQuantit
   return { status: 'ok', countryCode: rate.countryCode, currency: rate.currency, fee: freeShipping ? 0 : rate.fee, freeShipping }
 }
 
+/** Saved delivery days for a delivery country (ISO code), or null when none are saved. */
+export function deliveryDaysFor(s: State, countryCode: string): DeliveryDays | null {
+  const d = s.settings?.rates.find((r) => r.countryCode === countryCode)?.deliveryDays
+  return d && Number.isInteger(d.min) && Number.isInteger(d.max) && d.min >= 1 && d.max >= d.min ? d : null
+}
+
+/** Saved delivery days for the delivery country; updates when the settings or the country change. */
+export function useDeliveryDays(countryCode: string): DeliveryDays | null {
+  return deliveryDaysFor(useShippingSettings(), countryCode)
+}
+
+/**
+ * Delivery window from `today`: the dates `min` and `max` days ahead, e.g.
+ * { start: 'Dec 6', end: 'Dec 8' } (the year is added when the dates span two years).
+ */
+export function deliveryWindow(days: DeliveryDays, language: string, today: Date = new Date()): { start: string; end: string } {
+  const at = (n: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n)
+  const startDate = at(days.min)
+  const endDate = at(days.max)
+  const options: Intl.DateTimeFormatOptions = {
+    month: 'short',
+    day: 'numeric',
+    ...(startDate.getFullYear() === endDate.getFullYear() ? {} : { year: 'numeric' }),
+  }
+  const fmt = new Intl.DateTimeFormat(language === 'ar' ? 'ar' : 'en-US', options)
+  return { start: fmt.format(startDate), end: fmt.format(endDate) }
+}
+
 /** The charge in the customer's display currency (exact when it is the charge's own currency). */
 export function feeInCurrency(info: ShippingInfo, displayCurrency: string): number {
   if (info.status !== 'ok') return 0
@@ -174,4 +210,20 @@ export function useShipping(countryCode: string, lines: QuoteLine[], totalQuanti
 
   if (server && server.key === key) return server.info
   return shippingFromSettings(settings, countryCode, totalQuantity)
+}
+
+/**
+ * Delivery estimate as customers read it at checkout and on the order
+ * confirmation, e.g. "Dec 6 – Dec 8 (3–5 days)" or "Dec 6 (3 days)".
+ */
+export function formatDeliveryEstimate(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  days: DeliveryDays,
+  language: string,
+  today: Date = new Date()
+): string {
+  const { start, end } = deliveryWindow(days, language, today)
+  return days.min === days.max
+    ? t('checkout.estimatedDeliveryExact', { count: days.min, date: start, defaultValue: `${start} (${days.min} days)` })
+    : t('checkout.estimatedDeliveryRange', { start, end, min: days.min, max: days.max, defaultValue: `${start} – ${end} (${days.min}–${days.max} days)` })
 }

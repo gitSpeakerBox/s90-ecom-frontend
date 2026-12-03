@@ -1,0 +1,91 @@
+/* Product page › Estimated Delivery card (below the size selector) */
+.delivery-estimate {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-block: -8px 24px;
+  padding: 12px 14px;
+  background-color: #f7f7f5;
+  border: 1px solid var(--color-border-hairline, #e5e5e5);
+  border-radius: 10px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.delivery-estimate__icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 1px solid var(--color-border-hairline, #e5e5e5);
+  color: var(--color-text-main, #111111);
+}
+
+/* Truck faces the reading direction */
+[dir='rtl'] .delivery-estimate__icon svg {
+  transform: scaleX(-1);
+}
+
+.delivery-estimate__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.delivery-estimate__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.delivery-estimate__title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-main, #111111);
+  line-height: 1.4;
+}
+
+.delivery-estimate__days {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  color: #15803d;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.delivery-estimate__note {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-text-muted, #6b6b6b);
+}
+
+@media (max-width: 480px) {
+  .delivery-estimate {
+    gap: 10px;
+    padding: 11px 12px;
+  }
+
+  .delivery-estimate__icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .delivery-estimate__days {
+    font-size: 13px;
+  }
+}
