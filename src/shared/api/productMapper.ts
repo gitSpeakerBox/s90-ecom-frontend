@@ -225,7 +225,7 @@ export function mapApiProduct(api: ApiProductResponse): Product {
         customNumberAllowed: nameNumberEnabled,
         patchOptions: [],
       },
-      nameNumberPrice: api.customization?.nameNumber?.price ?? 0,
+      nameNumberPrice: nameNumberEnabled ? (api.customization?.nameNumber?.price ?? 0) : 0,
       stadiumEnabled: api.customization?.stadium?.enabled !== false,
       authenticEnabled,
       authenticPrice: authenticEnabled ? (api.customization?.authenticVersion?.price ?? 0) : 0,

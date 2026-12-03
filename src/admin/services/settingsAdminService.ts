@@ -18,8 +18,8 @@ export interface AdminShippingRow {
 export interface AdminShippingSettings {
   saved: boolean
   updatedAt: string | null
-  /** Optional free-shipping threshold (QAR); not edited on this page and kept as saved. */
-  freeShippingThreshold: number | null
+  /** Free shipping from this many units in the cart (store rule: 3). */
+  freeShippingMinQuantity: number
   rates: AdminShippingRow[]
 }
 
@@ -39,8 +39,15 @@ export function validateShippingFee(raw: string): string | undefined {
   return undefined
 }
 
-/** Saves every country's charge (in its own currency); the server validates them again. */
-export async function saveShippingSettings(current: AdminShippingSettings, fees: Record<string, string>): Promise<AdminShippingSettings> {
+/** Units for free shipping: a whole number from 1 to 99. */
+export function validateMinQuantity(raw: string): string | undefined {
+  const value = raw.trim()
+  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 99) return 'Enter a whole number of items from 1 to 99.'
+  return undefined
+}
+
+/** Saves every country's charge (in its own currency) and the free-shipping quantity; the server validates them again. */
+export async function saveShippingSettings(current: AdminShippingSettings, fees: Record<string, string>, minQuantity: string): Promise<AdminShippingSettings> {
   const res = await apiRequest<{ data: AdminShippingSettings }>('/api/admin/settings/shipping', {
     method: 'PUT',
     scope: 'admin',
@@ -51,7 +58,7 @@ export async function saveShippingSettings(current: AdminShippingSettings, fees:
           currency: r.currency,
           fee: Math.round(Number((fees[r.countryCode] ?? '').trim()) * 100) / 100,
         })),
-        freeShippingThreshold: current.freeShippingThreshold,
+        freeShippingMinQuantity: Number(minQuantity.trim()),
       },
     },
   })

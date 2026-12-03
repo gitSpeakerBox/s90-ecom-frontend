@@ -24,9 +24,12 @@ export interface ShippingRate {
 
 export interface ShippingSettings {
   rates: ShippingRate[]
-  /** Free shipping from this subtotal (QAR); null = no free shipping. */
-  freeShippingThreshold: number | null
+  /** Free shipping from this many units in the cart (store rule: 3). */
+  freeShippingMinQuantity: number
 }
+
+/** Used only until the settings have loaded; the saved setting (and the server) decide. */
+const DEFAULT_FREE_SHIPPING_MIN_QUANTITY = 3
 
 type State = { status: 'loading' | 'loaded' | 'error'; settings: ShippingSettings | null }
 
@@ -42,7 +45,10 @@ export async function loadShippingSettings(): Promise<void> {
   try {
     const res = await apiRequest<{ data: { value: ShippingSettings | null } }>('/api/settings/shipping')
     const value = res.data.value
-    setState({ status: 'loaded', settings: value ? { rates: value.rates ?? [], freeShippingThreshold: value.freeShippingThreshold ?? null } : null })
+    setState({
+      status: 'loaded',
+      settings: value ? { rates: value.rates ?? [], freeShippingMinQuantity: value.freeShippingMinQuantity ?? DEFAULT_FREE_SHIPPING_MIN_QUANTITY } : null,
+    })
   } catch (err) {
     setState({ status: 'error', settings: state.settings })
     throw err
@@ -78,12 +84,20 @@ export type ShippingInfo =
       freeShipping: boolean
     }
 
-export function shippingFromSettings(s: State, countryCode: string, subtotalQar: number): ShippingInfo {
+/** Units needed for free shipping (from the saved setting). */
+export function freeShippingMinQuantity(s: State): number {
+  return s.settings?.freeShippingMinQuantity ?? DEFAULT_FREE_SHIPPING_MIN_QUANTITY
+}
+
+/**
+ * Quantity rule (same as the server): 1–2 units in the whole cart pay the
+ * delivery country's charge, 3 or more ship free.
+ */
+export function shippingFromSettings(s: State, countryCode: string, totalQuantity: number): ShippingInfo {
   if (s.status === 'loading' && !s.settings) return { status: 'loading' }
   const rate = s.settings?.rates.find((r) => r.countryCode === countryCode)
   if (!rate) return { status: 'unavailable' }
-  const threshold = s.settings?.freeShippingThreshold ?? null
-  const freeShipping = threshold !== null && subtotalQar >= threshold
+  const freeShipping = totalQuantity >= freeShippingMinQuantity(s)
   return { status: 'ok', countryCode: rate.countryCode, currency: rate.currency, fee: freeShipping ? 0 : rate.fee, freeShipping }
 }
 
@@ -121,7 +135,7 @@ type ServerShipping =
  * (POST /api/checkout/quote with `countryCode`) for the cart's lines, and taken
  * from the loaded settings until the server answers (or for an empty cart).
  */
-export function useShipping(countryCode: string, lines: QuoteLine[], subtotalQar: number): ShippingInfo {
+export function useShipping(countryCode: string, lines: QuoteLine[], totalQuantity: number): ShippingInfo {
   const settings = useShippingSettings()
   const [server, setServer] = useState<{ key: string; info: ShippingInfo } | null>(null)
   const key = JSON.stringify([countryCode, lines, settings.status])
@@ -159,5 +173,5 @@ export function useShipping(countryCode: string, lines: QuoteLine[], subtotalQar
   }, [key])
 
   if (server && server.key === key) return server.info
-  return shippingFromSettings(settings, countryCode, subtotalQar)
+  return shippingFromSettings(settings, countryCode, totalQuantity)
 }

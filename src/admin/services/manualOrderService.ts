@@ -130,7 +130,8 @@ export function priceLine(line: ManualOrderLine): PricedLine | null {
     const withShorts = Boolean(shorts) && line.shorts
     if (shorts && withShorts) unit += shorts.price
     for (const b of [...chosenBadges, ...chosenSponsors]) unit += b.price
-    options.push(version === 'authentic' ? 'Authentic' : 'Stadium')
+    // The version is listed only when the jersey offers one.
+    if (version === 'authentic' || stadiumOffered(product)) options.push(version === 'authentic' ? 'Authentic' : 'Stadium')
     if (withShorts) options.push('Shorts')
     for (const b of chosenBadges) options.push(`Badge: ${b.name}`)
     for (const s of chosenSponsors) options.push(`Sponsor: ${s.name}`)
@@ -156,17 +157,18 @@ export function findCoupon(code: string): CouponDefinition | null {
  * & Delivery, converted to QAR (manual orders are kept in QAR). Countries
  * without a configured charge get no shipping.
  */
-function manualShipping(countryName: string, subtotal: number): { cost: number; free: boolean } {
+function manualShipping(countryName: string, totalQuantity: number): { cost: number; free: boolean } {
   const code = COUNTRIES.find((c) => c.name === countryName)?.code ?? ''
-  const info = shippingFromSettings(getShippingState(), code, subtotal)
+  // Same quantity rule as the cart: free from 3 units.
+  const info = shippingFromSettings(getShippingState(), code, totalQuantity)
   return { cost: feeInBase(info), free: info.status === 'ok' && info.freeShipping }
 }
 
 export function manualOrderTotals(lines: ManualOrderLine[], coupon: CouponDefinition | null, countryName = ''): CartTotals {
   const priced = lines.map(priceLine).filter((p): p is PricedLine => p !== null)
   const sale = priced.map((p) => ({ price: p.unitPrice, quantity: p.line.quantity }))
-  const subtotal = sale.reduce((s, l) => s + l.price * l.quantity, 0)
-  return calculateCartTotals(sale, coupon, manualShipping(countryName, subtotal))
+  const units = sale.reduce((s, l) => s + l.quantity, 0)
+  return calculateCartTotals(sale, coupon, manualShipping(countryName, units))
 }
 
 /* ── Customer ── */

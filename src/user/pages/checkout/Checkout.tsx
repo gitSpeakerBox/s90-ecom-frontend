@@ -66,7 +66,10 @@ export const Checkout: React.FC = () => {
   // ── Step 2: Delivery Information State ────────────────────────────────────
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [selectedCountryName, setSelectedCountryName] = useState(() => country.name)
+  // Delivery country: follows the shopping country (header / phone country) until the
+  // customer picks one in the delivery address; it is what shipping is calculated for.
+  const [deliveryChoice, setDeliveryChoice] = useState<string | null>(null)
+  const selectedCountryName = deliveryChoice ?? country.name
   const [streetAddress, setStreetAddress] = useState('')
   const [municipality, setMunicipality] = useState(() => {
     const activeC = COUNTRIES.find((c) => c.name === country.name) || country
@@ -296,12 +299,14 @@ export const Checkout: React.FC = () => {
 
   const handleCountryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newName = e.target.value
-    setSelectedCountryName(newName)
+    setDeliveryChoice(newName)
 
     const matched = COUNTRIES.find((c) => c.name === newName)
     if (matched) {
+      // The shopping country (header, currency) follows the delivery country.
       setCountry(matched)
-      if (matched.dialCode) {
+      // Keep the phone as entered: the dial code follows only while no number was typed.
+      if (matched.dialCode && !phone.trim()) {
         setDialCode(matched.dialCode)
       }
       if (matched.regions && matched.regions.length > 0) {
@@ -741,6 +746,11 @@ export const Checkout: React.FC = () => {
                           onChange={(e) => {
                             const newDial = e.target.value
                             setDialCode(newDial)
+                            // The phone country becomes the shopping country: header, currency and
+                            // the shipping estimate follow it. A delivery country the customer chose
+                            // explicitly stays the one shipping is calculated for. The number is kept.
+                            const phoneCountry = COUNTRIES.find((c) => c.dialCode === newDial)
+                            if (phoneCountry && phoneCountry.name !== country.name) setCountry(phoneCountry)
                             if (step1Touched.phone) {
                               validateStep1({ email, phone, dialCode: newDial })
                             }

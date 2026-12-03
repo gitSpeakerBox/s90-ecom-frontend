@@ -133,6 +133,9 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
   const [selectedBadges, setSelectedBadges] = useState<string[]>([])
   const [customName, setCustomName] = useState('')
   const [customNumber, setCustomNumber] = useState('')
+  // Name & number printing chosen by the customer (adds the saved price).
+  const [wantsPersonalisation, setWantsPersonalisation] = useState(false)
+  const [personalisationError, setPersonalisationError] = useState(false)
   // Shorts or Track (one add-on per item), only among the options the Admin enabled.
   const [selectedAddOn, setSelectedAddOn] = useState<JerseyAddOn | null>(null)
   const [isAdded, setIsAdded] = useState(false)
@@ -200,6 +203,8 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
     setSelectedBadges([])
     setCustomName('')
     setCustomNumber('')
+    setWantsPersonalisation(false)
+    setPersonalisationError(false)
     setSelectedAddOn(null)
     setIsAdded(false)
     setIsZoomOpen(false)
@@ -479,12 +484,14 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
   const authenticOption = rawProduct ? authenticOptionFor(rawProduct) : null
   const authenticExtra = authenticOption?.price ?? 0
   // Stadium is the default; Authentic only when offered (or when it is the only version).
-  const effectiveStyle: 'stadium' | 'authentic' =
-    authenticOption && (selectedStyle === 'authentic' || !stadiumAvailable) ? 'authentic' : 'stadium'
+  // No version option is shown (and none is sent) when neither Stadium nor Authentic is enabled.
+  const effectiveStyle: 'stadium' | 'authentic' | null =
+    authenticOption && (selectedStyle === 'authentic' || !stadiumAvailable) ? 'authentic' : stadiumAvailable ? 'stadium' : null
   const addOnOptions = useMemo(() => (rawProduct ? addOnOptionsFor(rawProduct) : []), [rawProduct])
   const chosenAddOn = addOnOptions.find((o) => o.id === selectedAddOn) ?? null
 
-  const hasPersonalisation = canPersonalise && (customName.trim().length > 0 || customNumber.trim().length > 0)
+  // Selected = the price is added; a name or a number is then required to add to the bag.
+  const hasPersonalisation = canPersonalise && wantsPersonalisation
 
   const totalPrice = useMemo(() => {
     let sum = basePrice
@@ -616,13 +623,19 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
     }
     setSizeError(false)
 
+    if (hasPersonalisation && !customName.trim() && !customNumber.trim()) {
+      setPersonalisationError(true)
+      return
+    }
+    setPersonalisationError(false)
+
     // Build custom specs note if personalized or styled
     const customNotes: string[] = []
     if (isJersey) {
       if (effectiveStyle === 'authentic') customNotes.push('Authentic Player Fit')
       if (selectedBadges.length > 0) customNotes.push(`Badges: ${selectedBadges.join(', ')}`)
       if (hasPersonalisation) {
-        customNotes.push(`Name: ${customName.toUpperCase().trim() || 'N/A'}, #${customNumber.trim() || '0'}`)
+        customNotes.push(`Name: ${customName.toUpperCase().trim() || '—'}, #${customNumber.trim() || '—'}`)
       }
       if (chosenAddOn) customNotes.push(chosenAddOn.id === 'shorts' ? 'Includes Matching Shorts' : 'Includes Matching Track')
     }
@@ -638,10 +651,15 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
       ...(isJersey
         ? {
             selection: {
-              version: effectiveStyle,
+              ...(effectiveStyle ? { version: effectiveStyle } : {}),
               ...(chosenAddOn ? { addOn: chosenAddOn.id } : {}),
               ...(hasPersonalisation
-                ? { nameNumber: { name: customName.toUpperCase().trim(), number: customNumber.trim() } }
+                ? {
+                    nameNumber: {
+                      ...(customName.trim() ? { name: customName.toUpperCase().trim() } : {}),
+                      ...(customNumber.trim() ? { number: customNumber.trim() } : {}),
+                    },
+                  }
                 : {}),
             },
           }
@@ -829,13 +847,26 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
           {/* Personalisation Box (only when Admin allows name & number) */}
           {isJersey && canPersonalise && (
             <div className="personalise-box">
-              <div className="personalise-box-header">
+              <label className="personalise-box-header shorts-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={wantsPersonalisation}
+                  onChange={(e) => {
+                    setWantsPersonalisation(e.target.checked)
+                    setPersonalisationError(false)
+                  }}
+                  className="shorts-native-checkbox"
+                />
+                <div className="shorts-custom-check">
+                  {wantsPersonalisation && <Check size={12} />}
+                </div>
                 <Sparkles size={14} className="personalise-sparkle" />
                 <span className="personalise-heading">{t('productDetail.personaliseJersey')}</span>
-              </div>
+              </label>
               <p className="personalise-subtext">
                 {t('productDetail.nameAndNumber', { amount: formattedPersonalExtra })}
               </p>
+              {wantsPersonalisation && (
               <div className="personalise-inputs-row">
                 <div className="personalise-input-col name-col">
                   <label className="input-field-label">NAME</label>
@@ -844,7 +875,10 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
                     maxLength={14}
                     placeholder={t('productDetail.namePlaceholder')}
                     value={customName}
-                    onChange={(e) => setCustomName(e.target.value.toUpperCase())}
+                    onChange={(e) => {
+                      setCustomName(e.target.value.toUpperCase())
+                      setPersonalisationError(false)
+                    }}
                     className="custom-field-input"
                   />
                 </div>
@@ -855,11 +889,18 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
                     maxLength={2}
                     placeholder={t('productDetail.numberPlaceholder')}
                     value={customNumber}
-                    onChange={(e) => setCustomNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                    onChange={(e) => {
+                      setCustomNumber(e.target.value.replace(/[^0-9]/g, ''))
+                      setPersonalisationError(false)
+                    }}
                     className="custom-field-input"
                   />
                 </div>
               </div>
+              )}
+              {personalisationError && (
+                <p className="size-error-notice">{t('productDetail.nameNumberRequired', { defaultValue: 'Enter a name or a number, or untick personalisation.' })}</p>
+              )}
             </div>
           )}
 

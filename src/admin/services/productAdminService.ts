@@ -7,7 +7,6 @@ import {
 } from '../../shared/api/productMapper'
 import { allJerseys, allProducts, allShoes, replaceCatalog } from '../../shared/data/products'
 import type {
-  JerseyProduct,
   JerseySize,
   Product,
   ProductType,
@@ -24,7 +23,6 @@ import {
   trackOptionFor,
 } from '../../shared/services/productOptions'
 import { getLocalizedProduct } from '../../user/services/productService'
-import { JERSEY_OPTION_PRICES } from '../../user/constants/jerseyOptions'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
 import { categoryConfigsOfType } from '../../shared/services/categoryService'
 import { collectionName } from './collectionAdminService'
@@ -172,6 +170,8 @@ export interface ProductFormValues {
   badge: string
   sponsorBadge: string
   nameNumber: boolean
+  /** Extra price (QAR) for name & number printing; required when nameNumber is on. */
+  nameNumberPrice: string
   /** Jersey versions: Stadium (default, product price) and Authentic (+ authenticPrice). */
   stadium: boolean
   authentic: boolean
@@ -200,8 +200,9 @@ export function emptyFormValues(): ProductFormValues {
     badge: '',
     sponsorBadge: '',
     nameNumber: false,
-    // Stadium is the default jersey version.
-    stadium: true,
+    nameNumberPrice: '',
+    // New jerseys: Stadium is off until the admin enables it.
+    stadium: false,
     authentic: false,
     authenticPrice: '',
     shorts: false,
@@ -265,6 +266,7 @@ export function toFormValues(p: Product): ProductFormValues {
     badge: badgeIdsOfType(p, 'Normal Badge')[0] ?? '',
     sponsorBadge: badgeIdsOfType(p, 'Sponsor Badge')[0] ?? '',
     nameNumber: allowsNameNumber(p),
+    nameNumberPrice: allowsNameNumber(p) && p.productType === 'jersey' && p.nameNumberPrice ? String(p.nameNumberPrice) : '',
     stadium: p.productType === 'jersey' ? stadiumOffered(p) : true,
     authentic: Boolean(authentic),
     authenticPrice: authentic ? String(authentic.price) : '',
@@ -326,7 +328,10 @@ export function validateProduct(v: ProductFormValues): ProductFormErrors {
   if (v.badge && getBadgeById(v.badge)?.type !== 'Normal Badge') e.badge = 'Choose a badge from the list.'
   if (v.sponsorBadge && getBadgeById(v.sponsorBadge)?.type !== 'Sponsor Badge') e.sponsorBadge = 'Choose a sponsor badge from the list.'
   if (v.type === 'jersey') {
-    if (!v.stadium && !v.authentic) e.stadium = 'Enable Stadium or Authentic: a jersey needs at least one version.'
+    if (v.nameNumber) {
+      const nameNumber = priceError(v.nameNumberPrice, 'Name & Number price')
+      if (nameNumber) e.nameNumberPrice = nameNumber
+    }
     if (v.authentic) {
       const authentic = priceError(v.authenticPrice, 'Authentic price')
       if (authentic) e.authenticPrice = authentic
@@ -409,7 +414,7 @@ function buildVariantsPayload(
   })
 }
 
-function buildCustomizationPayload(type: ProductType, v: ProductFormValues, existingProduct?: Product) {
+function buildCustomizationPayload(type: ProductType, v: ProductFormValues) {
   if (type === 'shoe') {
     // Jersey options do not apply to shoes.
     return {
@@ -420,15 +425,11 @@ function buildCustomizationPayload(type: ProductType, v: ProductFormValues, exis
       track: { enabled: false, price: 0 },
     }
   }
-  const existingJersey = existingProduct?.productType === 'jersey' ? (existingProduct as JerseyProduct) : undefined
-  const nameNumberPrice =
-    existingJersey?.nameNumberPrice && existingJersey.nameNumberPrice > 0
-      ? existingJersey.nameNumberPrice
-      : JERSEY_OPTION_PRICES.personalisation
   return {
+    // The price the admin entered (validated again by the backend).
     nameNumber: {
       enabled: v.nameNumber,
-      price: v.nameNumber ? nameNumberPrice : 0,
+      price: v.nameNumber ? roundMoney(v.nameNumberPrice) : 0,
     },
     stadium: { enabled: v.stadium },
     authenticVersion: {
@@ -580,7 +581,7 @@ export async function updateAdminProduct(product: Product, v: ProductFormValues)
     description,
     variants: buildVariantsPayload(type, v, product),
     price: roundMoney(v.price),
-    customization: buildCustomizationPayload(type, v, product),
+    customization: buildCustomizationPayload(type, v),
   }
 
   if (!OBJECT_ID_RE.test(v.category)) throw new Error('Choose a category.')
@@ -723,6 +724,7 @@ export function parseProductApiError(err: unknown): {
       else if (path === 'images' || issue.file) fieldErrors.images = issue.file ? `${issue.file}: ${issue.message}` : issue.message
       else if (path.startsWith('customization.shorts')) fieldErrors.shortsPrice = issue.message
       else if (path.startsWith('customization.track')) fieldErrors.trackPrice = issue.message
+      else if (path.startsWith('customization.nameNumber')) fieldErrors.nameNumberPrice = issue.message
       else if (path.startsWith('customization.authenticVersion')) fieldErrors.authenticPrice = issue.message
       else if (path.startsWith('customization.stadium')) fieldErrors.stadium = issue.message
     }

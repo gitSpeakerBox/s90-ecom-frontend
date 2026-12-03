@@ -66,16 +66,23 @@ export function authenticOptionFor(product: Product): { price: number } | null {
   return product.authenticEnabled ? { price: product.authenticPrice ?? 0 } : null
 }
 
-/** The version selected by default: Stadium, or Authentic for a jersey sold only as Authentic. */
+/**
+ * The version selected by default: Stadium when offered, else Authentic when
+ * offered, else none (a jersey without version options sells at its price).
+ */
 export function defaultVersionFor(product: Product): JerseyVersion | null {
   if (product.productType !== 'jersey') return null
   if (stadiumOffered(product)) return 'stadium'
-  return authenticOptionFor(product) ? 'authentic' : 'stadium'
+  return authenticOptionFor(product) ? 'authentic' : null
 }
 
+/** Name & number price saved for the product (Admin › Products). */
 export function nameNumberPriceFor(product: Product): number {
   if (product.productType !== 'jersey') return 0
-  return product.nameNumberPrice && product.nameNumberPrice > 0 ? product.nameNumberPrice : JERSEY_OPTION_PRICES.personalisation
+  // Products loaded from the API always carry their saved price; the standard
+  // price only applies to products without the setting (not from the API).
+  if (product.nameNumberPrice !== undefined) return product.nameNumberPrice
+  return JERSEY_OPTION_PRICES.personalisation
 }
 
 /** What the customer chose for one jersey (no prices: they are derived from the product). */

@@ -104,6 +104,7 @@ const FIELD_ORDER: (keyof ProductFormValues)[] = [
   'images',
   'badge',
   'sponsorBadge',
+  'nameNumberPrice',
   'stadium',
   'authenticPrice',
   'shortsPrice',
@@ -167,7 +168,7 @@ function ProductForm({
 
   const chooseType = (type: ProductType | '') => {
     setValues((v) => valuesForType(v, type))
-    setErrors((e) => ({ ...e, type: undefined, category: undefined, sizes: undefined, stadium: undefined, authenticPrice: undefined, shortsPrice: undefined, trackPrice: undefined }))
+    setErrors((e) => ({ ...e, type: undefined, category: undefined, sizes: undefined, nameNumberPrice: undefined, stadium: undefined, authenticPrice: undefined, shortsPrice: undefined, trackPrice: undefined }))
     setSaveError(null)
   }
 
@@ -510,8 +511,22 @@ function ProductForm({
         <fieldset className="adm-pf-section" disabled={submitting}>
           <legend className="adm-dialog-section__title">Jersey options</legend>
           <div className="adm-pf-option">
-            <Toggle checked={values.nameNumber} onChange={(on) => set('nameNumber', on)} label="Allow Name & Number Customization" />
-            <span className="adm-hint">{values.nameNumber ? 'Customers can add a name and number on the product page.' : 'Name and number fields are hidden on the product page.'}</span>
+            <Toggle
+              checked={values.nameNumber}
+              onChange={(on) => {
+                set('nameNumber', on)
+                setErrors((e) => ({ ...e, nameNumberPrice: undefined }))
+              }}
+              label="Allow Name & Number Customization"
+            />
+            <span className="adm-hint">{values.nameNumber ? 'Customers can add a name and number on the product page; the price is added only when they choose it.' : 'Name and number fields are hidden on the product page.'}</span>
+            {values.nameNumber && (
+              <label className="adm-field adm-pf-shorts">
+                <span className="adm-label">Name &amp; Number Price (QAR) {req}</span>
+                <input className="adm-input adm-num" name="nameNumberPrice" inputMode="decimal" placeholder="0.00" value={values.nameNumberPrice} autoComplete="off" onChange={(e) => set('nameNumberPrice', e.target.value)} {...aria('nameNumberPrice')} />
+                {err('nameNumberPrice')}
+              </label>
+            )}
           </div>
           <div className="adm-pf-option">
             <Toggle
@@ -522,7 +537,7 @@ function ProductForm({
               }}
               label="Stadium"
             />
-            <span className="adm-hint">{values.stadium ? 'Default version, sold at the product price.' : 'Stadium is hidden; customers can buy the Authentic version only.'}</span>
+            <span className="adm-hint">{values.stadium ? 'Customers can choose Stadium on the product page; it is sold at the product price.' : 'The Stadium option is hidden on the product page.'}</span>
             {err('stadium')}
           </div>
           <div className="adm-pf-option">

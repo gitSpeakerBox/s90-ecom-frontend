@@ -17,7 +17,7 @@ import { useCart, cartLineKey } from '../../context/CartContext'
 import { formatPrice } from '../../../shared/utils/formatters'
 import { convertCurrency } from '../../../shared/services/currencyService'
 import { CURRENCY_CONFIG, type SupportedCurrency } from '../../../shared/constants/currency'
-import { feeInBase, feeInCurrency, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
+import { feeInBase, feeInCurrency, freeShippingMinQuantity, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
 import {
   DEMO_COUPONS,
   calculateCartTotals,
@@ -69,9 +69,14 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   onTotalsChange,
   deliveryCountryCode,
 }) => {
-  const { t, language, currency, country } = useLocale()
+  const { t, language, currency, country, countries } = useLocale()
   const { items } = useCart()
   const deliveryCode = deliveryCountryCode ?? country.code
+  // Delivery country shown next to the shipping charge (localized name).
+  const deliveryName = t(`topBar.countries.${deliveryCode}`, {
+    defaultValue: countries.find((c) => c.code === deliveryCode)?.name ?? deliveryCode,
+  })
+  const shippingLabel = (fallback: string) => `${t('cart.shipping', { defaultValue: fallback })} (${deliveryName})`
 
   // Drawer breakdown collapsed state
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false)
@@ -86,7 +91,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
 
   // Shipping charge of the delivery country (Admin › Settings › Shipping & Delivery),
   // calculated by the server for these lines; in that country's own currency.
-  const itemsSubtotal = items.reduce((sum, item) => sum + item.price * (item.quantity || 1), 0)
+  // Quantity rule: 1–2 units in the whole cart pay the charge, 3 or more ship free.
+  const totalQuantity = items.reduce((sum, item) => sum + (item.quantity || 1), 0)
   const quoteLines = useMemo(
     () =>
       items
@@ -101,8 +107,10 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
         })),
     [items]
   )
-  const shipping = useShipping(deliveryCode, quoteLines, itemsSubtotal)
-  const freeShippingThreshold = useShippingSettings().settings?.freeShippingThreshold ?? null
+  const shipping = useShipping(deliveryCode, quoteLines, totalQuantity)
+  const freeFromQuantity = freeShippingMinQuantity(useShippingSettings())
+  // The free-shipping status is shown when the delivery country has a shipping charge.
+  const showFreeShippingStatus = shipping.status === 'ok'
 
   // Totals rule shared with Admin › Manual Order (constants/cart.ts); amounts in QAR.
   const totals = calculateCartTotals(items, appliedCoupon, {
@@ -110,12 +118,9 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
     free: shipping.status === 'ok' && shipping.freeShipping,
   })
   const { subtotal, isFreeShipping, shippingCost, discountAmount } = totals
-  // The free-shipping bar is shown only when a threshold is configured.
-  const remainingForFree = freeShippingThreshold === null ? 0 : Math.max(0, freeShippingThreshold - subtotal)
-  const shippingProgressPct =
-    freeShippingThreshold === null || freeShippingThreshold <= 0
-      ? 100
-      : Math.min(100, Math.max(0, (subtotal / freeShippingThreshold) * 100))
+  // Units still needed for free shipping, and the progress towards it.
+  const remainingForFree = Math.max(0, freeFromQuantity - totalQuantity)
+  const shippingProgressPct = Math.min(100, Math.max(0, (totalQuantity / freeFromQuantity) * 100))
 
   const finalTotalWithDiscount = totals.finalTotal
 
@@ -213,8 +218,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   if (variant === 'drawer') {
     return (
       <div className="cart-totals-block cart-totals-block--drawer">
-        {/* Free Shipping Progress (only when a free-shipping threshold is configured) */}
-        {freeShippingThreshold !== null && (
+        {/* Free Shipping Progress (quantity rule: free from 3 items) */}
+        {showFreeShippingStatus && (
         <div className="cart-shipping-bar-container">
           <div className="cart-shipping-bar-text">
             {isFreeShipping ? (
@@ -225,14 +230,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
               </span>
             ) : (
               <span>
-                {t('cart.freeShippingProgress', {
-                  amount: formatPrice(remainingForFree, language, currency),
-                  defaultValue: `Add ${formatPrice(
-                    remainingForFree,
-                    language,
-                    currency
-                  )} more for complimentary shipping`,
-                })}
+                {t('cart.freeShippingItemsProgress', { count: remainingForFree, defaultValue: `Add ${remainingForFree} more item(s) for free shipping` })}
               </span>
             )}
           </div>
@@ -265,7 +263,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
               <span>{formatPrice(subtotal, language, currency)}</span>
             </div>
             <div className="cart-breakdown-row">
-              <span>{t('cart.shipping', { defaultValue: 'Shipping' })}</span>
+              <span>{shippingLabel('Shipping')}</span>
               <span
                 className={
                   isFreeShipping ? 'cart-breakdown-free' : undefined
@@ -355,8 +353,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
 
       {/* ── Area B: Fixed Summary Section ──────────────────────────────── */}
       <div className="checkout-summary-fixed-section">
-        {/* Shipping Progress (only when a free-shipping threshold is configured) */}
-        {freeShippingThreshold !== null && (
+        {/* Shipping Progress (quantity rule: free from 3 items) */}
+        {showFreeShippingStatus && (
         <div className="checkout-shipping-progress-card">
           <div className="checkout-shipping-progress-header">
             <div className="checkout-shipping-progress-icon-wrap">
@@ -386,14 +384,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
               ? t('cart.freeShippingUnlocked', {
                   defaultValue: "You've unlocked complimentary shipping",
                 })
-              : t('cart.freeShippingProgress', {
-                  amount: formatPrice(remainingForFree, language, currency),
-                  defaultValue: `Add ${formatPrice(
-                    remainingForFree,
-                    language,
-                    currency
-                  )} more for complimentary shipping`,
-                })}
+              : t('cart.freeShippingItemsProgress', { count: remainingForFree, defaultValue: `Add ${remainingForFree} more item(s) for free shipping` })}
           </p>
 
           <div
@@ -522,7 +513,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
           {/* Shipping */}
           <div className="checkout-breakdown-row">
             <span className="checkout-breakdown-label">
-              {t('cart.shipping', { defaultValue: 'Shipping charges' })}
+              {shippingLabel('Shipping charges')}
             </span>
             <span
               className={`checkout-breakdown-value ${

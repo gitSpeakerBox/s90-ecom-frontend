@@ -13,6 +13,7 @@ import { loadShippingSettings } from '../../shared/services/shippingService'
 import {
   loadAdminShippingSettings,
   saveShippingSettings,
+  validateMinQuantity,
   validateShippingFee,
   type AdminShippingRow,
   type AdminShippingSettings,
@@ -31,6 +32,7 @@ export function SettingsPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [fees, setFees] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [minQuantity, setMinQuantity] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [reloadNonce, setReloadNonce] = useState(0)
@@ -42,6 +44,7 @@ export function SettingsPage() {
         if (cancelled) return
         setLoaded(data)
         setFees(Object.fromEntries(data.rates.map((r) => [r.countryCode, String(r.fee)])))
+        setMinQuantity(String(data.freeShippingMinQuantity))
         setLoadError(null)
       })
       .catch((err: unknown) => {
@@ -67,7 +70,13 @@ export function SettingsPage() {
       const problem = validateShippingFee(fees[row.countryCode] ?? '')
       if (problem) errs[row.countryCode] = problem
     }
+    const qtyProblem = validateMinQuantity(minQuantity)
+    if (qtyProblem) errs.minQuantity = qtyProblem
     setErrors(errs)
+    if (qtyProblem && !loaded.rates.some((r) => errs[r.countryCode])) {
+      e.currentTarget.querySelector<HTMLInputElement>('input[name="freeShippingMinQuantity"]')?.focus()
+      return
+    }
     const firstInvalid = loaded.rates.find((r) => errs[r.countryCode])
     if (firstInvalid) {
       e.currentTarget.querySelector<HTMLInputElement>(`input[name="fee-${firstInvalid.countryCode}"]`)?.focus()
@@ -75,9 +84,10 @@ export function SettingsPage() {
     }
     setSaving(true)
     try {
-      const saved = await saveShippingSettings(loaded, fees)
+      const saved = await saveShippingSettings(loaded, fees, minQuantity)
       setLoaded(saved)
       setFees(Object.fromEntries(saved.rates.map((r) => [r.countryCode, String(r.fee)])))
+      setMinQuantity(String(saved.freeShippingMinQuantity))
       // Keep the storefront copy in this browser current as well.
       void loadShippingSettings().catch(() => {})
       notify('Shipping charges saved. Checkout uses the new charges.', 'success')
@@ -89,6 +99,7 @@ export function SettingsPage() {
           const m = /^value\.rates\.(\d+)\./.exec(issue.path ?? '') ?? /^rates\.(\d+)\./.exec(issue.path ?? '')
           const row = m ? loaded.rates[Number(m[1])] : undefined
           if (row) fieldErrors[row.countryCode] = issue.message
+          if (/freeShippingMinQuantity/.test(issue.path ?? '')) fieldErrors.minQuantity = issue.message
         }
         setErrors((prev) => ({ ...prev, ...fieldErrors }))
       }
@@ -195,6 +206,38 @@ export function SettingsPage() {
                 </p>
               )}
               <DataTable caption="Shipping charges by country" columns={columns} rows={loaded.rates} rowKey={(r) => r.countryCode} />
+              <div className="adm-field" style={{ padding: '16px 16px 0', maxWidth: 360 }}>
+                <label className="adm-label" htmlFor="free-shipping-min-quantity">
+                  Free shipping from (items in the cart)
+                </label>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    id="free-shipping-min-quantity"
+                    className="adm-input adm-num"
+                    name="freeShippingMinQuantity"
+                    inputMode="numeric"
+                    value={minQuantity}
+                    disabled={!canEdit || saving}
+                    aria-invalid={Boolean(errors.minQuantity) || undefined}
+                    aria-describedby={errors.minQuantity ? 'free-shipping-min-quantity-error' : 'free-shipping-min-quantity-hint'}
+                    onChange={(e) => {
+                      setMinQuantity(e.target.value)
+                      setErrors((er) => ({ ...er, minQuantity: '' }))
+                      setSaveError(null)
+                    }}
+                  />
+                  <span className="adm-muted">items</span>
+                </span>
+                {errors.minQuantity ? (
+                  <span id="free-shipping-min-quantity-error" className="adm-field-error" role="alert">
+                    {errors.minQuantity}
+                  </span>
+                ) : (
+                  <span id="free-shipping-min-quantity-hint" className="adm-hint">
+                    Orders with fewer items pay the country’s charge; from this many items (all products added up) shipping is free.
+                  </span>
+                )}
+              </div>
               {loaded.updatedAt && (
                 <p className="adm-hint" style={{ padding: '0 16px 16px' }}>
                   Last saved {new Date(loaded.updatedAt).toLocaleString('en-GB')}.
