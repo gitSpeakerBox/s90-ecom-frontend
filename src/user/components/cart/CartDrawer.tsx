@@ -237,6 +237,7 @@ export const CartDrawer: React.FC = () => {
                   key={cartLineKey(item)}
                   item={item}
                   variant="compact"
+                  detailed
                   onNavigate={handleClose}
                 />
               ))}
@@ -250,6 +251,7 @@ export const CartDrawer: React.FC = () => {
             variant="drawer"
             checkoutButtonText={t('cart.checkout', { defaultValue: 'CHECKOUT' })}
             onCheckoutClick={handleCheckout}
+            onNavigate={handleClose}
           />
         </div>
       </aside>

@@ -356,6 +356,127 @@
   color: #444444;
 }
 
+/* Size guide reference charts: tabs + black-header table with alternating rows */
+.size-guide-tabs {
+  display: flex;
+  max-width: 420px;
+  margin: 0 auto 18px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.size-guide-tab {
+  position: relative;
+  flex: 1;
+  padding: 0 4px 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #9a9a9a;
+  transition: color 0.15s ease;
+}
+
+.size-guide-tab:hover,
+.size-guide-tab.is-active {
+  color: #111111;
+}
+
+.size-guide-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background-color: #111111;
+}
+
+.size-guide-tab:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 2px;
+}
+
+.size-guide-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.size-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+.size-guide-table th {
+  background-color: #111111;
+  color: #ffffff;
+  padding: 14px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-right: 1px solid #3a3a3a;
+}
+
+.size-guide-table th:last-child {
+  border-right: none;
+}
+
+.size-guide-table td {
+  padding: 14px 10px;
+  color: #333333;
+  font-weight: 500;
+  border-bottom: 1px solid #f0f0f0;
+  white-space: nowrap;
+}
+
+.size-guide-table tbody tr:nth-child(even) {
+  background-color: #fafafa;
+}
+
+.size-guide-table td.size-guide-label {
+  font-weight: 700;
+  color: #111111;
+  background-color: #f2f2f2;
+}
+
+.size-guide-note {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: #777777;
+  text-align: center;
+  margin: 14px 0 0;
+}
+
+[dir="rtl"] .size-guide-table th {
+  border-right: none;
+  border-left: 1px solid #3a3a3a;
+}
+
+[dir="rtl"] .size-guide-table th:last-child {
+  border-left: none;
+}
+
+@media (max-width: 600px) {
+  .size-guide-tab {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .size-guide-table th,
+  .size-guide-table td {
+    padding: 11px 8px;
+    font-size: 12px;
+  }
+}
+
 /* Reviews banner inside accordion */
 .reviews-rating-banner {
   display: flex;
@@ -1576,6 +1697,44 @@
   margin-top: 12px;
 }
 
+/* Shoes size guide: tall chart scrolls inside a centred, height-limited modal */
+.size-guide-modal-content--scroll {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  max-height: 85dvh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.size-guide-modal-content--scroll .size-guide-modal-header {
+  flex-shrink: 0;
+  margin-bottom: 0;
+  padding: 20px 24px 14px;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.size-guide-modal-content--scroll .size-guide-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  padding: 16px 24px 24px;
+}
+
+/* The chart scrolls with the modal body, so its header can stay pinned at the top. */
+.size-guide-modal-content--scroll .size-guide-table-wrap {
+  overflow: visible;
+}
+
+.size-guide-modal-content--scroll .size-guide-table th {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+}
+
 /* ================= Comparison Modal (Stadium vs Authentic) ================= */
 .comparison-modal-content {
   position: relative;
@@ -2116,4 +2275,23 @@
 /* Size marked unavailable in Admin › Products: shown, not selectable. */
 .size-chip-box.is-unavailable {
   text-decoration: line-through;
+  background-color: #ececec;
+  border-color: #d6d6d6;
+  border-style: dashed;
+  color: #8a8a8a;
+  cursor: not-allowed;
 }
+
+.size-chip-box.is-unavailable:hover {
+  border-color: #b5b5b5;
+  color: #8a8a8a;
+  transform: none;
+}
+
+/* Customer-facing messages are shown as written (not uppercased). */
+.size-unavailable-notice {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+

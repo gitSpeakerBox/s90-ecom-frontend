@@ -331,6 +331,72 @@
   outline-color: #ffffff;
 }
 
+/*
+ * Desktop: the whole sidebar (logo, every menu item, profile + sign out) fits
+ * the viewport height with no scrollbar of its own. Spacing and item heights
+ * scale with the screen height (full size from ~800px tall, compact down to
+ * ~520px); the sidebar stays fixed while the main content scrolls. The mobile
+ * drawer (≤ 1024px wide) keeps its existing behaviour.
+ */
+@media (min-width: 1025px) {
+  .adm-sidebar {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .adm-sidebar__nav {
+    min-height: 0;
+    overflow: hidden;
+    padding: clamp(8px, 2.2vh, 18px) 12px;
+  }
+
+  .adm-sidebar__heading {
+    padding-bottom: clamp(4px, 1vh, 8px);
+  }
+
+  .adm-sidebar__nav ul {
+    gap: clamp(1px, 0.25vh, 2px);
+  }
+
+  .adm-nav-link {
+    height: clamp(28px, 5vh, 40px);
+  }
+
+  .adm-nav-link.is-active::before {
+    top: 25%;
+    bottom: 25%;
+  }
+
+  .adm-sidebar__footer {
+    flex-shrink: 0;
+    gap: clamp(6px, 1.2vh, 10px);
+    padding: clamp(8px, 1.6vh, 14px) 12px clamp(10px, 1.8vh, 16px);
+  }
+
+  .adm-profile__avatar {
+    width: clamp(28px, 4.2vh, 34px);
+    height: clamp(28px, 4.2vh, 34px);
+  }
+
+  .adm-sidebar__exit {
+    height: clamp(32px, 4.6vh, 38px);
+  }
+}
+
+/* Very short desktop windows (below the compact size): the menu can still be
+   scrolled with the wheel/keyboard so no item becomes unreachable, but no scrollbar is drawn. */
+@media (min-width: 1025px) and (max-height: 519px) {
+  .adm-sidebar__nav {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .adm-sidebar__nav::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* ───────────── Topbar ───────────── */
 
 .adm-topbar {

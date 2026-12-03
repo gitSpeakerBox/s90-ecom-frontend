@@ -29,6 +29,7 @@ import {
 } from '../../services/productService'
 import { formatPrice } from '../../../shared/utils/formatters'
 import { ProductCard } from '../../components/products/ProductCard'
+import { SizeGuide } from '../../components/products/SizeGuide'
 import type { JerseyProduct, Product, ShoeProduct } from '../../../shared/types/product'
 import { visibleBadgesFor, visibleSponsorsFor } from '../../../shared/services/badgeService'
 import { COMPETITION_BADGE_OPTIONS, JERSEY_OPTION_PRICES, type JerseyAddOn } from '../../constants/jerseyOptions'
@@ -129,6 +130,8 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [selectedSize, setSelectedSize] = useState<string | number | null>(null)
   const [sizeError, setSizeError] = useState(false)
+  // Shown when the customer clicks a size the admin marked unavailable.
+  const [unavailableSizeClicked, setUnavailableSizeClicked] = useState<string | null>(null)
   const [selectedStyle, setSelectedStyle] = useState<'stadium' | 'authentic'>('stadium')
   const [selectedBadges, setSelectedBadges] = useState<string[]>([])
   const [customName, setCustomName] = useState('')
@@ -162,8 +165,15 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
     const isAnyModalOpen = isZoomOpen || isSizeGuideModalOpen || isComparisonModalOpen || Boolean(comparisonZoomImage)
     if (!isAnyModalOpen) return
 
+    // Lock the page behind the modal (body and the root scroller), restored on close.
+    // The scrollbar's width is padded so hiding it does not reflow (and shift) the page.
     const originalOverflow = document.body.style.overflow
+    const originalRootOverflow = document.documentElement.style.overflow
+    const originalPaddingRight = document.body.style.paddingRight
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
     document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -190,6 +200,8 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       document.body.style.overflow = originalOverflow
+      document.documentElement.style.overflow = originalRootOverflow
+      document.body.style.paddingRight = originalPaddingRight
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [isZoomOpen, isSizeGuideModalOpen, isComparisonModalOpen, comparisonZoomImage, handlePrevImage, handleNextImage])
@@ -288,49 +300,8 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
         </button>
         {expandedSections.sizing && (
           <div className="accordion-body">
-            {isJersey ? (
-              <div className="sizing-table-wrap">
-                <table className="sizing-table">
-                  <thead>
-                    <tr>
-                      <th>Size</th>
-                      <th>Chest (Inches)</th>
-                      <th>Chest (cm)</th>
-                      <th>Fit Type</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td>XS</td><td>34 - 36"</td><td>86 - 91 cm</td><td>Slim / Youth</td></tr>
-                    <tr><td>S</td><td>36 - 38"</td><td>91 - 96 cm</td><td>Regular</td></tr>
-                    <tr><td>M</td><td>38 - 40"</td><td>96 - 101 cm</td><td>Regular</td></tr>
-                    <tr><td>L</td><td>40 - 42"</td><td>101 - 106 cm</td><td>Regular</td></tr>
-                    <tr><td>XL</td><td>42 - 44"</td><td>106 - 111 cm</td><td>Athletic Relaxed</td></tr>
-                    <tr><td>XXL</td><td>44 - 46"</td><td>111 - 117 cm</td><td>Relaxed</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="sizing-table-wrap">
-                <table className="sizing-table">
-                  <thead>
-                    <tr>
-                      <th>EU Size</th>
-                      <th>US Size</th>
-                      <th>UK Size</th>
-                      <th>Foot Length (cm)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td>40</td><td>7.5</td><td>6.5</td><td>25.4 cm</td></tr>
-                    <tr><td>41</td><td>8.0</td><td>7.0</td><td>26.0 cm</td></tr>
-                    <tr><td>42</td><td>8.5</td><td>7.5</td><td>26.7 cm</td></tr>
-                    <tr><td>43</td><td>9.5</td><td>8.5</td><td>27.3 cm</td></tr>
-                    <tr><td>44</td><td>10.0</td><td>9.0</td><td>28.0 cm</td></tr>
-                    <tr><td>45</td><td>11.0</td><td>10.0</td><td>28.7 cm</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            )}
+            {/* Size guide reference charts (Men’s / Women’s / Kids for jerseys, Shoes for shoes). */}
+            {rawProduct && <SizeGuide product={rawProduct} language={language} t={t} />}
           </div>
         )}
       </div>
@@ -917,7 +888,9 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
               </button>
             </div>
             <div className="size-group-sublabel">
-              {isJersey ? 'ADULT' : 'EU SIZING'}
+              {isJersey
+                ? t(`productDetail.sizeGuideTabs.${jerseyProduct?.sizeType ?? 'men'}`).toUpperCase()
+                : t('productDetail.shoeSizes', { defaultValue: 'SHOE SIZES' }).toUpperCase()}
             </div>
             <div className="size-selector-grid">
               {product.availableSizes.map((sz) => {
@@ -928,13 +901,19 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
                     key={String(sz)}
                     type="button"
                     className={`size-chip-box ${isSelected ? 'is-selected' : ''} ${isUnavailable ? 'is-unavailable' : ''}`}
-                    disabled={isUnavailable}
+                    // Unavailable sizes stay visible and focusable; clicking explains why they can't be chosen.
+                    aria-disabled={isUnavailable || undefined}
                     aria-label={isUnavailable ? `${String(sz)} – ${t('productDetail.sizeUnavailable', { defaultValue: 'unavailable' })}` : undefined}
                     title={isUnavailable ? t('productDetail.sizeUnavailable', { defaultValue: 'unavailable' }) : undefined}
                     onClick={() => {
-                      if (isUnavailable) return
+                      if (isUnavailable) {
+                        setUnavailableSizeClicked(String(sz))
+                        setSizeError(false)
+                        return
+                      }
                       setSelectedSize(sz)
                       setSizeError(false)
+                      setUnavailableSizeClicked(null)
                     }}
                   >
                     {String(sz)}
@@ -944,6 +923,11 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
             </div>
             {sizeError && (
               <p className="size-error-notice">{t('productDetail.pleaseSelectSize')}</p>
+            )}
+            {unavailableSizeClicked && !sizeError && (
+              <p className="size-error-notice size-unavailable-notice" role="alert">
+                {t('productDetail.sizeCurrentlyUnavailable', { defaultValue: 'This size is currently unavailable.' })}
+              </p>
             )}
           </div>
 
@@ -1135,7 +1119,13 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
       {/* ================= MODAL: SIZE GUIDE POPUP ================= */}
       {isSizeGuideModalOpen && (
         <div className="zoom-modal-backdrop" onClick={() => setIsSizeGuideModalOpen(false)}>
-          <div className="size-guide-modal-content" onClick={(e) => e.stopPropagation()}>
+          {/* Shoes: the tall EU 30–60 chart scrolls inside a height-limited modal (header stays visible). */}
+          <div
+            className={`size-guide-modal-content${isJersey ? '' : ' size-guide-modal-content--scroll'}`}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
             <div className="size-guide-modal-header">
               <h3>{t('productDetail.sizingGuide')}</h3>
               <button
@@ -1148,46 +1138,8 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
               </button>
             </div>
             <div className="size-guide-modal-body">
-              <p>Find your optimal fit. Measurements refer to body dimensions.</p>
-              {isJersey ? (
-                <table className="sizing-table modal-table">
-                  <thead>
-                    <tr>
-                      <th>Size</th>
-                      <th>Chest (in)</th>
-                      <th>Chest (cm)</th>
-                      <th>Length (cm)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td>XS</td><td>34-36</td><td>86-91</td><td>68</td></tr>
-                    <tr><td>S</td><td>36-38</td><td>91-96</td><td>71</td></tr>
-                    <tr><td>M</td><td>38-40</td><td>96-101</td><td>74</td></tr>
-                    <tr><td>L</td><td>40-42</td><td>101-106</td><td>76</td></tr>
-                    <tr><td>XL</td><td>42-44</td><td>106-111</td><td>78</td></tr>
-                    <tr><td>XXL</td><td>44-46</td><td>111-117</td><td>80</td></tr>
-                  </tbody>
-                </table>
-              ) : (
-                <table className="sizing-table modal-table">
-                  <thead>
-                    <tr>
-                      <th>EU</th>
-                      <th>US</th>
-                      <th>UK</th>
-                      <th>Length (cm)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td>40</td><td>7.5</td><td>6.5</td><td>25.4</td></tr>
-                    <tr><td>41</td><td>8.0</td><td>7.0</td><td>26.0</td></tr>
-                    <tr><td>42</td><td>8.5</td><td>7.5</td><td>26.7</td></tr>
-                    <tr><td>43</td><td>9.5</td><td>8.5</td><td>27.3</td></tr>
-                    <tr><td>44</td><td>10.0</td><td>9.0</td><td>28.0</td></tr>
-                    <tr><td>45</td><td>11.0</td><td>10.0</td><td>28.7</td></tr>
-                  </tbody>
-                </table>
-              )}
+              <p>{t('productDetail.sizeGuideIntro', { defaultValue: 'Find your optimal fit. Measurements refer to body dimensions.' })}</p>
+              <SizeGuide product={rawProduct} language={language} t={t} tableClassName="modal-table" />
             </div>
           </div>
         </div>

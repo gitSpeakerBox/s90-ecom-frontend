@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ImagePlus, Layers, Pencil, Plus, Upload } from 'lucide-react'
+import { Layers, LoaderCircle, Pencil, Plus, Trash } from 'lucide-react'
 import type { CollectionConfig } from '../../user/data/collections'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
@@ -20,9 +20,9 @@ import { ApiError, errorMessage } from '../../shared/api/client'
 import { usePagination } from '../hooks/usePagination'
 import {
   CATEGORY_NAME_MAX,
-  categoryImage,
   collectionName,
   createCategory,
+  deleteCategory,
   listCollections,
   setActive,
   typeLabel,
@@ -41,6 +41,9 @@ export function CollectionsPage() {
   const [type, setType] = useState('all')
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
   const [form, setForm] = useState<{ open: boolean; config: CollectionConfig | null }>({ open: false, config: null })
+  const [confirmDelete, setConfirmDelete] = useState<CollectionView | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const all = listCollections()
 
@@ -56,6 +59,24 @@ export function CollectionsPage() {
       notify(`Could not update “${c.name}”: ${errorMessage(err)}`, 'error')
     } finally {
       setBusySlug(null)
+    }
+  }
+
+  // Deleted in MongoDB first; the list is reloaded from the backend afterwards.
+  async function handleConfirmDelete() {
+    if (!confirmDelete || deleting) return
+    const target = confirmDelete
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteCategory(target.config)
+      await refreshProducts().catch(() => {})
+      setConfirmDelete(null)
+      notify(`Category “${target.name}” deleted.`, 'success')
+    } catch (err) {
+      setDeleteError(errorMessage(err))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -113,15 +134,29 @@ export function CollectionsPage() {
       header: 'Actions',
       align: 'right',
       render: (c) => (
-        <button
-          type="button"
-          className="adm-icon-btn"
-          title="Edit"
-          aria-label={`Edit ${c.name}`}
-          onClick={() => setForm({ open: true, config: c.config })}
-        >
-          <Pencil size={16} />
-        </button>
+        <span style={{ display: 'inline-flex', gap: 4 }}>
+          <button
+            type="button"
+            className="adm-icon-btn"
+            title="Edit"
+            aria-label={`Edit ${c.name}`}
+            onClick={() => setForm({ open: true, config: c.config })}
+          >
+            <Pencil size={16} />
+          </button>
+          <button
+            type="button"
+            className="adm-icon-btn adm-btn--danger"
+            title="Delete"
+            aria-label={`Delete ${c.name}`}
+            onClick={() => {
+              setDeleteError(null)
+              setConfirmDelete(c)
+            }}
+          >
+            <Trash size={16} />
+          </button>
+        </span>
       ),
     },
   ]
@@ -196,15 +231,64 @@ export function CollectionsPage() {
           />
         )}
       </Dialog>
+
+      <Dialog
+        open={Boolean(confirmDelete)}
+        onClose={() => {
+          if (!deleting) setConfirmDelete(null)
+        }}
+        size="sm"
+        title="Delete category?"
+        footer={
+          <>
+            <button type="button" className="adm-btn" onClick={() => setConfirmDelete(null)} disabled={deleting}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="adm-btn adm-btn--destructive"
+              onClick={() => void handleConfirmDelete()}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <LoaderCircle size={15} className="adm-pf-spin" aria-hidden="true" /> Deleting…
+                </>
+              ) : (
+                <>
+                  <Trash size={15} aria-hidden="true" /> Delete
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        {confirmDelete && (
+          <div style={{ display: 'grid', gap: 12 }}>
+            {deleteError && (
+              <div className="adm-form-errors" role="alert">
+                {deleteError}
+              </div>
+            )}
+            <p style={{ fontSize: 14, color: 'var(--adm-text-2)' }}>
+              Delete the category{' '}
+              <strong style={{ color: 'var(--adm-text)' }}>“{confirmDelete.name}”</strong>? It will be permanently removed
+              from MongoDB and the storefront menus.
+            </p>
+            {confirmDelete.productCount > 0 && !deleteError && (
+              <p className="adm-hint">
+                {num(confirmDelete.productCount)} product{confirmDelete.productCount === 1 ? ' is' : 's are'} assigned to this
+                category. Reassign {confirmDelete.productCount === 1 ? 'it' : 'them'} to another category first.
+              </p>
+            )}
+          </div>
+        )}
+      </Dialog>
     </div>
   )
 }
 
-// Same formats and limit the backend accepts for Cloudinary uploads.
-const CATEGORY_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/avif']
-const CATEGORY_IMAGE_MAX_BYTES = 5 * 1024 * 1024
-
-/** Add / Edit Category form: English name, Arabic name, image. */
+/** Add / Edit Category form: English name, Arabic name, type. */
 function CategoryForm({
   config,
   onDone,
@@ -216,42 +300,19 @@ function CategoryForm({
   const editing = Boolean(config)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const previewUrl = useRef<string | null>(null)
-  useEffect(() => () => {
-    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
-  }, [])
   const [values, setValues] = useState<CategoryInput>(() =>
     config
       ? {
           name: collectionName(config, 'en'),
           nameAr: collectionName(config, 'ar'),
           type: config.type,
-          image: categoryImage(config),
         }
-      : { name: '', nameAr: '', type: '', image: '' }
+      : { name: '', nameAr: '', type: '' }
   )
   const [errors, setErrors] = useState<Partial<Record<keyof CategoryInput, string>>>({})
   const set = <K extends keyof CategoryInput>(key: K, value: CategoryInput[K]) => {
     setValues((v) => ({ ...v, [key]: value }))
     setErrors((e) => ({ ...e, [key]: undefined }))
-  }
-
-  const onImage = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = '' // allow choosing the same file again after replacing
-    if (!file) return
-    if (!CATEGORY_IMAGE_TYPES.includes(file.type)) {
-      setErrors((er) => ({ ...er, image: 'Use a PNG, JPG, WebP or AVIF image.' }))
-      return
-    }
-    if (file.size > CATEGORY_IMAGE_MAX_BYTES) {
-      setErrors((er) => ({ ...er, image: 'Image must be 5 MB or smaller.' }))
-      return
-    }
-    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
-    previewUrl.current = URL.createObjectURL(file)
-    setValues((v) => ({ ...v, image: previewUrl.current ?? '', imageFile: file }))
-    setErrors((er) => ({ ...er, image: undefined }))
   }
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -268,7 +329,7 @@ function CategoryForm({
     const name = values.name.trim()
     setSaving(true)
     try {
-      // Saved in MongoDB (image uploaded to Cloudinary) before anything is shown as done.
+      // Saved in MongoDB before anything is shown as done.
       if (config) await updateCategory(config, values)
       else await createCategory(values)
       await refreshProducts().catch(() => {})
@@ -282,7 +343,6 @@ function CategoryForm({
           if (issue.path === 'name.en') fieldErrors.name = issue.message
           else if (issue.path === 'name.ar') fieldErrors.nameAr = issue.message
           else if (issue.path === 'type') fieldErrors.type = issue.message
-          else if (issue.file) fieldErrors.image = `${issue.file}: ${issue.message}`
         }
         setErrors((prev) => ({ ...prev, ...fieldErrors }))
       }
@@ -370,45 +430,6 @@ function CategoryForm({
           </select>
           {fieldError('type')}
         </label>
-
-        <div className="adm-field adm-field--full">
-          <span className="adm-label" id="category-image-label">
-            Category Image
-          </span>
-          <div className="adm-category-image-row">
-            <div className="adm-category-image-preview">
-              {values.image ? (
-                <img src={values.image} alt="Selected category image preview" />
-              ) : (
-                <ImagePlus size={22} aria-hidden="true" />
-              )}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <label className="adm-btn adm-btn--sm">
-                  <Upload size={14} aria-hidden="true" /> {values.image ? 'Replace image' : 'Choose image'}
-                  <input
-                    type="file"
-                    name="image"
-                    accept={CATEGORY_IMAGE_TYPES.join(',')}
-                    onChange={onImage}
-                    className="adm-sr-only"
-                    aria-labelledby="category-image-label"
-                  />
-                </label>
-                {values.image && (
-                  <button type="button" className="adm-btn adm-btn--sm adm-btn--ghost" onClick={() => setValues((v) => ({ ...v, image: '', imageFile: undefined }))}>
-                    Remove
-                  </button>
-                )}
-              </div>
-              <p className="adm-hint" style={{ marginTop: 6 }}>
-                PNG, JPG, WebP or AVIF, up to 5 MB. Stored in Cloudinary when you save.
-              </p>
-              {fieldError('image')}
-            </div>
-          </div>
-        </div>
       </div>
       </fieldset>
       <div className="adm-dialog__footer" style={{ margin: '20px -24px -20px' }}>

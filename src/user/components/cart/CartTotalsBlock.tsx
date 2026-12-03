@@ -29,6 +29,7 @@ import applePayLogo from '../../assets/payment/apple-pay.svg'
 import tabbyLogo from '../../assets/payment/tabby.svg'
 import tamaraLogo from '../../assets/payment/tamara.svg'
 import { CartItem } from './CartItem'
+import { findProductBySlug } from '../../services/productService'
 import './CartTotalsBlock.css'
 
 export { DEMO_COUPONS, type CouponDefinition } from '../../constants/cart'
@@ -37,6 +38,8 @@ export interface CartTotalsBlockProps {
   variant?: 'page' | 'drawer'
   checkoutButtonText?: string
   onCheckoutClick?: () => void
+  /** Drawer: called when a link inside it navigates away (e.g. Shop more), to close it. */
+  onNavigate?: () => void
   showItems?: boolean
   showActions?: boolean
   showLogos?: boolean
@@ -61,6 +64,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   variant = 'page',
   checkoutButtonText,
   onCheckoutClick,
+  onNavigate,
   showItems = false,
   showActions = true,
   showLogos = true,
@@ -123,6 +127,17 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   const shippingProgressPct = Math.min(100, Math.max(0, (totalQuantity / freeFromQuantity) * 100))
 
   const finalTotalWithDiscount = totals.finalTotal
+
+  // Drawer free-shipping progress: the same quantity rule (free from
+  // `freeShippingMinQuantity` units in the whole cart); the server's answer wins
+  // once it has priced the cart for the delivery country.
+  const drawerQualifies = shipping.status === 'ok' ? shipping.freeShipping : totalQuantity >= freeFromQuantity
+  const drawerRemaining = drawerQualifies ? 0 : remainingForFree
+  const drawerProgressPct = drawerQualifies ? 100 : shippingProgressPct
+  const showDrawerProgress = items.length > 0 && shipping.status !== 'loading'
+  // "Shop more" opens the shop of the item added last (jerseys or shoes).
+  const lastItem = items[items.length - 1]
+  const shopMorePath = lastItem && findProductBySlug(lastItem.productSlug)?.productType === 'shoe' ? '/shoes' : '/jerseys'
 
   // Amounts in the customer's currency. The shipping charge is added exactly as
   // saved when it is set in that currency, so no currencies are mixed.
@@ -219,31 +234,29 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
     return (
       <div className="cart-totals-block cart-totals-block--drawer">
         {/* Free Shipping Progress (quantity rule: free from 3 items) */}
-        {showFreeShippingStatus && (
-        <div className="cart-shipping-bar-container">
+        {showDrawerProgress && (
+        <div className={`cart-shipping-bar-container${drawerQualifies ? ' is-qualified' : ''}`}>
           <div className="cart-shipping-bar-text">
-            {isFreeShipping ? (
-              <span>
-                {t('cart.freeShippingUnlocked', {
-                  defaultValue: "You've unlocked complimentary shipping",
-                })}
-              </span>
-            ) : (
-              <span>
-                {t('cart.freeShippingItemsProgress', { count: remainingForFree, defaultValue: `Add ${remainingForFree} more item(s) for free shipping` })}
-              </span>
-            )}
+            <span aria-live="polite">
+              {drawerQualifies
+                ? t('cart.freeShippingQualified', { defaultValue: 'You qualify for free shipping!' })
+                : t('cart.addMoreForFreeShipping', { n: drawerRemaining, defaultValue: `Add ${drawerRemaining} more for free shipping!` })}
+            </span>
+            <Link to={shopMorePath} className="cart-shipping-shop-more" onClick={onNavigate}>
+              {t('cart.shopMore', { defaultValue: 'Shop more' })}
+            </Link>
           </div>
           <div
             className="cart-shipping-progress-track"
             role="progressbar"
-            aria-valuenow={shippingProgressPct}
+            aria-valuenow={Math.round(drawerProgressPct)}
             aria-valuemin={0}
             aria-valuemax={100}
+            aria-label={t('checkout.freeShippingBadge', { defaultValue: 'Free shipping progress' })}
           >
             <div
               className="cart-shipping-progress-fill"
-              style={{ width: `${shippingProgressPct}%` }}
+              style={{ width: `${drawerProgressPct}%` }}
             />
           </div>
         </div>

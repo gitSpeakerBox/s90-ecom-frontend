@@ -8,6 +8,7 @@ import { Badge } from '../components/StatusBadge'
 import type { Column } from '../utils/table'
 import { useAdminData } from '../context/AdminDataContext'
 import { useAdminAuth } from '../context/AdminAuthContext'
+import { WomensSizeChartCard } from './WomensSizeChartCard'
 import { ApiError, errorMessage } from '../../shared/api/client'
 import { loadShippingSettings } from '../../shared/services/shippingService'
 import {
@@ -247,6 +248,8 @@ export function SettingsPage() {
           )}
         </Card>
       </form>
+
+      <WomensSizeChartCard canEdit={canEdit} />
     </div>
   )
 }

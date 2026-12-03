@@ -35,9 +35,16 @@ export type ShoeCategory =
   | 'Loafers'
   | 'Leather shoes';
 
-export type JerseySize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
+/** Jersey sizes: letter sizes for every size type, plus numeric kids' sizes. */
+export type JerseySize =
+  | 'XXS' | 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | '3XL' | '4XL'
+  | '16' | '18' | '20' | '22' | '24' | '26' | '28';
 
-export type ShoeSize = 39 | 40 | 41 | 42 | 43 | 44 | 45;
+/** Men's, women's or kids' jersey sizes (Admin › Products). */
+export type JerseySizeType = 'men' | 'women' | 'kids';
+
+/** Shoe sizes are numeric and entered by the admin (e.g. 38, 42, 42.5). */
+export type ShoeSize = number;
 
 export type ShoeWidth = 'Narrow (B/C)' | 'Standard (D)' | 'Wide (EE)' | 'Extra Wide (EEE)';
 
@@ -171,6 +178,8 @@ export interface JerseyProduct extends BaseProduct {
   categories: JerseyCategory[];
   team: string;
   availableSizes: JerseySize[];
+  /** Size type of the jersey; products saved before size types existed are men's. */
+  sizeType?: JerseySizeType;
   variants: JerseyVariant[];
   fit: 'Slim Fit' | 'Regular Fit' | 'Athletic Fit' | 'Relaxed Vintage Fit';
   material: string;

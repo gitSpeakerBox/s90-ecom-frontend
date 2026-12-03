@@ -11,7 +11,10 @@ import {
   PRODUCT_IMAGE_TYPES,
   PRODUCT_NAME_MAX,
   PRODUCT_TYPE_OPTIONS,
-  SIZE_OPTIONS,
+  JERSEY_SIZE_TYPE_OPTIONS,
+  parseShoeSize,
+  sizeOptionsFor,
+  valuesForSizeType,
   createAdminProduct,
   emptyFormValues,
   extraBadgeNames,
@@ -96,6 +99,7 @@ const FIELD_ORDER: (keyof ProductFormValues)[] = [
   'name',
   'nameAr',
   'type',
+  'sizeType',
   'category',
   'price',
   'description',
@@ -173,6 +177,29 @@ function ProductForm({
   }
 
   /* Sizes */
+  /* Jersey size type */
+  const chooseSizeType = (sizeType: 'men' | 'women' | 'kids') => {
+    setValues((v) => valuesForSizeType(v, sizeType))
+    setErrors((e) => ({ ...e, sizeType: undefined, sizes: undefined }))
+    setSaveError(null)
+  }
+
+  /* Shoe sizes (entered by the admin) */
+  const [shoeSizeInput, setShoeSizeInput] = useState('')
+  const [shoeSizeError, setShoeSizeError] = useState<string | null>(null)
+  const addShoeSize = () => {
+    const parsed = parseShoeSize(shoeSizeInput, values.sizes)
+    if ('error' in parsed) {
+      setShoeSizeError(parsed.error)
+      return
+    }
+    // A default size (e.g. 42) is simply ticked; a custom size (e.g. 42.5) joins the list, ticked.
+    setValues((v) => ({ ...v, sizes: [...v.sizes, parsed.size], unavailableSizes: v.unavailableSizes.filter((s) => s !== parsed.size) }))
+    setShoeSizeInput('')
+    setShoeSizeError(null)
+    setErrors((e) => ({ ...e, sizes: undefined }))
+  }
+
   const toggleSize = (size: string, offered: boolean) => {
     setValues((v) => ({
       ...v,
@@ -394,11 +421,66 @@ function ProductForm({
         <legend className="adm-dialog-section__title">Size availability {req}</legend>
         {values.type ? (
           <>
+            {values.type === 'jersey' && (
+              <div className="adm-field" style={{ marginBottom: 12 }}>
+                <span className="adm-label" id="pf-sizetype-label">
+                  Size type {req}
+                </span>
+                <div className="adm-segmented" role="group" aria-labelledby="pf-sizetype-label">
+                  {JERSEY_SIZE_TYPE_OPTIONS.map((o) => (
+                    <button key={o.value} type="button" name="sizeType" aria-pressed={values.sizeType === o.value} onClick={() => chooseSizeType(o.value)}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                {err('sizeType')}
+              </div>
+            )}
+            {values.type === 'shoe' && (
+              <div className="adm-field" style={{ marginBottom: 12, maxWidth: 360 }}>
+                <span className="adm-label">Add shoe size</span>
+                <span style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="adm-input adm-num"
+                    name="shoeSize"
+                    inputMode="decimal"
+                    placeholder="e.g. 42 or 42.5"
+                    value={shoeSizeInput}
+                    autoComplete="off"
+                    aria-invalid={Boolean(shoeSizeError) || undefined}
+                    aria-describedby={shoeSizeError ? 'pf-shoesize-error' : undefined}
+                    onChange={(e) => {
+                      setShoeSizeInput(e.target.value)
+                      setShoeSizeError(null)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        addShoeSize()
+                      }
+                    }}
+                  />
+                  <button type="button" className="adm-btn" onClick={addShoeSize}>
+                    Add size
+                  </button>
+                </span>
+                {shoeSizeError && (
+                  <span id="pf-shoesize-error" className="adm-field-error" role="alert">
+                    {shoeSizeError}
+                  </span>
+                )}
+              </div>
+            )}
             <p id="pf-sizes-hint" className="adm-hint adm-pf-intro">
-              Tick the sizes this product comes in. A size marked unavailable is shown crossed out on the storefront and customers can’t select it. Stock is unlimited.
+              {values.type === 'shoe'
+                ? 'Tick the shoe sizes this product comes in (30–60), or use Add size for another size such as 42.5. '
+                : values.sizeType
+                  ? 'Tick the sizes this product comes in. '
+                  : 'Choose the size type to see its sizes. '}
+              A size marked unavailable stays visible on the storefront in a grey shade, but customers can’t select it. Stock is unlimited.
             </p>
             <ul className="adm-pf-sizes">
-              {SIZE_OPTIONS[values.type].map((size) => {
+              {sizeOptionsFor(values).map((size) => {
                 const offered = values.sizes.includes(size)
                 const available = offered && !values.unavailableSizes.includes(size)
                 return (

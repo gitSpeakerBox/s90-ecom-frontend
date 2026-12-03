@@ -238,12 +238,53 @@ export interface CartItemProps {
   item: CartItemType
   variant?: 'page' | 'compact'
   onNavigate?: () => void
+  /** Cart drawer: size and each chosen option on its own labelled row. */
+  detailed?: boolean
+}
+
+type DetailKey = 'size' | 'version' | 'nameNumber' | 'badges' | 'shorts' | 'track'
+
+/**
+ * The customer's choices for one cart line, read from the line itself: the
+ * structured selection (re-priced by the server) and the option notes saved
+ * with it when it was added (badges, and lines added before selections existed).
+ * Only chosen options are returned.
+ */
+function cartLineDetails(item: CartItemType): { key: DetailKey; value: string }[] {
+  const notes = item.options ?? []
+  const sel = item.selection
+  const rows: { key: DetailKey; value: string }[] = []
+
+  if (item.size !== undefined && item.size !== null && item.size !== '') {
+    rows.push({ key: 'size', value: String(item.size) })
+  }
+  if (sel?.version === 'authentic' || (!sel?.version && notes.includes('Authentic Player Fit'))) {
+    rows.push({ key: 'version', value: 'authentic' })
+  }
+
+  let nameNumber = ''
+  if (sel?.nameNumber && (sel.nameNumber.name || sel.nameNumber.number)) {
+    nameNumber = [sel.nameNumber.name, sel.nameNumber.number ? `#${sel.nameNumber.number}` : ''].filter(Boolean).join(' ')
+  } else {
+    const m = notes.map((n) => /^Name: (.*), #(.*)$/.exec(n)).find(Boolean)
+    if (m) nameNumber = [m[1] !== '—' ? m[1] : '', m[2] !== '—' ? `#${m[2]}` : ''].filter(Boolean).join(' ')
+  }
+  if (nameNumber) rows.push({ key: 'nameNumber', value: nameNumber })
+
+  const badges = notes.find((n) => n.startsWith('Badges: '))?.slice('Badges: '.length).trim()
+  if (badges) rows.push({ key: 'badges', value: badges })
+
+  const addOn = sel?.addOn ?? (notes.includes('Includes Matching Shorts') ? 'shorts' : notes.includes('Includes Matching Track') ? 'track' : undefined)
+  if (addOn === 'shorts') rows.push({ key: 'shorts', value: 'shorts' })
+  if (addOn === 'track') rows.push({ key: 'track', value: 'track' })
+  return rows
 }
 
 export const CartItem: React.FC<CartItemProps> = ({
   item,
   variant = 'page',
   onNavigate,
+  detailed = false,
 }) => {
   const { t, language, currency } = useLocale()
   const { updateQuantity, removeFromCart } = useCart()
@@ -284,12 +325,28 @@ export const CartItem: React.FC<CartItemProps> = ({
     if (item.size === undefined || item.size === null || item.size === '') {
       return null
     }
-    if (isShoe) {
-      const ukVal = (sizeVariant as { sizeUk?: number } | undefined)?.sizeUk ?? item.size
-      return t('cart.sizeUk', { size: ukVal, defaultValue: `UK : ${ukVal}` })
-    }
+    // The size exactly as the customer chose it (shoe sizes are entered by the admin,
+    // so no UK conversion is guessed from them).
     return t('cart.sizeJersey', { size: item.size, defaultValue: `Size : ${item.size}` })
   })()
+
+  const detailRows = detailed ? cartLineDetails(item) : []
+  const detailLabel: Record<DetailKey, string> = {
+    size: t('cart.detailSize', { defaultValue: 'Size' }),
+    version: t('cart.detailVersion', { defaultValue: 'Version' }),
+    nameNumber: t('cart.detailNameNumber', { defaultValue: 'Name & Number' }),
+    badges: t('cart.detailBadges', { defaultValue: 'Badges' }),
+    shorts: t('cart.detailMatchingShorts', { defaultValue: 'Matching Shorts' }),
+    track: t('cart.detailMatchingTrack', { defaultValue: 'Matching Track' }),
+  }
+  const detailValue = (row: { key: DetailKey; value: string }) =>
+    row.key === 'version'
+      ? t('cart.valueAuthentic', { defaultValue: 'Authentic' })
+      : row.key === 'shorts'
+        ? t('cart.valueShorts', { defaultValue: 'Shorts' })
+        : row.key === 'track'
+          ? t('cart.valueTrack', { defaultValue: 'Track' })
+          : row.value
 
   const stockLimit =
     sizeVariant?.stockQuantity ?? rawProduct?.stockQuantity ?? 10
@@ -370,8 +427,21 @@ export const CartItem: React.FC<CartItemProps> = ({
                 {displayName}
               </Link>
             </h3>
-            {item.options && item.options.length > 0 && (
-              <p className="cart-item-options">{item.options.join(' · ')}</p>
+            {detailed ? (
+              detailRows.length > 0 && (
+                <dl className="cart-item-details">
+                  {detailRows.map((row) => (
+                    <div key={row.key} className="cart-item-detail" data-detail={row.key}>
+                      <dt>{detailLabel[row.key]}:</dt>
+                      <dd>{detailValue(row)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )
+            ) : (
+              item.options && item.options.length > 0 && (
+                <p className="cart-item-options">{item.options.join(' · ')}</p>
+              )
             )}
           </div>
 
@@ -393,7 +463,7 @@ export const CartItem: React.FC<CartItemProps> = ({
         {/* Bottom row: Size Chip on left, Stepper on right */}
         <div className="cart-item-controls-row">
           <div className="cart-item-size-container">
-            {sizeChipLabel ? (
+            {sizeChipLabel && !detailed ? (
               <span className="cart-item-size-chip">{sizeChipLabel}</span>
             ) : (
               <span className="cart-item-size-spacer" />

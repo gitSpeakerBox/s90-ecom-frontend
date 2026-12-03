@@ -1,7 +1,5 @@
 import { ALL_COLLECTION_CONFIGS } from '../../user/data/collections'
 import type { CollectionConfig } from '../../user/data/collections'
-import { jerseyCollectionCards, shoesCollectionCards } from '../../user/data/collectionBanners'
-import { landingData } from '../../user/data/landing'
 import { allProducts } from '../../shared/data/products'
 import { apiRequest } from '../../shared/api/client'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
@@ -16,8 +14,7 @@ import { getText } from './localeTextService'
  * list (src/user/data/collections.ts → ALL_COLLECTION_CONFIGS), which the
  * storefront and the other Admin pages already read. Every change is saved
  * through the API first; the list is then reloaded from the backend, so
- * nothing is kept only in the browser. Category images are uploaded to
- * Cloudinary by the backend.
+ * nothing is kept only in the browser. Categories have no image.
  */
 
 export type CollectionTypeLabel = 'Jerseys' | 'Shoes'
@@ -84,28 +81,10 @@ export interface CategoryInput {
   nameAr: string
   /** Section: 'shoe' (Shoes) or 'jersey' (Jerseys); '' until chosen. */
   type: CollectionConfig['type'] | ''
-  /** Preview URL: the saved Cloudinary image, a local preview of `imageFile`, or '' for none. */
-  image: string
-  /** New image chosen in the form, uploaded on save. */
-  imageFile?: File
 }
 
 export const CATEGORY_NAME_MAX = 48
 const ARABIC_LETTERS = /\p{Script=Arabic}/u
-
-/**
- * The category's current image: the one stored for it, otherwise the image
- * its existing collection card / home-page category strip already uses.
- */
-export function categoryImage(config: CollectionConfig): string {
-  if (config.image) return config.image
-  const path = `/collection/${config.slug}`
-  const cards = config.type === 'jersey' ? jerseyCollectionCards : shoesCollectionCards
-  const card = cards.find((c) => c.to === path)
-  if (card?.image) return card.image
-  const tiles = config.type === 'jersey' ? landingData.jerseysBanners.tiles : landingData.shoesBanners.tiles
-  return tiles.find((t) => t.link === path && t.image)?.image ?? ''
-}
 
 export function validateCategory(
   input: CategoryInput,
@@ -136,28 +115,19 @@ export function validateCategory(
   return errors
 }
 
-/** JSON, or multipart (fields in `data` + the `image` file) when a new image is uploaded. */
-function categoryBody(fields: Record<string, unknown>, file?: File): FormData | Record<string, unknown> {
-  if (!file) return fields
-  const form = new FormData()
-  form.append('data', JSON.stringify(fields))
-  form.append('image', file)
-  return form
-}
-
 /** Creates a category in MongoDB (active, listed in its section's menu), then reloads the list. */
 export async function createCategory(input: CategoryInput): Promise<void> {
   const fields = { name: { en: input.name.trim(), ar: input.nameAr.trim() }, type: input.type }
   await apiRequest<{ data: ApiCategory }>('/api/admin/categories', {
     method: 'POST',
-    body: categoryBody(fields, input.imageFile),
+    body: fields,
     scope: 'admin',
   })
   await refreshCategories()
 }
 
 /**
- * Updates a category's names, type and image in MongoDB. The slug (its URL)
+ * Updates a category's names and type in MongoDB. The slug (its URL)
  * and Active status are unchanged. The backend refuses a type change while
  * products are assigned to the category.
  */
@@ -166,12 +136,24 @@ export async function updateCategory(config: CollectionConfig, input: CategoryIn
   const fields: Record<string, unknown> = {
     name: { en: input.name.trim(), ar: input.nameAr.trim() },
     ...(input.type && input.type !== config.type ? { type: input.type } : {}),
-    // The image was removed in the form (and no new one chosen).
-    ...(!input.imageFile && !input.image && config.image ? { removeImage: true } : {}),
   }
   await apiRequest<{ data: ApiCategory }>(`/api/admin/categories/${encodeURIComponent(config.id)}`, {
     method: 'PATCH',
-    body: categoryBody(fields, input.imageFile),
+    body: fields,
+    scope: 'admin',
+  })
+  await refreshCategories()
+}
+
+/**
+ * Deletes a category from MongoDB, then reloads the list. The backend refuses
+ * while products use the category (they must be reassigned first) or a banner
+ * links to it; products are never changed.
+ */
+export async function deleteCategory(config: CollectionConfig): Promise<void> {
+  if (!config.id) throw new Error('This category is not saved in the database.')
+  await apiRequest<void>(`/api/admin/categories/${encodeURIComponent(config.id)}`, {
+    method: 'DELETE',
     scope: 'admin',
   })
   await refreshCategories()

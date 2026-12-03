@@ -64,3 +64,42 @@ export async function saveShippingSettings(current: AdminShippingSettings, fees:
   })
   return res.data
 }
+
+
+/* ───────────── Women's size chart (Admin › Settings › Women's Size Chart) ───────────── */
+
+export interface WomensChartRow {
+  label: string
+  length: string
+  width: string
+  weight: string
+  height: string
+}
+
+export async function loadAdminWomensSizeChart(): Promise<{ rows: WomensChartRow[]; updatedAt: string | null }> {
+  const res = await apiRequest<{ data: { value: { rows?: WomensChartRow[] } | null; updatedAt: string | null } }>('/api/admin/settings/womens_size_chart', { scope: 'admin' })
+  return { rows: res.data.value?.rows ?? [], updatedAt: res.data.updatedAt }
+}
+
+/** Field problems keyed "rows.<i>.label". */
+export function validateWomensSizeChart(rows: WomensChartRow[]): Record<string, string> {
+  const e: Record<string, string> = {}
+  const seen = new Set<string>()
+  rows.forEach((r, i) => {
+    const label = r.label.trim().toUpperCase()
+    if (!label) e[`rows.${i}.label`] = 'Enter the size label.'
+    else if (seen.has(label)) e[`rows.${i}.label`] = `Size ${r.label.trim()} is listed twice.`
+    seen.add(label)
+  })
+  return e
+}
+
+export async function saveWomensSizeChart(rows: WomensChartRow[]): Promise<{ rows: WomensChartRow[]; updatedAt: string | null }> {
+  const clean = rows.map((r) => ({ label: r.label.trim(), length: r.length.trim(), width: r.width.trim(), weight: r.weight.trim(), height: r.height.trim() }))
+  const res = await apiRequest<{ data: { value: { rows?: WomensChartRow[] } | null; updatedAt: string | null } }>('/api/admin/settings/womens_size_chart', {
+    method: 'PUT',
+    scope: 'admin',
+    body: { value: { rows: clean } },
+  })
+  return { rows: res.data.value?.rows ?? [], updatedAt: res.data.updatedAt }
+}

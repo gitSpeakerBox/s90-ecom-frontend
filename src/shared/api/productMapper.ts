@@ -81,6 +81,8 @@ export interface ApiBadgeSummary {
 export interface ApiProductResponse {
   id: string
   type: ProductType
+  /** Jerseys: men | women | kids (absent on products saved before = men). */
+  sizeType?: 'men' | 'women' | 'kids' | null
   status: 'draft' | 'active' | 'blocked'
   slug: string
   sku: string
@@ -216,6 +218,7 @@ export function mapApiProduct(api: ApiProductResponse): Product {
       category: (primaryCategory?.name.en ?? '') as JerseyCategory,
       categories: categories as JerseyCategory[],
       availableSizes: variants.map((v) => v.size),
+      sizeType: api.sizeType ?? 'men',
       variants,
       fit: resolveJerseyFit(api.attributes?.fit),
       material: api.attributes?.material ?? '',
