@@ -15,7 +15,7 @@ import {
 import { useLocale } from '../../context/LocaleContext'
 import { getOrders, getOrderById } from '../../services/orderService'
 import { errorMessage } from '../../../shared/api/client'
-import type { Order, OrderStatus } from '../../../shared/types/order'
+import type { Order, OrderItemCustomization, OrderStatus } from '../../../shared/types/order'
 import { formatPrice, formatPaginationNumber } from '../../../shared/utils/formatters'
 import './Orders.css'
 
@@ -582,6 +582,7 @@ export const Orders: React.FC = () => {
                                 {t('orders.quantity')}: <strong>{item.quantity}</strong>
                               </span>
                             </div>
+                            {item.customization && <p className="orders-item-options">{itemOptionsText(item.customization, t)}</p>}
                           </div>
                           <div className="orders-item-price">
                             {formatPrice(item.price * item.quantity, language, selectedOrder.currency)}
@@ -618,6 +619,7 @@ export const Orders: React.FC = () => {
                                     {t('orders.quantity')}: <strong>{item.quantity}</strong>
                                   </span>
                                 </div>
+                                {item.customization && <p className="orders-item-options">{itemOptionsText(item.customization, t)}</p>}
                               </div>
                               <div className="orders-item-price">
                                 {formatPrice(item.price * item.quantity, language, selectedOrder.currency)}
@@ -683,6 +685,25 @@ export const Orders: React.FC = () => {
                 <span>{t('orders.paymentMethod')}</span>
               </h2>
               <p className="orders-payment-text">{selectedOrder.paymentMethod}</p>
+              {selectedOrder.paymentStatus && (
+                <p className="orders-payment-status">
+                  {t('orders.paymentStatusLabel')}:{' '}
+                  <strong className={`orders-payment-status__value is-${selectedOrder.paymentStatus}`}>
+                    {t(
+                      `orders.paymentStatus.${
+                        selectedOrder.paymentStatus === 'pending' && /cash on delivery/i.test(selectedOrder.paymentMethod)
+                          ? 'pendingCod'
+                          : selectedOrder.paymentStatus
+                      }`
+                    )}
+                  </strong>
+                </p>
+              )}
+              {selectedOrder.paymentLink?.status === 'active' && selectedOrder.paymentStatus === 'pending' && (
+                <a className="orders-pay-link" href={selectedOrder.paymentLink.url}>
+                  {t('orders.payNow')}
+                </a>
+              )}
             </section>
 
             {/* Price Summary */}
@@ -1051,3 +1072,16 @@ export const Orders: React.FC = () => {
   )
 }
 export default Orders
+
+/** "Authentic · Shorts · Track · Badges: UEFA, Qatar Airways" for a jersey line. */
+function itemOptionsText(c: OrderItemCustomization, t: (key: string, options?: Record<string, unknown>) => string): string {
+  const badges = [...c.badges, ...c.sponsorBadges]
+  return [
+    t(`orders.itemOptions.${c.version === 'authentic' ? 'authentic' : 'stadium'}`),
+    c.shorts ? t('orders.itemOptions.shorts') : null,
+    c.track ? t('orders.itemOptions.track') : null,
+    badges.length ? t('orders.itemOptions.badges', { names: badges.join(', ') }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}

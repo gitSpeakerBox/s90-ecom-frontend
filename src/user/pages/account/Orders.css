@@ -1391,3 +1391,42 @@
   max-width: 1200px;
   padding-inline: clamp(16px, 4vw, 48px);
 }
+
+/* Jersey options of an order line (version, Shorts / Track, badges) */
+.orders-item-options {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #6b6b6b;
+}
+
+/* Payment status (and payment link) in the Payment Method card */
+.orders-payment-status {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #52514e;
+}
+
+.orders-payment-status__value {
+  color: #111111;
+}
+
+.orders-payment-status__value.is-paid {
+  color: #15803d;
+}
+
+.orders-pay-link {
+  display: inline-flex;
+  margin-top: 10px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.orders-pay-link:hover {
+  opacity: 0.88;
+}

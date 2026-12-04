@@ -1,20 +1,18 @@
 import { allProducts } from '../../shared/data/products'
-import { DUMMY_ORDERS } from '../../shared/data/orders'
 import { COUNTRIES } from '../../shared/data/countries'
 import type { Product } from '../../shared/types/product'
-import type { Order, OrderItem, OrderItemCustomization, OrderStatus } from '../../shared/types/order'
+import type { Order, OrderItemCustomization } from '../../shared/types/order'
 import { isProductBlocked } from '../../shared/services/productAvailability'
-import { getBadgeById, visibleBadgesFor, visibleSponsorsFor } from '../../shared/services/badgeService'
+import { getBadgeById } from '../../shared/services/badgeService'
 import { validateEmail, validatePhoneNumber } from '../../shared/utils/authValidation'
-import { BASE_CURRENCY } from '../../shared/constants/currency'
-import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered } from '../../shared/services/productOptions'
+import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered, trackOptionFor } from '../../shared/services/productOptions'
 import type { JerseyVersion } from '../../user/constants/jerseyOptions'
 import { DEMO_COUPONS, calculateCartTotals } from '../../user/constants/cart'
 import { feeInBase, getShippingState, shippingFromSettings } from '../../shared/services/shippingService'
 import type { CartTotals, CouponDefinition } from '../../user/constants/cart'
-import { createOrder } from '../../user/services/orderService'
-import { ORDER_STATUSES } from '../utils/status'
-import { toISODate } from '../utils/format'
+import { ApiError, apiRequest } from '../../shared/api/client'
+import { fromApiOrder, type ApiCustomerOrder } from '../../user/services/orderService'
+import { addSavedOrder } from './orderAdminService'
 
 /**
  * Admin › Orders › Manual Order.
@@ -24,10 +22,12 @@ import { toISODate } from '../utils/format'
  * - jersey options: JERSEY_OPTION_PRICES (same values as the product page);
  * - badges: the Admin › Badges records applicable to the jersey (visibleBadgesFor /
  *   visibleSponsorsFor), priced by their record price;
- * - totals: calculateCartTotals (same shipping / coupon rule as the cart);
- * - saving: orderService.createOrder → the order store the Orders page, Sales
- *   Reports and the customer's Track Order page read. There is no backend yet,
- *   so the order lasts until the page is reloaded.
+ * - totals: calculateCartTotals (same shipping / coupon rule as the cart), shown
+ *   instantly while the admin edits;
+ * - saving: POST /api/admin/orders. The browser sends only the choices; the
+ *   server re-prices every line (product, version, Shorts, Track, badges),
+ *   shipping and coupon from MongoDB and saves the order there. The saved
+ *   order (with its server totals) is what the Orders page then shows.
  * All amounts are in the catalog base currency (QAR), like the stored orders.
  */
 
@@ -59,13 +59,23 @@ export interface BadgeOption {
   image?: string
 }
 
-/** Badge and Sponsor Badge options for a jersey: the active badges assigned to it in Admin › Badges. */
+/**
+ * Badge and Sponsor Badge options for a jersey: the badges assigned to it in
+ * Admin › Products that are active and have an image (Admin › Badges) — the
+ * same rule the server prices by. Text-only badges are product labels, not
+ * patches, so they are not offered.
+ */
 export function jerseyBadgeOptions(product: Product): { badges: BadgeOption[]; sponsors: BadgeOption[] } {
-  if (product.productType !== 'jersey') return { badges: [], sponsors: [] }
-  return {
-    badges: visibleBadgesFor(product).map((b) => ({ id: b.id, name: b.name, price: b.price || 0, image: b.image || undefined })),
-    sponsors: visibleSponsorsFor(product).map((s) => ({ id: s.id, name: s.name, price: getBadgeById(s.id)?.price || 0, image: s.logo })),
+  const out = { badges: [] as BadgeOption[], sponsors: [] as BadgeOption[] }
+  if (product.productType !== 'jersey') return out
+  for (const id of new Set(product.badgeIds ?? [])) {
+    const def = getBadgeById(id)
+    if (!def || !def.active || !def.image) continue
+    const option = { id: def.id, name: def.name, price: def.price || 0, image: def.image }
+    if (def.type === 'Sponsor Badge') out.sponsors.push(option)
+    else out.badges.push(option)
   }
+  return out
 }
 
 /* ── Lines ── */
@@ -78,6 +88,7 @@ export interface ManualOrderLine {
   /** Jersey lines only. */
   version: JerseyVersion
   shorts: boolean
+  track: boolean
   badgeIds: string[]
   sponsorIds: string[]
 }
@@ -92,6 +103,7 @@ export function newLine(product: Product): ManualOrderLine {
     quantity: 1,
     version: 'stadium',
     shorts: false,
+    track: false,
     badgeIds: [],
     sponsorIds: [],
   }
@@ -104,7 +116,7 @@ export interface PricedLine {
   /** Unit price: product price + selected options. */
   unitPrice: number
   lineTotal: number
-  /** Human-readable options, e.g. ["Authentic", "Shorts", "Badge: Best Seller"]. */
+  /** Human-readable options, e.g. ["Authentic", "Shorts", "Track", "Badge: UEFA"]. */
   options: string[]
   customization?: OrderItemCustomization
 }
@@ -129,15 +141,21 @@ export function priceLine(line: ManualOrderLine): PricedLine | null {
     const shorts = shortsOptionFor(product)
     const withShorts = Boolean(shorts) && line.shorts
     if (shorts && withShorts) unit += shorts.price
+    // Track likewise: only when this jersey offers it.
+    const track = trackOptionFor(product)
+    const withTrack = Boolean(track) && line.track
+    if (track && withTrack) unit += track.price
     for (const b of [...chosenBadges, ...chosenSponsors]) unit += b.price
     // The version is listed only when the jersey offers one.
     if (version === 'authentic' || stadiumOffered(product)) options.push(version === 'authentic' ? 'Authentic' : 'Stadium')
     if (withShorts) options.push('Shorts')
+    if (withTrack) options.push('Track')
     for (const b of chosenBadges) options.push(`Badge: ${b.name}`)
     for (const s of chosenSponsors) options.push(`Sponsor: ${s.name}`)
     customization = {
       version,
       shorts: withShorts,
+      track: withTrack,
       badges: chosenBadges.map((b) => b.name),
       sponsorBadges: chosenSponsors.map((s) => s.name),
     }
@@ -164,6 +182,15 @@ function manualShipping(countryName: string, totalQuantity: number): { cost: num
   return { cost: feeInBase(info), free: info.status === 'ok' && info.freeShipping }
 }
 
+/**
+ * False when the delivery country has no active shipping charge saved in
+ * Admin › Settings › Shipping & Delivery (the server then refuses the order).
+ */
+export function manualShippingAvailable(countryName: string): boolean {
+  const code = COUNTRIES.find((c) => c.name === countryName)?.code ?? ''
+  return shippingFromSettings(getShippingState(), code, 1).status === 'ok'
+}
+
 export function manualOrderTotals(lines: ManualOrderLine[], coupon: CouponDefinition | null, countryName = ''): CartTotals {
   const priced = lines.map(priceLine).filter((p): p is PricedLine => p !== null)
   const sale = priced.map((p) => ({ price: p.unitPrice, quantity: p.line.quantity }))
@@ -187,8 +214,21 @@ export interface ManualOrderCustomer {
   postalCode: string
 }
 
-export const PAYMENT_METHODS = ['Cash on Delivery', 'Credit Card', 'Apple Pay'] as const
+export const PAYMENT_METHODS = ['Cash on Delivery', 'Credit Card', 'Apple Pay', 'Link Payment'] as const
 export type ManualPaymentMethod = (typeof PAYMENT_METHODS)[number]
+
+/** Payment method values of the order API. */
+const API_PAYMENT_METHOD: Record<ManualPaymentMethod, string> = {
+  'Cash on Delivery': 'cash_on_delivery',
+  'Credit Card': 'card',
+  'Apple Pay': 'apple_pay',
+  'Link Payment': 'payment_link',
+}
+
+/** Shown under the payment method select. */
+export const PAYMENT_METHOD_HINTS: Partial<Record<ManualPaymentMethod, string>> = {
+  'Link Payment': 'A secure payment link is generated with the order. The order stays unpaid until the payment is confirmed.',
+}
 
 export function countryOptions() {
   return COUNTRIES
@@ -286,36 +326,66 @@ export function hasErrors(e: ManualOrderErrors): boolean {
   return Object.keys(e).some((k) => (k === 'lines' ? Object.keys(e.lines ?? {}).length > 0 : Boolean(e[k as keyof ManualOrderErrors])))
 }
 
-/* ── Order ID (existing "S90-" + 6-digit format, next in sequence) ── */
-
-export function nextOrderId(): string {
-  const max = DUMMY_ORDERS.reduce((m, o) => {
-    const n = Number(/^S90-(\d+)$/i.exec(o.id)?.[1])
-    return Number.isFinite(n) && n > m ? n : m
-  }, 100000)
-  return `S90-${max + 1}`
-}
-
 /* ── Save ── */
 
-export class ManualOrderError extends Error {}
-
-const TITLE_KEYS: Record<OrderStatus, string> = {
-  Processing: 'orders.status.processing',
-  Packed: 'orders.status.packed',
-  Shipped: 'orders.status.shipped',
-  'Out for delivery': 'orders.status.outForDelivery',
-  Delivered: 'orders.status.delivered',
+export class ManualOrderError extends Error {
+  /** Line key the server rejected, when the error is about one product. */
+  readonly lineKey?: string
+  /** Form field the error belongs to (e.g. couponCode), when known. */
+  readonly field?: 'couponCode'
+  constructor(message: string, extra: { lineKey?: string; field?: 'couponCode' } = {}) {
+    super(message)
+    this.lineKey = extra.lineKey
+    this.field = extra.field
+  }
 }
 
 let saving = false
 
+/** The order request: choices only, never prices (the server prices everything). */
+export function manualOrderRequest(input: ManualOrderInput) {
+  const c = input.customer
+  const country = COUNTRIES.find((x) => x.name === c.country)
+  const coupon = input.couponCode.trim()
+  return {
+    contact: { email: c.email.trim() },
+    shippingAddress: {
+      fullName: c.name.trim(),
+      phone: { dialCode: phoneCountryFor(c.phoneCountry)?.dialCode ?? '', number: phoneDigits(c.phone) },
+      countryCode: country?.code ?? '',
+      region: c.region,
+      city: c.city.trim(),
+      street: c.address.trim(),
+      postalCode: c.postalCode.trim(),
+    },
+    items: input.lines.map((line) => {
+      const product = findOrderableProduct(line.productSlug)
+      const isJersey = product?.productType === 'jersey'
+      const authentic = product ? authenticOptionFor(product) : null
+      const addOns = isJersey && product ? ([line.shorts && shortsOptionFor(product) ? 'shorts' : null, line.track && trackOptionFor(product) ? 'track' : null].filter(Boolean) as ('shorts' | 'track')[]) : []
+      return {
+        productId: product?.id ?? '',
+        size: line.size,
+        quantity: line.quantity,
+        ...(isJersey && product && (stadiumOffered(product) || authentic)
+          ? { version: authentic && (line.version === 'authentic' || !stadiumOffered(product)) ? ('authentic' as const) : ('stadium' as const) }
+          : {}),
+        ...(addOns.length ? { addOns } : {}),
+        badgeIds: isJersey ? [...line.badgeIds, ...line.sponsorIds] : [],
+      }
+    }),
+    ...(coupon ? { couponCode: coupon } : {}),
+    paymentMethod: input.payment ? API_PAYMENT_METHOD[input.payment] : '',
+  }
+}
+
 /**
- * Validates again, builds the order and saves it. Rejects (and saves nothing)
- * when validation fails, a product became unavailable, or a save is already in
- * progress — so one click can never create two orders.
+ * Validates again and creates the order on the server (POST /api/admin/orders),
+ * which prices it from MongoDB. Rejects (and saves nothing) when validation
+ * fails, the server refuses a choice, or a save is already in progress — so
+ * one click can never create two orders.
  */
-export async function placeManualOrder(input: ManualOrderInput, now = new Date()): Promise<Order> {
+export async function placeManualOrder(input: ManualOrderInput): Promise<Order> {
   if (saving) throw new ManualOrderError('An order is already being created. Please wait.')
   saving = true
   try {
@@ -324,63 +394,22 @@ export async function placeManualOrder(input: ManualOrderInput, now = new Date()
       const first = Object.values(errors.lines ?? {})[0] ?? Object.values(errors).find((v) => typeof v === 'string')
       throw new ManualOrderError(`The order could not be created: ${first}`)
     }
-    const priced = input.lines.map(priceLine)
-    if (priced.some((p) => p === null)) throw new ManualOrderError('The order could not be created: a product is no longer available.')
-    const lines = priced as PricedLine[]
-    const coupon = input.couponCode.trim() ? findCoupon(input.couponCode) : null
-    const totals = manualOrderTotals(input.lines, coupon, input.customer.country)
-
-    const items: OrderItem[] = lines.map((p) => ({
-      productSlug: p.product.slug,
-      // Same convention as the cart: options are appended to the line name.
-      productName: p.options.length && p.isJersey ? `${p.product.name} (${p.options.join(' | ')})` : p.product.name,
-      productImage: p.product.images[0] ?? '',
-      size: p.line.size,
-      quantity: p.line.quantity,
-      price: p.unitPrice,
-      category: p.product.productType === 'shoe' ? 'shoes' : 'jerseys',
-      ...(p.customization ? { customization: p.customization } : {}),
-    }))
-
-    const c = input.customer
-    const stampDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(now)
-    const stampTime = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' }).format(now)
-    const order: Order = {
-      id: nextOrderId(),
-      createdAt: now.toISOString(),
-      date: toISODate(now),
-      status: 'Processing',
-      paymentMethod: input.payment,
-      shippingAddress: {
-        fullName: c.name.trim(),
-        street: c.address.trim(),
-        city: c.city.trim(),
-        region: c.region,
-        country: c.country,
-        postalCode: c.postalCode.trim(),
-        phone: formatManualPhone(c.phoneCountry, c.phone),
-      },
-      customerEmail: c.email.trim(),
-      currency: BASE_CURRENCY,
-      subtotal: totals.subtotal,
-      shippingFee: totals.shippingCost,
-      ...(totals.discountAmount > 0 ? { discount: totals.discountAmount, couponCode: coupon?.code } : {}),
-      total: totals.finalTotal,
-      items,
-      timeline: ORDER_STATUSES.map((status, i) => ({
-        status,
-        titleKey: TITLE_KEYS[status],
-        completed: i === 0,
-        isCurrent: i === 0,
-        ...(i === 0 ? { date: stampDate, time: stampTime } : {}),
-      })),
-      source: 'admin-manual',
-    }
+    let saved: ApiCustomerOrder
     try {
-      return await createOrder(order)
+      const res = await apiRequest<{ data: ApiCustomerOrder }>('/api/admin/orders', { method: 'POST', scope: 'admin', body: manualOrderRequest(input) })
+      saved = res.data
     } catch (err) {
+      if (err instanceof ApiError) {
+        const details = (err.details ?? {}) as { index?: number; field?: string }
+        const lineKey = typeof details.index === 'number' ? input.lines[details.index]?.key : undefined
+        throw new ManualOrderError(err.message, { lineKey, field: details.field === 'couponCode' ? 'couponCode' : undefined })
+      }
       throw new ManualOrderError(`The order could not be saved: ${err instanceof Error ? err.message : 'unknown error'}`)
     }
+    const order = fromApiOrder(saved)
+    if (!order) throw new ManualOrderError('The order was saved but could not be displayed. Reload the Orders page.')
+    addSavedOrder(order)
+    return order
   } finally {
     saving = false
   }

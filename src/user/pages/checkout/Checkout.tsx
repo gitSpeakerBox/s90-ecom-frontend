@@ -1,4 +1,4 @@
-import React, { useState, useId, useRef } from 'react'
+import React, { useState, useId, useRef, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ChevronRight,
@@ -17,6 +17,7 @@ import { useCart } from '../../context/CartContext'
 import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../../shared/utils/formatters'
 import { COUNTRIES } from '../../../shared/data/countries'
+import { countryDisplayName } from '../../../shared/services/countryService'
 import {
   CartTotalsBlock,
   type CouponDefinition,
@@ -31,7 +32,12 @@ import { placeOrder } from '../../services/orderService'
 import './Checkout.css'
 
 export const Checkout: React.FC = () => {
-  const { t, language, country, setCountry, currency } = useLocale()
+  const { t, language, country, setCountry, currency, countries } = useLocale()
+  // Phone dial codes: the built-in list plus any configured country it does not know.
+  const dialCountries = useMemo(
+    () => [...COUNTRIES, ...countries.filter((c) => c.dialCode && !COUNTRIES.some((k) => k.dialCode === c.dialCode))],
+    [countries]
+  )
   const { items, cartCount, clearCart } = useCart()
   const { user } = useAuth()
 
@@ -73,9 +79,17 @@ export const Checkout: React.FC = () => {
   const selectedCountryName = deliveryChoice ?? country.name
   const [streetAddress, setStreetAddress] = useState('')
   const [municipality, setMunicipality] = useState(() => {
-    const activeC = COUNTRIES.find((c) => c.name === country.name) || country
-    return activeC.regions?.[0] || 'Al Wakrah'
+    return country.regions?.[0] || ''
   })
+  // The shopping country can change after mount (the admin-configured country list
+  // loads, or the header selector is used): the dial code follows it while no phone
+  // number was typed, and the region follows it unless it belongs to the country.
+  const [syncedCountryCode, setSyncedCountryCode] = useState(country.code)
+  if (syncedCountryCode !== country.code) {
+    setSyncedCountryCode(country.code)
+    if (country.dialCode && !phone.trim()) setDialCode(country.dialCode)
+    if (!country.regions?.includes(municipality)) setMunicipality(country.regions?.[0] ?? '')
+  }
   const [cityDistrict, setCityDistrict] = useState('')
   const [postalCode, setPostalCode] = useState('')
   const [step2Errors, setStep2Errors] = useState<{
@@ -90,8 +104,9 @@ export const Checkout: React.FC = () => {
   const [step2Touched, setStep2Touched] = useState<Record<string, boolean>>({})
 
   // Find active country definition for regions & validation
+  // Delivery countries are the ones the admin offers (Admin › Settings › Shipping & Delivery).
   const currentCountryObj =
-    COUNTRIES.find((c) => c.name === selectedCountryName) || country
+    countries.find((c) => c.name === selectedCountryName) || country
   // Saved delivery days of the delivery country (Admin › Settings › Shipping & Delivery).
   const deliveryDays = useDeliveryDays(currentCountryObj.code)
   const shippingSettings = useShippingSettings()
@@ -162,7 +177,7 @@ export const Checkout: React.FC = () => {
         defaultValue: 'Phone number should only contain numbers',
       })
     } else {
-      const targetCountry = COUNTRIES.find((c) => c.dialCode === values.dialCode)
+      const targetCountry = dialCountries.find((c) => c.dialCode === values.dialCode)
       const expectedDigits = targetCountry?.phoneDigits
 
       if (typeof expectedDigits === 'number') {
@@ -307,7 +322,7 @@ export const Checkout: React.FC = () => {
     const newName = e.target.value
     setDeliveryChoice(newName)
 
-    const matched = COUNTRIES.find((c) => c.name === newName)
+    const matched = countries.find((c) => c.name === newName)
     if (matched) {
       // The shopping country (header, currency) follows the delivery country.
       setCountry(matched)
@@ -315,9 +330,7 @@ export const Checkout: React.FC = () => {
       if (matched.dialCode && !phone.trim()) {
         setDialCode(matched.dialCode)
       }
-      if (matched.regions && matched.regions.length > 0) {
-        setMunicipality(matched.regions[0])
-      }
+      setMunicipality(matched.regions?.[0] ?? '')
     }
 
     if (step2Touched.country) {
@@ -761,7 +774,7 @@ export const Checkout: React.FC = () => {
                             // The phone country becomes the shopping country: header, currency and
                             // the shipping estimate follow it. A delivery country the customer chose
                             // explicitly stays the one shipping is calculated for. The number is kept.
-                            const phoneCountry = COUNTRIES.find((c) => c.dialCode === newDial)
+                            const phoneCountry = countries.find((c) => c.dialCode === newDial)
                             if (phoneCountry && phoneCountry.name !== country.name) setCountry(phoneCountry)
                             if (step1Touched.phone) {
                               validateStep1({ email, phone, dialCode: newDial })
@@ -769,7 +782,7 @@ export const Checkout: React.FC = () => {
                           }}
                           aria-label="Country Dialing Code"
                         >
-                          {COUNTRIES.map((c) => (
+                          {dialCountries.map((c) => (
                             <option key={c.code} value={c.dialCode || '+974'}>
                               {c.code} ({c.dialCode || '+974'})
                             </option>
@@ -1015,12 +1028,13 @@ export const Checkout: React.FC = () => {
                           value={selectedCountryName}
                           onChange={handleCountryChange}
                         >
-                          {COUNTRIES.map((c) => {
+                          {countries.map((c) => {
                             // Saved delivery days of the country (Admin › Settings), when set.
                             const days = deliveryDaysFor(shippingSettings, c.code)
+                            const label = countryDisplayName(c, language, t)
                             return (
                               <option key={c.code} value={c.name}>
-                                {days ? `${c.name} (${days.min === days.max ? days.min : `${days.min}–${days.max}`} ${language === 'ar' ? 'أيام' : 'days'})` : c.name}
+                                {days ? `${label} (${days.min === days.max ? days.min : `${days.min}–${days.max}`} ${language === 'ar' ? 'أيام' : 'days'})` : label}
                               </option>
                             )
                           })}

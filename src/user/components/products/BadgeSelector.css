@@ -41,10 +41,29 @@
   border-color: #111111;
 }
 
-.badge-picker__card.is-selected {
+/* Selected: the whole card turns black with white text; the badge image keeps
+   its own light tile so its original colours stay clearly visible. */
+.badge-picker__card.is-selected,
+.badge-picker__card.is-selected:hover {
   border-color: #111111;
-  background-color: #f7f7f5;
-  box-shadow: inset 0 0 0 1px #111111;
+  background-color: #111111;
+  box-shadow: none;
+}
+
+.badge-picker__card.is-selected .badge-picker__select,
+.badge-picker__card.is-selected .badge-picker__name,
+.badge-picker__card.is-selected .badge-picker__price {
+  color: #ffffff;
+}
+
+.badge-picker__card.is-selected .badge-picker__thumb img {
+  background-color: #ffffff;
+  border-color: #ffffff;
+}
+
+.badge-picker__card.is-selected .badge-picker__thumb:focus-visible,
+.badge-picker__card.is-selected .badge-picker__select:focus-visible {
+  outline-color: #ffffff;
 }
 
 /* Small image: opens the larger preview */
@@ -131,6 +150,7 @@
   border-radius: 50%;
   box-sizing: border-box;
   pointer-events: none;
+  /* White tick in a white-ringed circle: clear over the image tile and the black card. */
   background-color: #111111;
   color: #ffffff;
   display: inline-flex;

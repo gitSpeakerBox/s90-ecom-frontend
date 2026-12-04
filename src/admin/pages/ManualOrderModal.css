@@ -143,15 +143,124 @@
 
 .adm-mo-line__controls {
   display: grid;
-  grid-template-columns: 120px 150px 1fr;
+  grid-template-columns: 120px 150px;
   gap: 12px;
   align-items: end;
 }
 
-.adm-mo-line__price {
+/* Line total: bottom-right of the product card */
+.adm-mo-line__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--adm-border);
+}
+
+.adm-mo-line__total-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--adm-text-3);
+}
+
+.adm-mo-line__total strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--adm-text);
+}
+
+/* Option cards: jersey version, Shorts, Track */
+.adm-mo-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-mo-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+  padding: 9px 14px 9px 10px;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.adm-mo-choice:hover {
+  border-color: var(--adm-ink);
+}
+
+.adm-mo-choice:focus-visible {
+  outline: 2px solid var(--adm-focus);
+  outline-offset: 2px;
+}
+
+.adm-mo-choice__check {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--adm-border-strong);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.adm-mo-choice__text {
   display: grid;
-  justify-items: end;
-  gap: 2px;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-mo-choice__title {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.adm-mo-choice__price {
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--adm-text-2);
+}
+
+.adm-mo-choice.is-selected,
+.adm-mo-choice.is-selected:hover {
+  background: var(--adm-ink);
+  border-color: var(--adm-ink);
+  color: var(--adm-inverse);
+}
+
+.adm-mo-choice.is-selected .adm-mo-choice__price {
+  color: var(--adm-inverse);
+}
+
+.adm-mo-choice.is-selected .adm-mo-choice__check {
+  border-color: var(--adm-inverse);
+  background: var(--adm-inverse);
+  color: var(--adm-ink);
+}
+
+.adm-mo-pay-hint {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.adm-mo-pay-hint svg {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .adm-mo-qty {
@@ -198,18 +307,68 @@
   padding: 0;
 }
 
-.adm-mo-summary li {
+/* One product per block: name, then each selected option on its own line, then qty × unit and line total. */
+.adm-mo-summary__item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 16px;
-  align-items: center;
-  padding: 10px 0;
+  gap: 8px;
+  padding: 14px 0;
   border-bottom: 1px dashed var(--adm-border);
+  min-width: 0;
+}
+
+.adm-mo-summary__item:first-child {
+  padding-top: 4px;
+}
+
+.adm-mo-summary__name {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--adm-text);
+  overflow-wrap: anywhere;
+}
+
+.adm-mo-summary__opts {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.adm-mo-summary__opts > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.adm-mo-summary__opts dt {
+  color: var(--adm-text-3);
+}
+
+.adm-mo-summary__opts dd {
+  margin: 0;
+  color: var(--adm-text);
+  overflow-wrap: anywhere;
+}
+
+.adm-mo-summary__price {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .adm-mo-summary__qty {
   color: var(--adm-text-2);
   font-size: 13px;
+  white-space: nowrap;
+}
+
+.adm-mo-summary__line-total {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--adm-text);
   white-space: nowrap;
 }
 
@@ -228,7 +387,9 @@
 }
 
 .adm-mo-footer__total {
-  margin-right: auto;
+  /* Bottom-right, next to the actions */
+  margin-left: auto;
+  margin-right: 8px;
   font-size: 13px;
   color: var(--adm-text-2);
 }
@@ -268,13 +429,17 @@
 }
 
 @media (max-width: 760px) {
+  .adm-mo-summary__opts > div {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+
   .adm-mo-line__controls {
     grid-template-columns: 1fr 1fr;
   }
 
-  .adm-mo-line__price {
-    grid-column: 1 / -1;
-    justify-items: start;
+  .adm-mo-choice {
+    flex: 1 1 140px;
+    min-width: 0;
   }
 
   .adm-mo-result {
@@ -291,6 +456,8 @@
 
   .adm-mo-footer__total {
     flex-basis: 100%;
+    margin: 0;
+    text-align: right;
   }
 }
 
@@ -309,4 +476,10 @@
 
 .adm-mo-phone--invalid .adm-mo-phone__code {
   border-color: var(--adm-danger-ink);
+}
+
+/* Order summary totals: bottom-right of the summary */
+.adm-mo-totals {
+  margin-left: auto;
+  max-width: 340px;
 }

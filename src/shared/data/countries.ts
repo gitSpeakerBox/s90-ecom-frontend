@@ -1,13 +1,23 @@
 export interface Country {
   name: string
+  /** Arabic name (storefront countries configured in Admin › Settings). */
+  nameAr?: string
   code: string
   currency: string
+  /** Currency symbol (storefront countries configured in Admin › Settings). */
+  currencySymbol?: string
   flag: string
   dialCode?: string
   phoneDigits?: number | [number, number]
   regions?: string[]
 }
 
+/**
+ * Built-in country reference data: phone dial codes, phone lengths and regions
+ * (sign-up, login, checkout phone field, IP detection). Which countries the
+ * storefront offers, and their currencies, come from Admin › Settings ›
+ * Shipping & Delivery (shared/services/countryService.ts), not from this list.
+ */
 export const COUNTRIES: Country[] = [
   {
     name: 'Saudi Arabia',

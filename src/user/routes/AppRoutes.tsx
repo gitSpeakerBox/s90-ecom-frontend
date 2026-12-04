@@ -13,6 +13,7 @@ import { Wishlist } from '../pages/account/Wishlist'
 import { Checkout } from '../pages/checkout/Checkout'
 import { NotFound } from '../pages/errors/NotFound'
 import { AccountBlocked } from '../pages/errors/AccountBlocked'
+import { PaymentLink } from '../pages/payment/PaymentLink'
 import { useAuth } from '../context/AuthContext'
 import { ProtectedRoute } from './ProtectedRoute'
 
@@ -84,6 +85,7 @@ export const AppRoutes = () => {
         <Route path="wishlist" element={<Wishlist />} />
         <Route path="cart" element={<Navigate to="/checkout" replace />} />
         <Route path="checkout" element={<Checkout />} />
+        <Route path="pay/:token" element={<PaymentLink />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

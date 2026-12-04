@@ -15,6 +15,7 @@ import { TopBar } from './TopBar'
 import { ProductCard } from '../products/ProductCard'
 import { useAuth } from '../../context/AuthContext'
 import { useLocale } from '../../context/LocaleContext'
+import { countryDisplayName } from '../../../shared/services/countryService'
 import { useSection } from '../../context/SectionContext'
 import { useCart } from '../../context/CartContext'
 import { useCartDrawer } from '../../context/CartDrawerContext'
@@ -966,7 +967,7 @@ export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
                 >
                   <span className={`fi fi-${country.flag} country-flag`} aria-hidden="true" />
                   <span className="mobile-country-name">
-                    {t(`topBar.countries.${country.code}`, { defaultValue: country.name }).toUpperCase()}
+                    {countryDisplayName(country, language, t).toUpperCase()}
                   </span>
                   <ChevronDown
                     size={13}
@@ -981,7 +982,7 @@ export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
                         key={c.code}
                         type="button"
                         className={`mobile-country-option ${
-                          c.name === country.name ? 'selected' : ''
+                          c.code === country.code ? 'selected' : ''
                         }`}
                         onClick={() => {
                           setCountry(c)
@@ -990,9 +991,9 @@ export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
                       >
                         <span className={`fi fi-${c.flag} country-flag`} aria-hidden="true" />
                         <span>
-                          {t(`topBar.countries.${c.code}`, { defaultValue: c.name }).toUpperCase()}
+                          {countryDisplayName(c, language, t).toUpperCase()}
                         </span>
-                        {c.name === country.name && (
+                        {c.code === country.code && (
                           <Check size={14} className="mobile-country-check" />
                         )}
                       </button>

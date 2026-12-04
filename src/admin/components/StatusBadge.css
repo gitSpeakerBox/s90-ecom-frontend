@@ -37,3 +37,21 @@
   border: 1px solid var(--adm-border-strong);
   color: var(--adm-text-2);
 }
+
+/* Badge text that may be long (e.g. a payment method): stays on one line, cut with … */
+.adm-badge__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adm-badge:has(.adm-badge__text) {
+  max-width: 100%;
+}
+
+/* Payment method badge (orders list): compact so "Cash on Delivery" fits the 150px column. */
+.adm-badge--method {
+  gap: 5px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}

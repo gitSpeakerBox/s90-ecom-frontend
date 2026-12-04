@@ -531,7 +531,24 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {{page}}"
-    }
+    },
+    "itemOptions": {
+      "stadium": "Stadium",
+      "authentic": "Authentic",
+      "shorts": "Shorts",
+      "track": "Track",
+      "badges": "Badges: {{names}}"
+    },
+    "paymentStatusLabel": "Payment status",
+    "paymentStatus": {
+      "pending": "Awaiting payment",
+      "pendingCod": "Pay on delivery",
+      "paid": "Paid",
+      "failed": "Payment failed",
+      "refunded": "Refunded",
+      "cancelled": "Cancelled"
+    },
+    "payNow": "Open payment link"
   },
   "wishlist": {
     "title": "My Wishlist",
@@ -831,5 +848,30 @@
   "accountBlocked": {
     "title": "Your Account Has Been Blocked",
     "message": "Your account access has been restricted. Please contact the store administrator for assistance."
+  },
+  "payLink": {
+    "title": "Order payment",
+    "loading": "Loading your payment details…",
+    "notFound": "This payment link is not valid. Please check the link or contact us.",
+    "loadError": "We couldn't load this payment link. Please try again.",
+    "order": "Order {{number}}",
+    "greeting": "Hi {{name}}, here is the summary of your order.",
+    "qty": "Qty {{count}}",
+    "size": "Size {{size}}",
+    "subtotal": "Subtotal",
+    "shipping": "Shipping",
+    "free": "Free",
+    "discount": "Discount",
+    "total": "Total to pay",
+    "expires": "Link valid until {{date}}",
+    "status": {
+      "active": "Awaiting payment",
+      "paid": "Paid",
+      "expired": "Expired",
+      "cancelled": "Cancelled"
+    },
+    "paidMessage": "This order has been paid. Thank you!",
+    "closedMessage": "This payment link is no longer valid. Please contact us for a new link.",
+    "pendingMessage": "Online payment for this link is being set up. Our team will contact you to complete the payment — your order stays reserved until then."
   }
 }

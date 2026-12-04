@@ -78,3 +78,31 @@
 .adm-status-update .adm-field {
   flex: 1 1 200px;
 }
+
+/* Payment link (Link Payment orders) */
+.adm-paylink {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.adm-paylink__url {
+  width: 100%;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+}
+
+.adm-paylink__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Opened with "Edit Order": the editable status block is highlighted */
+.adm-status-update.is-editing {
+  padding: 12px;
+  margin: -12px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface-2);
+  box-shadow: inset 0 0 0 1px var(--adm-border-strong);
+}

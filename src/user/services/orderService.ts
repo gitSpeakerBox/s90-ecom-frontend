@@ -33,16 +33,20 @@ interface ApiOrderItem {
   size: string
   quantity: number
   lineTotal: number
-  options: { code: 'authentic_version' | 'name_number' | 'shorts'; label: string; value?: string; price: number }[]
+  options: { code: 'authentic_version' | 'name_number' | 'shorts' | 'track'; label: string; value?: string; price: number }[]
   badges: { type: 'normal' | 'sponsor'; name: { en: string; ar: string }; price: number }[]
 }
 
-interface ApiCustomerOrder {
+export interface ApiCustomerOrder {
   orderNumber: string
   createdAt: string
   status: 'processing' | 'packed' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled'
   statusHistory: { status: ApiCustomerOrder['status']; changedAt: string }[]
-  paymentMethod: 'card' | 'apple_pay' | 'cash_on_delivery'
+  paymentMethod: 'card' | 'apple_pay' | 'cash_on_delivery' | 'payment_link'
+  /** Sent to the Admin only (GET /api/admin/orders). */
+  paymentStatus?: Order['paymentStatus']
+  paymentLink?: Order['paymentLink'] | null
+  source?: 'storefront' | 'admin_manual'
   contact: { email: string }
   shippingAddress: {
     fullName: string
@@ -73,6 +77,7 @@ const PAYMENT_LABELS: Record<ApiCustomerOrder['paymentMethod'], string> = {
   card: 'Card',
   apple_pay: 'Apple Pay',
   cash_on_delivery: 'Cash on delivery',
+  payment_link: 'Link Payment',
 }
 
 const stampDate = (iso: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(new Date(iso))
@@ -83,7 +88,7 @@ const stampTime = (iso: string) => new Intl.DateTimeFormat('en-US', { hour: '2-d
  * orders: the order pages have no "Cancelled" state yet (no cancellation flow
  * exists), so they are not shown rather than shown with a wrong status.
  */
-function fromApiOrder(o: ApiCustomerOrder): Order | null {
+export function fromApiOrder(o: ApiCustomerOrder): Order | null {
   const current = STATUS_STEPS.findIndex((s) => s.api === o.status)
   if (current < 0) return null
   return {
@@ -102,6 +107,9 @@ function fromApiOrder(o: ApiCustomerOrder): Order | null {
       phone: `${o.shippingAddress.phone.dialCode} ${o.shippingAddress.phone.number}`,
     },
     customerEmail: o.contact.email,
+    ...(o.paymentStatus ? { paymentStatus: o.paymentStatus } : {}),
+    ...(o.paymentLink ? { paymentLink: o.paymentLink } : {}),
+    ...(o.source === 'admin_manual' ? { source: 'admin-manual' as const } : {}),
     currency: o.currency,
     subtotal: o.subtotal,
     shippingFee: o.shippingFee,
@@ -123,6 +131,7 @@ function fromApiOrder(o: ApiCustomerOrder): Order | null {
               customization: {
                 version: codes.has('authentic_version') ? 'authentic' : 'stadium',
                 shorts: codes.has('shorts'),
+                track: codes.has('track'),
                 badges: item.badges.filter((b) => b.type === 'normal').map((b) => b.name.en),
                 sponsorBadges: item.badges.filter((b) => b.type === 'sponsor').map((b) => b.name.en),
               },

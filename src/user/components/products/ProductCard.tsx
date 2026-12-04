@@ -7,7 +7,7 @@ import { useWishlist } from '../../context/WishlistContext'
 import { getLocalizedProduct } from '../../services/productService'
 import { formatPrice } from '../../../shared/utils/formatters'
 import type { Product } from '../../../shared/types/product'
-import { visibleBadgesFor, visibleSponsorsFor } from '../../../shared/services/badgeService'
+import { visibleBadgesFor } from '../../../shared/services/badgeService'
 import './ProductCard.css'
 
 export interface ProductCardProps {
@@ -80,9 +80,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const localizedProduct = getLocalizedProduct(product, language)
 
-  // Overlay badge: the first ACTIVE badge (inactive badges are never shown).
+  // Overlay badge: the first ACTIVE text badge (inactive badges are never shown).
+  // Badges with an image (e.g. UEFA patches) are customer add-ons chosen on the
+  // product page, so they never appear on listing cards, neither as image nor name.
   // A label set in the Admin wins; otherwise the existing translations apply.
-  const overlayBadgeDef = visibleBadgesFor(product)[0] ?? null
+  const overlayBadgeDef = visibleBadgesFor(product).find((b) => !b.image) ?? null
   const getOverlayBadgeLabel = (): string | null => {
     if (overlayBadgeDef) {
       const custom = overlayBadgeDef.label[language === 'ar' ? 'ar' : 'en']
@@ -100,7 +102,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   }
 
   const overlayBadge = getOverlayBadgeLabel()
-  const sponsorBadges = visibleSponsorsFor(product)
 
   // Line 1: brand (shoes) or team (jerseys) or brandOrTeam fallback
   const brandLine = (() => {
@@ -175,15 +176,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             aria-label={overlayBadge}
           >
             {overlayBadge}
-          </span>
-        )}
-
-        {/* Sponsor badges – bottom-left, inside image */}
-        {sponsorBadges.length > 0 && (
-          <span className="product-card-sponsors">
-            {sponsorBadges.slice(0, 2).map((s) => (
-              <img key={s.id} src={s.logo} alt={s.name} title={s.name} className="product-card-sponsor-logo" />
-            ))}
           </span>
         )}
 

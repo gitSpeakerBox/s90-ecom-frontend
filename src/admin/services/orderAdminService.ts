@@ -1,8 +1,9 @@
 import { DUMMY_ORDERS } from '../../shared/data/orders'
 import type { Order, OrderStatus } from '../../shared/types/order'
 import type { PaymentStatus } from '../types/admin'
-import { ORDER_STATUSES } from '../utils/status'
 import { createdTime } from '../../shared/utils/createdAt'
+import { apiRequest } from '../../shared/api/client'
+import { fromApiOrder, type ApiCustomerOrder } from '../../user/services/orderService'
 
 /**
  * Admin adapter over the existing demo orders (src/shared/data/orders.ts).
@@ -12,6 +13,23 @@ import { createdTime } from '../../shared/utils/createdAt'
 
 export function listOrders(): Order[] {
   return DUMMY_ORDERS
+}
+
+/**
+ * Loads the orders saved in MongoDB (GET /api/admin/orders) into the order
+ * store the Orders page, reports and the detail drawer read.
+ */
+export async function loadAdminOrders(): Promise<void> {
+  const res = await apiRequest<{ data: ApiCustomerOrder[] }>('/api/admin/orders', { scope: 'admin' })
+  const orders = res.data.map(fromApiOrder).filter((o): o is Order => o !== null)
+  DUMMY_ORDERS.splice(0, DUMMY_ORDERS.length, ...orders)
+}
+
+/** Adds an order the server just created to the top of the store. */
+export function addSavedOrder(order: Order): void {
+  const i = DUMMY_ORDERS.findIndex((o) => o.id === order.id)
+  if (i >= 0) DUMMY_ORDERS.splice(i, 1)
+  DUMMY_ORDERS.unshift(order)
 }
 
 /** An order's creation time: `createdAt` when set (Admin-created), else its order date. */
@@ -54,6 +72,12 @@ export function earliestOrderDate(): string | undefined {
  */
 export function getPaymentStatus(order: Order): PaymentStatus {
   const cod = /cash on delivery/i.test(order.paymentMethod)
+  if (order.paymentStatus) {
+    // Recorded by the server: only a confirmed payment counts as paid.
+    if (order.paymentStatus === 'paid') return 'Paid'
+    if (cod) return order.status === 'Delivered' ? 'Paid' : 'Unpaid (COD)'
+    return 'Awaiting payment'
+  }
   return cod && order.status !== 'Delivered' ? 'Unpaid (COD)' : 'Paid'
 }
 
@@ -65,25 +89,28 @@ export function isOpenOrder(order: Order): boolean {
   return order.status !== 'Delivered'
 }
 
-const stampDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
-const stampTime = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' })
+const API_STATUS: Record<OrderStatus, ApiCustomerOrder['status']> = {
+  Processing: 'processing',
+  Packed: 'packed',
+  Shipped: 'shipped',
+  'Out for delivery': 'out_for_delivery',
+  Delivered: 'delivered',
+}
 
-/** Moves an order to a new fulfilment status and rebuilds its timeline flags. */
-export function updateOrderStatus(order: Order, status: OrderStatus): void {
-  const target = ORDER_STATUSES.indexOf(status)
-  const now = new Date()
-  order.status = status
-  order.timeline = order.timeline.map((step) => {
-    const idx = ORDER_STATUSES.indexOf(step.status)
-    if (idx <= target) {
-      return {
-        ...step,
-        completed: true,
-        isCurrent: idx === target,
-        date: step.date ?? stampDate.format(now),
-        time: step.time ?? stampTime.format(now),
-      }
-    }
-    return { ...step, completed: false, isCurrent: false, date: undefined, time: undefined }
+/**
+ * Saves a new fulfilment status in MongoDB (PATCH /api/admin/orders/:orderNumber/status)
+ * and replaces the order in the store with the server's copy. The customer's
+ * order pages read the same record, so they show the new status.
+ */
+export async function saveOrderStatus(order: Order, status: OrderStatus): Promise<Order> {
+  const res = await apiRequest<{ data: ApiCustomerOrder }>(`/api/admin/orders/${encodeURIComponent(order.id)}/status`, {
+    method: 'PATCH',
+    scope: 'admin',
+    body: { status: API_STATUS[status] },
   })
+  const updated = fromApiOrder(res.data)
+  if (!updated) throw new Error('The order was updated but could not be displayed. Reload the Orders page.')
+  const i = DUMMY_ORDERS.findIndex((o) => o.id === order.id)
+  if (i >= 0) DUMMY_ORDERS[i] = updated
+  return updated
 }

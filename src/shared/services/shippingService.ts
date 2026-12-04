@@ -8,8 +8,8 @@ import { BASE_CURRENCY } from '../constants/currency'
  * Country-wise shipping charges (Admin › Settings › Shipping & Delivery).
  *
  * Source of truth: the `shipping` setting in MongoDB (GET /api/settings/shipping).
- * Each charge is stored in its delivery country's own currency (QA → QAR,
- * IN → INR, SA → SAR, OM → OMR, AE → AED) and is never mixed with another:
+ * Each charge is stored in its delivery country's own currency (as configured
+ * per country, e.g. QA → QAR, IN → INR) and is never mixed with another:
  * when the customer's display currency is that currency the charge is shown
  * exactly as saved; otherwise it is converted with the same rates as the prices.
  * The server re-calculates the charge for the delivery country
@@ -28,6 +28,8 @@ export interface ShippingRate {
   fee: number
   /** Saved estimated delivery days; absent when none were saved for the country. */
   deliveryDays?: DeliveryDays
+  /** Hidden countries (false) are not shipped to. */
+  isActive?: boolean
 }
 
 export interface ShippingSettings {
@@ -97,13 +99,18 @@ export function freeShippingMinQuantity(s: State): number {
   return s.settings?.freeShippingMinQuantity ?? DEFAULT_FREE_SHIPPING_MIN_QUANTITY
 }
 
+/** The saved rate of an active (not hidden) delivery country. */
+function activeRate(s: State, countryCode: string): ShippingRate | undefined {
+  return s.settings?.rates.find((r) => r.countryCode === countryCode && r.isActive !== false)
+}
+
 /**
  * Quantity rule (same as the server): 1–2 units in the whole cart pay the
  * delivery country's charge, 3 or more ship free.
  */
 export function shippingFromSettings(s: State, countryCode: string, totalQuantity: number): ShippingInfo {
   if (s.status === 'loading' && !s.settings) return { status: 'loading' }
-  const rate = s.settings?.rates.find((r) => r.countryCode === countryCode)
+  const rate = activeRate(s, countryCode)
   if (!rate) return { status: 'unavailable' }
   const freeShipping = totalQuantity >= freeShippingMinQuantity(s)
   return { status: 'ok', countryCode: rate.countryCode, currency: rate.currency, fee: freeShipping ? 0 : rate.fee, freeShipping }
@@ -111,7 +118,7 @@ export function shippingFromSettings(s: State, countryCode: string, totalQuantit
 
 /** Saved delivery days for a delivery country (ISO code), or null when none are saved. */
 export function deliveryDaysFor(s: State, countryCode: string): DeliveryDays | null {
-  const d = s.settings?.rates.find((r) => r.countryCode === countryCode)?.deliveryDays
+  const d = activeRate(s, countryCode)?.deliveryDays
   return d && Number.isInteger(d.min) && Number.isInteger(d.max) && d.min >= 1 && d.max >= d.min ? d : null
 }
 

@@ -12,10 +12,11 @@ export interface DateRange {
 export type Granularity = 'day' | 'month'
 
 /**
- * Payment status is NOT stored on the order records; it is derived from the
- * payment method (cash on delivery is unpaid until the order is delivered).
+ * Payment status: from the server's record when the order has one; otherwise
+ * derived from the payment method (cash on delivery is unpaid until delivered).
+ * "Awaiting payment" = an online payment (e.g. a payment link) not confirmed yet.
  */
-export type PaymentStatus = 'Paid' | 'Unpaid (COD)'
+export type PaymentStatus = 'Paid' | 'Unpaid (COD)' | 'Awaiting payment'
 
 /** Visual tone shared by badges and status indicators. */
 export type Tone = 'neutral' | 'success' | 'info' | 'warning' | 'violet' | 'orange' | 'danger'

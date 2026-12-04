@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { Check } from 'lucide-react'
-import type { Order, OrderStatus } from '../../shared/types/order'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Copy, ExternalLink } from 'lucide-react'
+import type { Order, OrderItemCustomization, OrderPaymentLink, OrderStatus } from '../../shared/types/order'
 import { Dialog } from '../components/Dialog'
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadge'
 import { useAdminData } from '../context/AdminDataContext'
-import { getPaymentStatus, orderUnits, updateOrderStatus } from '../services/orderAdminService'
+import { getPaymentStatus, orderUnits, saveOrderStatus } from '../services/orderAdminService'
+import { errorMessage } from '../../shared/api/client'
 import { ORDER_STATUSES } from '../utils/status'
 import { formatDate, money, num } from '../utils/format'
 import './OrderDetailDrawer.css'
@@ -12,9 +13,11 @@ import './OrderDetailDrawer.css'
 interface Props {
   order: Order | null
   onClose: () => void
+  /** Opened with "Edit Order": focus the editable fields (fulfilment status). */
+  editing?: boolean
 }
 
-export function OrderDetailDrawer({ order, onClose }: Props) {
+export function OrderDetailDrawer({ order, onClose, editing = false }: Props) {
   return (
     <Dialog
       open={Boolean(order)}
@@ -23,14 +26,38 @@ export function OrderDetailDrawer({ order, onClose }: Props) {
       title={order ? `Order ${order.id}` : ''}
       subtitle={order ? `Placed ${formatDate(order.date)} · ${num(orderUnits(order))} item(s)` : undefined}
     >
-      {order && <OrderDetailBody key={order.id} order={order} />}
+      {order && <OrderDetailBody key={order.id} order={order} editing={editing} />}
     </Dialog>
   )
 }
 
-function OrderDetailBody({ order }: { order: Order }) {
+function OrderDetailBody({ order, editing }: { order: Order; editing: boolean }) {
   const { commit } = useAdminData()
   const [nextStatus, setNextStatus] = useState<OrderStatus>(order.status)
+  const [saving, setSaving] = useState(false)
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const statusRef = useRef<HTMLSelectElement>(null)
+  // "Edit Order": after the drawer's own focus handling, move focus to the status control.
+  useEffect(() => {
+    if (!editing) return
+    const timer = setTimeout(() => {
+      statusRef.current?.scrollIntoView({ block: 'center' })
+      statusRef.current?.focus()
+    }, 60)
+    return () => clearTimeout(timer)
+  }, [editing])
+  const updateStatus = async () => {
+    setSaving(true)
+    setStatusError(null)
+    try {
+      await saveOrderStatus(order, nextStatus)
+      commit(() => {}, `Order ${order.id} marked as ${nextStatus}.`)
+    } catch (err) {
+      setStatusError(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
   const addr = order.shippingAddress
 
   return (
@@ -40,11 +67,13 @@ function OrderDetailBody({ order }: { order: Order }) {
           <OrderStatusBadge status={order.status} />
           <PaymentStatusBadge status={getPaymentStatus(order)} />
         </div>
-        <div className="adm-status-update">
+        <div className={`adm-status-update${editing ? ' is-editing' : ''}`}>
           <label className="adm-field">
             <span className="adm-label">Update fulfilment status</span>
             <select
+              ref={statusRef}
               className="adm-select"
+              name="orderStatus"
               value={nextStatus}
               onChange={(e) => setNextStatus(e.target.value as OrderStatus)}
             >
@@ -58,18 +87,22 @@ function OrderDetailBody({ order }: { order: Order }) {
           <button
             type="button"
             className="adm-btn adm-btn--primary"
-            disabled={nextStatus === order.status}
-            onClick={() =>
-              commit(() => updateOrderStatus(order, nextStatus), `Order ${order.id} marked as ${nextStatus}.`)
-            }
+            disabled={nextStatus === order.status || saving}
+            aria-busy={saving}
+            onClick={updateStatus}
           >
-            Update status
+            {saving ? 'Saving…' : 'Update status'}
           </button>
         </div>
-        <p className="adm-hint" style={{ marginTop: 8 }}>
-          Updates the shared demo order in memory — the customer’s Track Order page shows it until the page is
-          reloaded.
-        </p>
+        {statusError ? (
+          <p className="adm-field-error" role="alert" style={{ marginTop: 8 }}>
+            {statusError}
+          </p>
+        ) : (
+          <p className="adm-hint" style={{ marginTop: 8 }}>
+            Saved to the order — the customer sees the new status on their Track Order page.
+          </p>
+        )}
       </div>
 
       <div className="adm-dialog-section">
@@ -92,8 +125,17 @@ function OrderDetailBody({ order }: { order: Order }) {
           <dd>{order.paymentMethod}</dd>
           <dt>Payment status</dt>
           <dd>
-            {getPaymentStatus(order)} <span className="adm-muted">(derived from payment method)</span>
+            {getPaymentStatus(order)}{' '}
+            <span className="adm-muted">{order.paymentStatus ? '(recorded on the order)' : '(derived from payment method)'}</span>
           </dd>
+          {order.paymentLink && (
+            <>
+              <dt>Payment link</dt>
+              <dd>
+                <PaymentLinkField link={order.paymentLink} />
+              </dd>
+            </>
+          )}
         </dl>
       </div>
 
@@ -108,6 +150,7 @@ function OrderDetailBody({ order }: { order: Order }) {
                 <div className="adm-cell-secondary">
                   Size {item.size} · Qty {item.quantity} · {item.category === 'jerseys' ? 'Jersey' : 'Shoes'}
                 </div>
+                {item.customization && <div className="adm-cell-secondary">{customizationText(item.customization)}</div>}
               </div>
               <span className="adm-num adm-cell-primary">{money(item.price * item.quantity)}</span>
             </li>
@@ -122,6 +165,12 @@ function OrderDetailBody({ order }: { order: Order }) {
             <span>Shipping</span>
             <span>{order.shippingFee === 0 ? 'Free' : money(order.shippingFee)}</span>
           </div>
+          {order.discount ? (
+            <div>
+              <span>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</span>
+              <span>− {money(order.discount)}</span>
+            </div>
+          ) : null}
           <div className="is-total">
             <span>Total</span>
             <span>{money(order.total)}</span>
@@ -154,5 +203,55 @@ function OrderDetailBody({ order }: { order: Order }) {
         </ol>
       </div>
     </>
+  )
+}
+
+/** "Authentic · Shorts · Track · Badges: UEFA" */
+function customizationText(c: OrderItemCustomization): string {
+  return [
+    c.version === 'authentic' ? 'Authentic' : 'Stadium',
+    c.shorts ? 'Shorts' : null,
+    c.track ? 'Track' : null,
+    c.badges.length ? `Badges: ${c.badges.join(', ')}` : null,
+    c.sponsorBadges.length ? `Sponsors: ${c.sponsorBadges.join(', ')}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+const LINK_STATUS: Record<OrderPaymentLink['status'], string> = {
+  active: 'Active — awaiting payment',
+  paid: 'Paid',
+  expired: 'Expired',
+  cancelled: 'Cancelled',
+}
+
+/** The payment link sent to the customer, with copy / open actions. */
+function PaymentLinkField({ link }: { link: OrderPaymentLink }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link.url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setCopied(false)
+    }
+  }
+  return (
+    <div className="adm-paylink">
+      <input className="adm-input adm-paylink__url" value={link.url} readOnly aria-label="Payment link" onFocus={(e) => e.currentTarget.select()} />
+      <div className="adm-paylink__actions">
+        <button type="button" className="adm-btn adm-btn--sm" onClick={copy}>
+          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} {copied ? 'Copied' : 'Copy link'}
+        </button>
+        <a className="adm-btn adm-btn--sm" href={link.url} target="_blank" rel="noopener noreferrer">
+          <ExternalLink size={14} aria-hidden="true" /> Open
+        </a>
+      </div>
+      <span className="adm-hint">
+        {LINK_STATUS[link.status]} · expires {formatDate(link.expiresAt.slice(0, 10))}
+      </span>
+    </div>
   )
 }

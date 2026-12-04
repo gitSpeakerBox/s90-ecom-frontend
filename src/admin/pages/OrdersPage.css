@@ -25,3 +25,148 @@
   text-align: center;
   box-sizing: content-box;
 }
+
+/* ── Orders table: fits the content width (no sideways scrolling) ── */
+.adm-orders-table {
+  container-type: inline-size;
+  overflow-x: visible;
+}
+
+.adm-orders-table .adm-table {
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.adm-orders-table .adm-table th {
+  padding: 10px 10px;
+}
+
+.adm-orders-table .adm-table td {
+  padding: 11px 10px;
+  overflow-wrap: anywhere;
+}
+
+.adm-orders-table .adm-table th:first-child,
+.adm-orders-table .adm-table td:first-child {
+  padding-left: 16px;
+}
+
+.adm-orders-table .adm-table th:last-child,
+.adm-orders-table .adm-table td:last-child {
+  padding-right: 16px;
+}
+
+.adm-orders-table td[data-col='customer'] {
+  min-width: 0;
+}
+
+.adm-order-customer {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-truncate {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+
+.adm-orders-table td[data-col='payment'] .adm-cell-secondary {
+  overflow-wrap: anywhere;
+}
+
+.adm-orders-table .adm-badge {
+  white-space: nowrap;
+}
+
+/* Edit / View icons */
+.adm-order-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.adm-order-actions .adm-icon-btn {
+  color: var(--adm-text);
+}
+
+.adm-order-actions .adm-icon-btn:focus-visible {
+  outline: 2px solid var(--adm-focus);
+  outline-offset: 2px;
+}
+
+/* Narrow content area (small laptops with the sidebar, tablets, phones): stacked order cards. */
+@container (max-width: 880px) {
+  .adm-orders-table .adm-table,
+  .adm-orders-table .adm-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .adm-orders-table .adm-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .adm-orders-table .adm-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'id id status'
+      'customer customer customer'
+      'date items total'
+      'payment payment actions';
+    gap: 10px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--adm-border);
+  }
+
+  .adm-orders-table .adm-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .adm-orders-table .adm-table td,
+  .adm-orders-table .adm-table td:first-child,
+  .adm-orders-table .adm-table td:last-child {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    min-width: 0;
+  }
+
+  .adm-orders-table td[data-col='id'] { grid-area: id; align-self: center; }
+  .adm-orders-table td[data-col='status'] { grid-area: status; justify-self: end; align-self: center; }
+  .adm-orders-table td[data-col='customer'] { grid-area: customer; }
+  .adm-orders-table td[data-col='date'] { grid-area: date; }
+  .adm-orders-table td[data-col='items'] { grid-area: items; }
+  .adm-orders-table td[data-col='total'] { grid-area: total; text-align: right; }
+  .adm-orders-table td[data-col='payment'] { grid-area: payment; }
+  .adm-orders-table td[data-col='actions'] { grid-area: actions; justify-self: end; align-self: end; }
+
+  /* Field labels for the compact values */
+  .adm-orders-table td[data-col='date']::before,
+  .adm-orders-table td[data-col='items']::before,
+  .adm-orders-table td[data-col='total']::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--adm-text-3);
+  }
+
+  /* Empty state row */
+  .adm-orders-table .adm-table tbody tr:only-child td[colspan] {
+    grid-column: 1 / -1;
+  }
+}

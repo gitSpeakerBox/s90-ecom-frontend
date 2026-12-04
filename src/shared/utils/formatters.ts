@@ -4,8 +4,8 @@
  * Integrates centralized currency conversion from base catalog currency (QAR).
  */
 
-import { convertCurrency } from '../services/currencyService'
-import { BASE_CURRENCY, CURRENCY_CONFIG, type SupportedCurrency } from '../constants/currency'
+import { convertCurrency, currencyDecimals } from '../services/currencyService'
+import { BASE_CURRENCY } from '../constants/currency'
 
 export interface FormatPriceOptions {
   /** Source currency of the raw amount, defaults to BASE_CURRENCY ('QAR') */
@@ -36,7 +36,7 @@ export function formatPrice(
     ? amount
     : convertCurrency(amount, currency, fromCurrency)
 
-  const decimals = CURRENCY_CONFIG[currency as SupportedCurrency]?.decimals ?? 2
+  const decimals = currencyDecimals(currency)
   const locale = language === 'ar' ? 'ar-QA-u-nu-latn' : 'en-QA'
 
   const formatted = new Intl.NumberFormat(locale, {

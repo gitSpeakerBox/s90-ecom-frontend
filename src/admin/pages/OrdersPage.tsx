@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Bell, Eye, Plus, ShoppingBag } from 'lucide-react'
+import { Bell, Eye, Pencil, Plus, ShoppingBag } from 'lucide-react'
 import type { Order } from '../../shared/types/order'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
@@ -10,7 +10,7 @@ import { sortRows, stop } from '../utils/table'
 import type { Column } from '../utils/table'
 import { Pagination } from '../components/Pagination'
 import { EmptyState } from '../components/EmptyState'
-import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadge'
+import { OrderStatusBadge, PaymentMethodBadge } from '../components/StatusBadge'
 import { OrderDetailDrawer } from './OrderDetailDrawer'
 import { ManualOrderModal } from './ManualOrderModal'
 import { useAdminData } from '../context/AdminDataContext'
@@ -70,31 +70,32 @@ export function OrdersPage() {
       render: (o) => <span className="adm-cell-primary adm-mono">{o.id}</span>,
       sortValue: (o) => o.id,
       nowrap: true,
+      width: 112,
     },
     {
       key: 'customer',
       header: 'Customer',
       render: (o) => (
-        <div>
-          <div className="adm-cell-primary">{o.shippingAddress.fullName}</div>
-          <div
-            className="adm-cell-secondary is-nowrap"
-            style={{ whiteSpace: 'nowrap' }}
-            title={o.customerEmail ? undefined : 'Orders in the demo data carry no email address'}
-          >
-            {o.customerEmail ?? 'No email'} · {o.shippingAddress.phone ?? '—'}
+        <div className="adm-order-customer">
+          <div className="adm-cell-primary adm-truncate" title={o.shippingAddress.fullName}>
+            {o.shippingAddress.fullName}
           </div>
+          <div className="adm-cell-secondary adm-truncate" title={o.customerEmail ?? 'No email recorded on this order'}>
+            {o.customerEmail ?? 'No email'}
+          </div>
+          <div className="adm-cell-secondary adm-truncate">{o.shippingAddress.phone ?? '—'}</div>
         </div>
       ),
       sortValue: (o) => o.shippingAddress.fullName,
     },
-    { key: 'date', header: 'Date', render: (o) => formatDate(o.date), sortValue: (o) => orderCreatedTime(o), nowrap: true },
+    { key: 'date', header: 'Date', render: (o) => formatDate(o.date), sortValue: (o) => orderCreatedTime(o), nowrap: true, width: 104 },
     {
       key: 'items',
       header: 'Items',
       render: (o) => <span className="adm-num">{num(orderUnits(o))}</span>,
       sortValue: (o) => orderUnits(o),
       align: 'right',
+      width: 72,
     },
     {
       key: 'total',
@@ -103,42 +104,56 @@ export function OrdersPage() {
       sortValue: (o) => o.total,
       align: 'right',
       nowrap: true,
+      width: 112,
     },
     {
       key: 'payment',
       header: 'Payment',
-      render: (o) => (
-        <div>
-          <PaymentStatusBadge status={getPaymentStatus(o)} />
-          <div className="adm-cell-secondary" style={{ marginTop: 4 }}>
-            {o.paymentMethod.replace(/^Credit Card \((.*)\)$/, '$1')}
-          </div>
-        </div>
-      ),
-      sortValue: (o) => getPaymentStatus(o),
+      // Payment method only; the payment status is shown in the order details (and the payment filter still uses it).
+      render: (o) => <PaymentMethodBadge method={o.paymentMethod} />,
+      sortValue: (o) => o.paymentMethod.toLowerCase(),
+      width: 150,
     },
     {
       key: 'status',
       header: 'Status',
       render: (o) => <OrderStatusBadge status={o.status} />,
       sortValue: (o) => ORDER_STATUSES.indexOf(o.status),
+      width: 140,
     },
     {
       key: 'actions',
       header: 'Actions',
       hideHeader: true,
       align: 'right',
+      width: 92,
       render: (o) => (
-        <button
-          type="button"
-          className="adm-btn adm-btn--sm"
-          onClick={(e) => {
-            stop(e)
-            openOrder(o.id)
-          }}
-        >
-          <Eye size={14} aria-hidden="true" /> View
-        </button>
+        <div className="adm-order-actions">
+          <button
+            type="button"
+            className="adm-icon-btn adm-icon-btn--bordered"
+            title="Edit Order"
+            aria-label={`Edit order ${o.id}`}
+            onClick={(e) => {
+              stop(e)
+              openOrder(o.id, true)
+            }}
+          >
+            <Pencil size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="adm-icon-btn adm-icon-btn--bordered"
+            title="View Order"
+            aria-label={`View order ${o.id}`}
+            onClick={(e) => {
+              stop(e)
+              openOrder(o.id)
+            }}
+          >
+            <Eye size={15} aria-hidden="true" />
+          </button>
+        </div>
       ),
     },
   ]
@@ -172,15 +187,19 @@ export function OrdersPage() {
   const selectedId = params.get('order')
   const selected = selectedId ? (all.find((o) => o.id === selectedId) ?? null) : null
 
-  function openOrder(id: string) {
+  /** View an order; with `edit`, the details open on its editable fields (fulfilment status). */
+  function openOrder(id: string, edit = false) {
     const next = new URLSearchParams(params)
     next.set('order', id)
+    if (edit) next.set('edit', '1')
+    else next.delete('edit')
     setParams(next)
   }
 
   function closeOrder() {
     const next = new URLSearchParams(params)
     next.delete('order')
+    next.delete('edit')
     setParams(next, { replace: true })
   }
 
@@ -242,6 +261,7 @@ export function OrdersPage() {
               { value: 'all', label: 'Any payment' },
               { value: 'Paid', label: 'Paid' },
               { value: 'Unpaid (COD)', label: 'Unpaid · COD' },
+              { value: 'Awaiting payment', label: 'Awaiting payment' },
             ]}
           />
           <SelectFilter label="Order date" value={date} onChange={setDate} options={DATE_OPTIONS} />
@@ -264,6 +284,7 @@ export function OrdersPage() {
         </div>
         <DataTable
           caption="Orders"
+          className="adm-orders-table"
           columns={columns}
           rows={pagination.pageItems}
           rowKey={(o) => o.id}
@@ -294,7 +315,7 @@ export function OrdersPage() {
           pagination.setPage(1)
         }}
       />
-      <OrderDetailDrawer order={selected} onClose={closeOrder} />
+      <OrderDetailDrawer order={selected} onClose={closeOrder} editing={params.get('edit') === '1'} />
     </div>
   )
 }

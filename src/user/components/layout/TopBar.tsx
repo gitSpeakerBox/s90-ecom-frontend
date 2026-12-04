@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown, Check } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
+import { countryDisplayName } from '../../../shared/services/countryService'
 import type { Country } from '../../../shared/data/countries'
 import './TopBar.css'
 
@@ -114,12 +115,12 @@ export const TopBar = ({
               aria-haspopup="listbox"
               aria-expanded={dropdownOpen}
               aria-label={t('topBar.countrySelectorAria', {
-                country: t(`topBar.countries.${country.code}`, { defaultValue: country.name }),
+                country: countryDisplayName(country, language, t),
               })}
             >
               <span className={`fi fi-${country.flag}`} aria-hidden="true" />
               <span className="country-name">
-                {t(`topBar.countries.${country.code}`, { defaultValue: country.name }).toUpperCase()}
+                {countryDisplayName(country, language, t).toUpperCase()}
               </span>
               <ChevronDown
                 size={12}
@@ -135,10 +136,8 @@ export const TopBar = ({
                 aria-label={t('topBar.selectCountry')}
               >
                 {countries.map((c) => {
-                  const isSelected = c.name === country.name
-                  const localizedCountryName = t(`topBar.countries.${c.code}`, {
-                    defaultValue: c.name,
-                  })
+                  const isSelected = c.code === country.code
+                  const localizedCountryName = countryDisplayName(c, language, t)
                   return (
                     <li
                       key={c.code}
@@ -156,7 +155,9 @@ export const TopBar = ({
                     >
                       <span className={`fi fi-${c.flag}`} aria-hidden="true" />
                       <span className="country-option-name">{localizedCountryName}</span>
-                      <span className="country-option-currency">({c.currency})</span>
+                      <span className="country-option-currency">
+                        ({c.currencySymbol && c.currencySymbol !== c.currency ? `${c.currency} · ${c.currencySymbol}` : c.currency})
+                      </span>
                       {isSelected && (
                         <Check size={14} className="country-option-check" />
                       )}

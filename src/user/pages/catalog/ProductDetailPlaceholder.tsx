@@ -31,7 +31,7 @@ import { formatPrice } from '../../../shared/utils/formatters'
 import { ProductCard } from '../../components/products/ProductCard'
 import { SizeGuide } from '../../components/products/SizeGuide'
 import type { JerseyProduct, Product, ShoeProduct } from '../../../shared/types/product'
-import { selectableBadgesFor, visibleBadgesFor, visibleSponsorsFor } from '../../../shared/services/badgeService'
+import { selectableBadgesFor, visibleBadgesFor } from '../../../shared/services/badgeService'
 import { deliveryWindow, useDeliveryDays } from '../../../shared/services/shippingService'
 import { DeliveryEstimate } from '../../components/products/DeliveryEstimate'
 import { BadgeSelector } from '../../components/products/BadgeSelector'
@@ -490,9 +490,10 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
   const formattedPersonalExtra = formatPrice(effectivePersonalExtra, language, currency)
 
   // Badge category label at top of right column
-  // First ACTIVE badge (Admin › Badges); its Admin label wins, else the badge name.
+  // First ACTIVE text badge (Admin › Badges); its Admin label wins, else the badge name.
+  // Image badges are patches the customer can add (Select Badges), not labels.
   const topBadge = useMemo(() => {
-    const badge = rawProduct ? visibleBadgesFor(rawProduct)[0] : undefined
+    const badge = rawProduct ? visibleBadgesFor(rawProduct).find((b) => !b.image) : undefined
     if (badge) {
       return (badge.label[language === 'ar' ? 'ar' : 'en'] || badge.name).toUpperCase()
     }
@@ -501,8 +502,6 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
     }
     return 'SERIES'
   }, [rawProduct, language, isJersey, jerseyProduct])
-
-  const sponsorBadges = rawProduct ? visibleSponsorsFor(rawProduct) : []
 
   // Subtitle (season or collection detail)
   const subtitle = useMemo(() => {
@@ -710,13 +709,6 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
           {/* Badge & Series */}
           <div className="product-meta-header">
             <span className="product-top-badge">{topBadge}</span>
-            {sponsorBadges.length > 0 && (
-              <span className="product-sponsor-badges">
-                {sponsorBadges.map((s) => (
-                  <img key={s.id} src={s.logo} alt={s.name} title={s.name} className="product-sponsor-logo" />
-                ))}
-              </span>
-            )}
           </div>
 
           {/* Main Title */}

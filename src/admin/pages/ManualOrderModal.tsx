@@ -1,18 +1,21 @@
 import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CircleAlert, LoaderCircle, Minus, PackageSearch, Plus, Search, Trash } from 'lucide-react'
+import { Check, CircleAlert, Link2, LoaderCircle, Minus, PackageSearch, Plus, Search, Trash } from 'lucide-react'
 import type { Order } from '../../shared/types/order'
 import { Dialog } from '../components/Dialog'
 import { useAdminData } from '../context/AdminDataContext'
 import {
   MAX_QUANTITY,
+  ManualOrderError,
   PAYMENT_METHODS,
+  PAYMENT_METHOD_HINTS,
   countryOptions,
   findCoupon,
   findOrderableProduct,
   hasErrors,
   jerseyBadgeOptions,
   manualOrderTotals,
+  manualShippingAvailable,
   newLine,
   placeManualOrder,
   priceLine,
@@ -30,7 +33,7 @@ import type {
   ManualPaymentMethod,
   PricedLine,
 } from '../services/manualOrderService'
-import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered } from '../../shared/services/productOptions'
+import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered, trackOptionFor } from '../../shared/services/productOptions'
 import { money } from '../utils/format'
 import './ManualOrderModal.css'
 
@@ -133,6 +136,11 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
       commit(() => {}, 'Manual order created successfully!')
       onCreated(order)
     } catch (err) {
+      // A refusal about one product or the coupon is also shown next to it.
+      if (err instanceof ManualOrderError && (err.lineKey || err.field)) {
+        const { lineKey, field } = err
+        setErrors((x) => ({ ...x, ...(field ? { [field]: err.message } : {}), ...(lineKey ? { lines: { ...x.lines, [lineKey]: err.message } } : {}) }))
+      }
       setSaveError(err instanceof Error ? err.message : 'The order could not be created. Please try again.')
       setSubmitting(false)
       inFlight.current = false
@@ -382,7 +390,12 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
                   </option>
                 ))}
               </select>
-              {err('payment')}
+              {err('payment') ??
+                (payment && PAYMENT_METHOD_HINTS[payment] ? (
+                  <span className="adm-hint adm-mo-pay-hint">
+                    <Link2 size={13} aria-hidden="true" /> {PAYMENT_METHOD_HINTS[payment]}
+                  </span>
+                ) : null)}
             </label>
             <label className="adm-field">
               <span className="adm-label">Coupon Code</span>
@@ -411,17 +424,22 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
           ) : (
             <ul className="adm-mo-summary">
               {priced.map((p) => (
-                <li key={p.line.key}>
-                  <div>
-                    <div className="adm-cell-primary">{p.product.name}</div>
-                    <div className="adm-cell-secondary">
-                      {[p.line.size ? `Size ${p.line.size}` : 'Size not chosen', ...p.options].join(' · ')}
-                    </div>
+                <li key={p.line.key} className="adm-mo-summary__item">
+                  <div className="adm-mo-summary__name">{p.product.name}</div>
+                  <dl className="adm-mo-summary__opts">
+                    {summaryOptions(p).map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}:</dt>
+                        <dd className={value ? undefined : 'adm-muted'}>{value || 'Not selected yet'}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="adm-mo-summary__price adm-num">
+                    <span className="adm-mo-summary__qty">
+                      Qty {p.line.quantity} × {money(p.unitPrice)}
+                    </span>
+                    <span className="adm-mo-summary__line-total">{money(p.lineTotal)}</span>
                   </div>
-                  <span className="adm-num adm-mo-summary__qty">
-                    {p.line.quantity} × {money(p.unitPrice)}
-                  </span>
-                  <span className="adm-num adm-cell-primary">{money(p.lineTotal)}</span>
                 </li>
               ))}
             </ul>
@@ -433,7 +451,15 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
             </div>
             <div>
               <span>Shipping</span>
-              <span>{priced.length === 0 ? money(0) : totals.isFreeShipping ? `Free (${money(0)})` : money(totals.shippingCost)}</span>
+              <span>
+                {priced.length === 0
+                  ? money(0)
+                  : customer.country && !manualShippingAvailable(customer.country)
+                    ? 'Not available for this country'
+                    : totals.isFreeShipping
+                      ? `Free (${money(0)})`
+                      : money(totals.shippingCost)}
+              </span>
             </div>
             {totals.discountAmount > 0 && (
               <div>
@@ -449,6 +475,40 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
         </section>
       </form>
     </Dialog>
+  )
+}
+
+/**
+ * Order summary rows for one product, one option per line, in this order:
+ * Size, Jersey Version, Badges, Sponsor, Matching Shorts, Matching Track.
+ * Only options the admin selected are listed (the version only when the
+ * jersey offers versions); Size is always listed because it is required.
+ */
+function summaryOptions(p: PricedLine): [string, string][] {
+  const rows: [string, string][] = [['Size', p.line.size]]
+  const c = p.customization
+  if (!p.isJersey || !c) return rows
+  const version = p.options.find((o) => o === 'Authentic' || o === 'Stadium')
+  if (version) rows.push(['Jersey Version', version])
+  if (c.badges.length) rows.push(['Badges', c.badges.join(', ')])
+  if (c.sponsorBadges.length) rows.push(['Sponsor', c.sponsorBadges.join(', ')])
+  if (c.shorts) rows.push(['Matching Shorts', 'Shorts'])
+  if (c.track) rows.push(['Matching Track', 'Track'])
+  return rows
+}
+
+/** A selectable option card (jersey version, Shorts, Track): black with white text when selected. */
+function ChoiceCard({ selected, title, price, onClick, label }: { selected: boolean; title: string; price: string; onClick: () => void; label: string }) {
+  return (
+    <button type="button" className={`adm-mo-choice${selected ? ' is-selected' : ''}`} aria-pressed={selected} aria-label={label} onClick={onClick}>
+      <span className="adm-mo-choice__check" aria-hidden="true">
+        {selected && <Check size={11} strokeWidth={3.5} />}
+      </span>
+      <span className="adm-mo-choice__text">
+        <span className="adm-mo-choice__title">{title}</span>
+        <span className="adm-mo-choice__price adm-num">{price}</span>
+      </span>
+    </button>
   )
 }
 
@@ -468,6 +528,7 @@ function LineEditor({
   const { line, product, isJersey } = priced
   const sizes = selectableSizes(product)
   const shorts = shortsOptionFor(product)
+  const track = trackOptionFor(product)
   const authentic = authenticOptionFor(product)
   const stadium = stadiumOffered(product)
   const version = authentic && (line.version === 'authentic' || !stadium) ? 'authentic' : 'stadium'
@@ -530,11 +591,6 @@ function LineEditor({
             </button>
           </div>
         </div>
-        <div className="adm-mo-line__price">
-          <span className="adm-label">Line total</span>
-          <span className="adm-num adm-cell-primary">{money(priced.lineTotal)}</span>
-          {priced.unitPrice !== product.price && <span className="adm-cell-secondary adm-num">{money(priced.unitPrice)} each</span>}
-        </div>
       </div>
       {error && (
         <span id={errorId} className="adm-field-error" role="alert">
@@ -544,28 +600,36 @@ function LineEditor({
 
       {isJersey && options && (
         <div className="adm-mo-jersey" aria-label="Jersey customization">
-          <div className="adm-mo-opt">
-            <span className="adm-label">Jersey version</span>
-            <div className="adm-segmented" role="group" aria-label="Jersey version">
-              {stadium && (
-                <button type="button" aria-pressed={version === 'stadium'} onClick={() => onChange({ version: 'stadium' })}>
-                  Stadium
-                </button>
-              )}
-              {authentic && (
-                <button type="button" aria-pressed={version === 'authentic'} onClick={() => onChange({ version: 'authentic' })}>
-                  Authentic (+ {money(authentic.price)})
-                </button>
-              )}
-            </div>
-          </div>
-          {shorts && (
+          {(stadium || authentic) && (
             <div className="adm-mo-opt">
-              <span className="adm-label">Shorts</span>
-              <label className="adm-chip-check">
-                <input type="checkbox" checked={line.shorts} onChange={(e) => onChange({ shorts: e.target.checked })} />
-                Add matching shorts (+ {money(shorts.price)})
-              </label>
+              <span className="adm-label">Jersey version</span>
+              <div className="adm-mo-choices" role="group" aria-label="Jersey version">
+                {stadium && (
+                  <ChoiceCard selected={version === 'stadium'} title="Stadium" price="Included" label="Stadium version, included" onClick={() => onChange({ version: 'stadium' })} />
+                )}
+                {authentic && (
+                  <ChoiceCard
+                    selected={version === 'authentic'}
+                    title="Authentic"
+                    price={`+ ${money(authentic.price)}`}
+                    label={`Authentic version, plus ${money(authentic.price)}`}
+                    onClick={() => onChange({ version: 'authentic' })}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+          {(shorts || track) && (
+            <div className="adm-mo-opt">
+              <span className="adm-label">Add-ons</span>
+              <div className="adm-mo-choices" role="group" aria-label="Add-ons">
+                {shorts && (
+                  <ChoiceCard selected={line.shorts} title="Shorts" price={`+ ${money(shorts.price)}`} label={`Shorts, plus ${money(shorts.price)}`} onClick={() => onChange({ shorts: !line.shorts })} />
+                )}
+                {track && (
+                  <ChoiceCard selected={line.track} title="Track" price={`+ ${money(track.price)}`} label={`Track, plus ${money(track.price)}`} onClick={() => onChange({ track: !line.track })} />
+                )}
+              </div>
             </div>
           )}
           <div className="adm-mo-opt">
@@ -575,12 +639,13 @@ function LineEditor({
                 {options.badges.map((b) => (
                   <label key={b.id} className="adm-chip-check">
                     <input type="checkbox" checked={line.badgeIds.includes(b.id)} onChange={() => onChange({ badgeIds: toggle(line.badgeIds, b.id) })} />
+                    {b.image && <img src={b.image} alt="" className="adm-mo-sponsor-logo" />}
                     {b.name} {b.price ? `(+ ${money(b.price)})` : ''}
                   </label>
                 ))}
               </div>
             ) : (
-              <span className="adm-hint">No active badges are assigned to this jersey (Admin › Badges).</span>
+              <span className="adm-hint">No active badges with an image are assigned to this jersey (Admin › Badges).</span>
             )}
           </div>
           <div className="adm-mo-opt">
@@ -601,6 +666,19 @@ function LineEditor({
           </div>
         </div>
       )}
+
+      {/* Line total: bottom-right of the card, updated on every change. */}
+      <div className="adm-mo-line__total" aria-live="polite">
+        {priced.unitPrice !== product.price || line.quantity > 1 ? (
+          <span className="adm-cell-secondary adm-num">
+            {line.quantity} × {money(priced.unitPrice)}
+          </span>
+        ) : null}
+        <span className="adm-mo-line__total-label">Line total</span>
+        <strong className="adm-num" data-testid="line-total">
+          {money(priced.lineTotal)}
+        </strong>
+      </div>
     </li>
   )
 }

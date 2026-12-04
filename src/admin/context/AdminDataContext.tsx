@@ -6,6 +6,7 @@ import { loadAdminCategories } from '../../shared/services/categoryService'
 import { loadAdminBanners } from '../services/bannerAdminService'
 import { loadShippingSettings } from '../../shared/services/shippingService'
 import { loadAdminBadges } from '../../shared/services/badgeService'
+import { loadAdminOrders } from '../services/orderAdminService'
 
 /**
  * Categories first (products show their category names), then products. A
@@ -29,6 +30,9 @@ async function loadCatalog(): Promise<void> {
     if (r[0].status === 'rejected') throw r[0].reason
     return r
   })
+  // Orders saved in MongoDB (after products: order lines link to their product pages).
+  // A failure leaves the Orders list as it was and does not block the catalog.
+  await loadAdminOrders().catch(() => {})
   if (categories) throw categories
   if (banners.status === 'rejected') throw banners.reason
 }

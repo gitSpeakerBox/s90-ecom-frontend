@@ -15,8 +15,8 @@ import {
 import { useLocale } from '../../context/LocaleContext'
 import { useCart, cartLineKey } from '../../context/CartContext'
 import { formatPrice } from '../../../shared/utils/formatters'
-import { convertCurrency } from '../../../shared/services/currencyService'
-import { CURRENCY_CONFIG, type SupportedCurrency } from '../../../shared/constants/currency'
+import { convertCurrency, currencyDecimals } from '../../../shared/services/currencyService'
+import { countryDisplayName } from '../../../shared/services/countryService'
 import { feeInBase, feeInCurrency, formatDeliveryEstimate, freeShippingMinQuantity, useDeliveryDays, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
 import {
   DEMO_COUPONS,
@@ -77,9 +77,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   const { items } = useCart()
   const deliveryCode = deliveryCountryCode ?? country.code
   // Delivery country shown next to the shipping charge (localized name).
-  const deliveryName = t(`topBar.countries.${deliveryCode}`, {
-    defaultValue: countries.find((c) => c.code === deliveryCode)?.name ?? deliveryCode,
-  })
+  const deliveryCountry = countries.find((c) => c.code === deliveryCode)
+  const deliveryName = deliveryCountry ? countryDisplayName(deliveryCountry, language, t) : deliveryCode
   const shippingLabel = (fallback: string) => `${t('cart.shipping', { defaultValue: fallback })} (${deliveryName})`
 
   // Drawer breakdown collapsed state
@@ -143,7 +142,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
 
   // Amounts in the customer's currency. The shipping charge is added exactly as
   // saved when it is set in that currency, so no currencies are mixed.
-  const decimals = CURRENCY_CONFIG[currency as SupportedCurrency]?.decimals ?? 2
+  const decimals = currencyDecimals(currency)
   const inDisplay = (qar: number) => {
     const f = 10 ** decimals
     return Math.round(convertCurrency(qar, currency, 'QAR') * f) / f

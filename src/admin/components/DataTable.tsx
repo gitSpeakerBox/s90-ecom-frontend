@@ -18,6 +18,8 @@ interface DataTableProps<T> {
   /** Controlled sort: the parent sorts (before paginating) and passes rows in order. */
   sortState?: SortState | null
   onSortChange?: (sort: SortState) => void
+  /** Extra class on the wrapper, for page-specific layouts (e.g. compact or stacked rows). */
+  className?: string
 }
 
 /**
@@ -35,6 +37,7 @@ export function DataTable<T>({
   defaultSort,
   sortState,
   onSortChange,
+  className,
 }: DataTableProps<T>) {
   const [internalSort, setInternalSort] = useState<SortState | null>(defaultSort ?? null)
   const controlled = sortState !== undefined
@@ -51,7 +54,7 @@ export function DataTable<T>({
   const alignClass = (a?: Column<T>['align']) => (a === 'right' ? 'is-right' : a === 'center' ? 'is-center' : '')
 
   return (
-    <div className="adm-table-wrap">
+    <div className={`adm-table-wrap${className ? ` ${className}` : ''}`}>
       <table className="adm-table">
         {caption && <caption className="adm-sr-only">{caption}</caption>}
         <thead>
@@ -64,6 +67,7 @@ export function DataTable<T>({
                   key={col.key}
                   scope="col"
                   className={alignClass(col.align)}
+                  data-col={col.key}
                   style={col.width ? { width: col.width } : undefined}
                   aria-sort={ariaSort}
                 >
@@ -114,7 +118,12 @@ export function DataTable<T>({
                 tabIndex={onRowClick ? 0 : undefined}
               >
                 {columns.map((col) => (
-                  <td key={col.key} className={`${alignClass(col.align)} ${col.nowrap ? 'is-nowrap' : ''}`}>
+                  <td
+                    key={col.key}
+                    className={`${alignClass(col.align)} ${col.nowrap ? 'is-nowrap' : ''}`}
+                    data-col={col.key}
+                    data-label={col.hideHeader ? undefined : col.header}
+                  >
                     {col.render(row)}
                   </td>
                 ))}

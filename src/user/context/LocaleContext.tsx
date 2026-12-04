@@ -11,10 +11,10 @@ import {
   type Country,
   COUNTRIES,
   DEFAULT_COUNTRY,
-  COUNTRY_CURRENCY_MAP,
   findCountryByCodeOrName,
 } from '../../shared/data/countries'
 import { BASE_CURRENCY, CHECKOUT_PAYMENT_CURRENCY } from '../../shared/constants/currency'
+import { loadStorefrontCountries, useStorefrontCountries } from '../../shared/services/countryService'
 import { detectUserCountry } from '../services/geoService'
 import i18n from '../i18n'
 
@@ -27,11 +27,16 @@ export interface LocaleContextType {
   setCountry: (country: Country) => void
   /** Active display currency mapped to user's country or selection */
   currency: string
+  /** Symbol of the display currency (as configured in Admin › Settings) */
+  currencySymbol: string
   /** Canonical base currency of product data in catalog (QAR) */
   baseCurrency: string
   /** Settlement/checkout payment currency (USD per requirement) */
   paymentCurrency: string
+  /** Countries the admin added and enabled (Admin › Settings › Shipping & Delivery). */
   countries: Country[]
+  /** True once the country list has been loaded from the server. */
+  countriesLoaded: boolean
   isDetectingCountry?: boolean
   t: (key: string, options?: Record<string, unknown>) => string
 }
@@ -67,18 +72,44 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
     return 'en'
   })
 
-  const [country, setCountryState] = useState<Country>(() => {
+  // The chosen country is kept as its ISO code (older visits saved the name).
+  const [selectedCode, setSelectedCode] = useState<string>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_COUNTRY)
+      const saved = localStorage.getItem(STORAGE_KEY_COUNTRY)?.trim()
       if (saved) {
-        const found = findCountryByCodeOrName(saved) || COUNTRIES.find((c) => c.name === saved)
-        if (found) return found
+        if (/^[A-Za-z]{2}$/.test(saved)) return saved.toUpperCase()
+        const found = findCountryByCodeOrName(saved)
+        if (found) return found.code
       }
     } catch {
       // localStorage unavailable
     }
-    return DEFAULT_COUNTRY
+    return DEFAULT_COUNTRY.code
   })
+
+  // Countries and currencies configured by the admin (source of truth: MongoDB).
+  const storefront = useStorefrontCountries()
+  const countriesLoaded = storefront.status === 'loaded'
+  useEffect(() => {
+    void loadStorefrontCountries().catch(() => {
+      // Keeps the current country until the list can be loaded.
+    })
+  }, [])
+
+  // The selected country when it is offered; otherwise the store default
+  // (Qatar, or the first active country). Until the list has loaded, the
+  // built-in entry stands in so the page renders immediately.
+  const country: Country = (() => {
+    const list = storefront.countries
+    if (list.length > 0) {
+      return (
+        list.find((c) => c.code === selectedCode) ??
+        list.find((c) => c.code === DEFAULT_COUNTRY.code) ??
+        list[0]
+      )
+    }
+    return COUNTRIES.find((c) => c.code === selectedCode) ?? DEFAULT_COUNTRY
+  })()
 
   const [isDetectingCountry, setIsDetectingCountry] = useState(false)
 
@@ -112,14 +143,9 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
         const result = await detectUserCountry()
         if (isCancelled || isManualRef.current) return
 
-        if (result.country) {
-          setCountryState(result.country)
-          try {
-            localStorage.setItem(STORAGE_KEY_COUNTRY, result.country.name)
-          } catch {
-            // ignore
-          }
-        }
+        // Applied only when the admin offers that country (checked against the loaded list).
+        const detected = result.countryCode ?? result.country?.code
+        if (detected) setSelectedCode(detected.toUpperCase())
       } catch {
         // Fail gracefully to default country without disrupting UI
       } finally {
@@ -149,13 +175,16 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [language])
 
+  // Remember the country in effect once the list is known (a deleted or hidden
+  // country falls back to the default, which is then remembered instead).
   useEffect(() => {
+    if (!countriesLoaded) return
     try {
-      localStorage.setItem(STORAGE_KEY_COUNTRY, country.name)
+      localStorage.setItem(STORAGE_KEY_COUNTRY, country.code)
     } catch {
       // ignore
     }
-  }, [country])
+  }, [countriesLoaded, country.code])
 
   // Explicit handlers ensuring country changes NEVER mutate language
   const setLanguage = (lang: Language) => {
@@ -167,14 +196,16 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
     isManualRef.current = true
     try {
       localStorage.setItem(STORAGE_KEY_MANUAL_COUNTRY, 'true')
-      localStorage.setItem(STORAGE_KEY_COUNTRY, newCountry.name)
+      localStorage.setItem(STORAGE_KEY_COUNTRY, newCountry.code)
     } catch {
       // ignore
     }
-    setCountryState(newCountry)
+    setSelectedCode(newCountry.code)
   }
 
-  const currency = COUNTRY_CURRENCY_MAP[country.name] || country.currency || BASE_CURRENCY
+  // The country's own currency, as configured (QAR for Qatar).
+  const currency = country.currency || BASE_CURRENCY
+  const currencySymbol = country.currencySymbol || currency
   const baseCurrency = BASE_CURRENCY
   const paymentCurrency = CHECKOUT_PAYMENT_CURRENCY
 
@@ -190,9 +221,12 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
         country,
         setCountry,
         currency,
+        currencySymbol,
         baseCurrency,
         paymentCurrency,
-        countries: COUNTRIES,
+        // Until the list loads (or if it cannot), only the current country is offered.
+        countries: storefront.countries.length > 0 ? storefront.countries : [country],
+        countriesLoaded,
         isDetectingCountry,
         t,
       }}

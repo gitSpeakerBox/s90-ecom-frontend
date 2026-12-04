@@ -20,6 +20,8 @@ export interface OrderItem {
 export interface OrderItemCustomization {
   version: 'stadium' | 'authentic'
   shorts: boolean
+  /** Matching track add-on (when the jersey offers it). */
+  track?: boolean
   /** Normal Badges (Admin › Badges), by name. */
   badges: string[]
   /** Sponsor Badges (Admin › Badges), by name. */
@@ -46,6 +48,13 @@ export interface OrderTimelineStep {
   isCurrent: boolean
 }
 
+export interface OrderPaymentLink {
+  url: string
+  status: 'active' | 'paid' | 'expired' | 'cancelled'
+  createdAt: string
+  expiresAt: string
+}
+
 export interface Order {
   id: string
   date: string
@@ -64,6 +73,10 @@ export interface Order {
   customerEmail?: string
   /** 'admin-manual' for orders created in Admin › Orders › Manual Order. */
   source?: 'admin-manual'
+  /** Payment status recorded by the server (absent on older in-memory orders). */
+  paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled'
+  /** Link sent to the customer to pay online (Link Payment orders). */
+  paymentLink?: OrderPaymentLink
   total: number
   items: OrderItem[]
   timeline: OrderTimelineStep[]

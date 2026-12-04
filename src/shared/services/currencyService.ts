@@ -12,6 +12,44 @@ import {
   type SupportedCurrency,
 } from '../constants/currency'
 
+/** Rate from QAR, symbol and decimals of one currency. */
+export interface CurrencyInfo {
+  code: string
+  symbol: string
+  rateFromBase: number
+  decimals: number
+}
+
+/**
+ * Currencies of the delivery countries configured in Admin › Settings ›
+ * Shipping & Delivery (GET /api/settings/shipping/countries). They take
+ * precedence over the built-in table, which only covers currencies no
+ * configured country uses (e.g. Admin reports in USD / GBP).
+ */
+const configured = new Map<string, CurrencyInfo>()
+
+/** Replaces the configured currencies with the server's (called when the country list loads). */
+export function registerCurrencies(list: CurrencyInfo[]): void {
+  configured.clear()
+  for (const c of list) {
+    if (c.code && c.rateFromBase > 0) configured.set(c.code.toUpperCase(), c)
+  }
+}
+
+/** Rate, symbol and decimals for a currency: configured first, then the built-in table. */
+export function currencyInfo(code: string): CurrencyInfo | undefined {
+  const key = String(code || '').toUpperCase()
+  const found = configured.get(key)
+  if (found) return found
+  const builtIn = CURRENCY_CONFIG[key as SupportedCurrency]
+  return builtIn ? { code: builtIn.code, symbol: builtIn.symbol, rateFromBase: builtIn.rateFromBase, decimals: builtIn.decimals } : undefined
+}
+
+/** Decimal places a currency is shown with (2 when unknown). */
+export function currencyDecimals(code: string): number {
+  return currencyInfo(code)?.decimals ?? 2
+}
+
 /**
  * Returns the exchange rate from base currency (QAR) to the target currency.
  */
@@ -21,8 +59,8 @@ export function getExchangeRate(
 ): number {
   if (targetCurrency === baseCurrency) return 1.0
 
-  const targetConfig = CURRENCY_CONFIG[targetCurrency as SupportedCurrency]
-  const baseConfig = CURRENCY_CONFIG[baseCurrency as SupportedCurrency]
+  const targetConfig = currencyInfo(targetCurrency)
+  const baseConfig = currencyInfo(baseCurrency)
 
   const rateTarget = targetConfig ? targetConfig.rateFromBase : DEFAULT_FALLBACK_RATE
   const rateBase = baseConfig ? baseConfig.rateFromBase : DEFAULT_FALLBACK_RATE
@@ -48,7 +86,7 @@ export function convertCurrency(
   const converted = amount * rate
 
   // Determine decimal precision (e.g. OMR uses 3 decimals, others use 2)
-  const decimals = CURRENCY_CONFIG[targetCurrency as SupportedCurrency]?.decimals ?? 2
+  const decimals = currencyDecimals(targetCurrency)
   const factor = 10 ** decimals
 
   return Math.round(converted * factor) / factor
