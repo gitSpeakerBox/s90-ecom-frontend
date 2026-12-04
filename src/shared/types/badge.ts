@@ -6,7 +6,7 @@ export type BadgeType = 'Normal Badge' | 'Sponsor Badge'
 
 /**
  * A badge of either type (Normal Badge or Sponsor Badge) — the single badge
- * record. Products reference it by `name` through their existing `badges` array.
+ * record, stored in the MongoDB `badges` collection. Products reference it by ID (`badgeIds`).
  */
 export interface BadgeDefinition {
   id: string
@@ -34,6 +34,8 @@ export interface BadgeDefinition {
   builtIn: boolean
   /** When the record was created in the Admin (ISO 8601). Unset for catalog / demo records. */
   createdAt?: string
+  /** Number of products carrying the badge (from the server; Admin only). */
+  productCount?: number
 }
 
 /**

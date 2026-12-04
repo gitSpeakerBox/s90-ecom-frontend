@@ -5,16 +5,23 @@ import { fetchAdminProducts } from '../services/productAdminService'
 import { loadAdminCategories } from '../../shared/services/categoryService'
 import { loadAdminBanners } from '../services/bannerAdminService'
 import { loadShippingSettings } from '../../shared/services/shippingService'
+import { loadAdminBadges } from '../../shared/services/badgeService'
 
 /**
  * Categories first (products show their category names), then products. A
  * category failure is reported, but products still load.
  */
 async function loadCatalog(): Promise<void> {
-  const categories = await loadAdminCategories().then(
-    () => null,
-    (err: unknown) => err
-  )
+  // Badges (Admin › Badges) are offered by the product form and resolve the products' badgeIds.
+  const [categories] = await Promise.all([
+    loadAdminCategories().then(
+      () => null,
+      (err: unknown) => err
+    ),
+    loadAdminBadges().catch(() => {
+      // Admin › Badges shows its own load error; products still load.
+    }),
+  ])
   // Banners show their category names, so they load after categories too; a banner failure does not block products.
   // Shipping charges are used by Admin › Orders › Manual Order totals.
   void loadShippingSettings().catch(() => {})

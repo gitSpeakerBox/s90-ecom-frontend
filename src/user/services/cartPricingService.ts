@@ -5,15 +5,17 @@ import type { JerseyAddOn, JerseyVersion } from '../constants/jerseyOptions'
  * Server-side cart pricing (`POST /api/checkout/quote`).
  *
  * Only the customer's choices are sent (product, size, quantity, jersey
- * version, Shorts/Track add-on, name & number). The backend reads every price
- * from the product stored in MongoDB; a price from the browser is never sent
- * or trusted.
+ * version, Shorts/Track add-on, name & number, badges). The backend reads every
+ * price from the product and badge records stored in MongoDB; a price from the
+ * browser is never sent or trusted.
  */
 
 export interface CartSelection {
   version?: JerseyVersion
   addOn?: JerseyAddOn
   nameNumber?: { name?: string; number?: string }
+  /** Chosen badges (the product's badges from Admin › Badges), by ID. */
+  badgeIds?: string[]
 }
 
 export interface QuoteLineInput {
@@ -31,6 +33,7 @@ export type QuoteLine =
       itemPrice: number
       lineTotal: number
       options: { code: string; label: string; value?: string; price: number }[]
+      badges?: { id: string; type: 'normal' | 'sponsor'; name: { en: string; ar: string }; price: number }[]
     }
   | { ok: false; productId: string; code: string; message: string }
 
@@ -52,6 +55,7 @@ export async function quoteCartLines(lines: QuoteLineInput[], signal?: AbortSign
               },
             }
           : {}),
+        ...(l.selection?.badgeIds?.length ? { badgeIds: l.selection.badgeIds } : {}),
       })),
     },
     signal,

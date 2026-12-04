@@ -12,11 +12,30 @@ import { ForgotPassword } from '../pages/auth/ForgotPassword'
 import { Wishlist } from '../pages/account/Wishlist'
 import { Checkout } from '../pages/checkout/Checkout'
 import { NotFound } from '../pages/errors/NotFound'
+import { AccountBlocked } from '../pages/errors/AccountBlocked'
+import { useAuth } from '../context/AuthContext'
 import { ProtectedRoute } from './ProtectedRoute'
 
+/** Address of the account-blocked page. */
+const BLOCKED_PATH = '/account-blocked'
+
 export const AppRoutes = () => {
+  const { status } = useAuth()
+
+  // A blocked account sees only the blocked page, on every route and after a refresh
+  // (the server keeps answering ACCOUNT_BLOCKED for this browser's session).
+  if (status === 'blocked') {
+    return (
+      <Routes>
+        <Route path={BLOCKED_PATH} element={<AccountBlocked />} />
+        <Route path="*" element={<Navigate to={BLOCKED_PATH} replace />} />
+      </Routes>
+    )
+  }
+
   return (
     <Routes>
+      <Route path={BLOCKED_PATH} element={status === 'restoring' ? null : <Navigate to="/" replace />} />
       <Route path="/" element={<Layout />}>
         <Route index element={<Landing />} />
         <Route path="jerseys" element={<JerseysHome />} />

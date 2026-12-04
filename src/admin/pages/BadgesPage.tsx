@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Award, Handshake, ImageOff, ImagePlus, Pencil, Plus, Trash, Upload } from 'lucide-react'
+import { Award, CircleAlert, Handshake, ImageOff, ImagePlus, LoaderCircle, Pencil, Plus, Trash, Upload } from 'lucide-react'
+import { ApiError, errorMessage } from '../../shared/api/client'
 import type { BadgeDefinition, BadgeType } from '../../shared/types/badge'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
@@ -17,11 +18,10 @@ import { getText } from '../services/localeTextService'
 import {
   BADGE_NAME_MAX,
   BADGE_TYPES,
-  createBadge,
   deleteBadge,
   listBadges,
-  productsWithBadge,
-  updateBadge,
+  loadAdminBadges,
+  saveBadge,
   validateBadge,
 } from '../../shared/services/badgeService'
 import type { BadgeInput } from '../../shared/services/badgeService'
@@ -80,16 +80,74 @@ function arabicName(badge: BadgeDefinition): string {
   return hasArabic(fallback) ? fallback : ''
 }
 
+/** Server field paths → form fields. */
+const FIELD_OF_PATH: Record<string, keyof BadgeInput> = {
+  'name.en': 'name',
+  'name.ar': 'nameAr',
+  price: 'price',
+  type: 'type',
+  image: 'image',
+}
+
 export function BadgesPage() {
-  const { commit } = useAdminData()
+  const { notify } = useAdminData()
   const [params, setParams] = useSearchParams()
   const typeFilter = typeFromParams(params)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortState | null>(null)
   const [form, setForm] = useState<{ open: boolean; badge: BadgeDefinition | null }>({ open: false, badge: null })
   const [confirm, setConfirm] = useState<BadgeDefinition | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [load, setLoad] = useState<{ status: 'loading' | 'ready' | 'error'; error: string | null }>({ status: 'loading', error: null })
+  /** Bumped whenever the registry was reloaded from the server. */
+  const [, setVersion] = useState(0)
 
-  // Single data source: every badge, both types.
+  const reload = useCallback(async () => {
+    try {
+      await loadAdminBadges()
+      setLoad({ status: 'ready', error: null })
+    } catch (err) {
+      setLoad({ status: 'error', error: errorMessage(err) })
+    }
+    setVersion((v) => v + 1)
+  }, [])
+
+  // Every visit / refresh of the page reads the saved badges from MongoDB again.
+  useEffect(() => {
+    let current = true
+    loadAdminBadges().then(
+      () => {
+        if (current) setLoad({ status: 'ready', error: null })
+      },
+      (err: unknown) => {
+        if (current) setLoad({ status: 'error', error: errorMessage(err) })
+      }
+    )
+    return () => {
+      current = false
+    }
+  }, [])
+
+  const removeBadge = async (badge: BadgeDefinition) => {
+    setDeleting(true)
+    try {
+      const { removedFromProducts } = await deleteBadge(badge)
+      notify(
+        removedFromProducts
+          ? `Badge “${badge.name}” deleted and removed from ${num(removedFromProducts)} product${removedFromProducts === 1 ? '' : 's'}.`
+          : `Badge “${badge.name}” deleted.`,
+        'success'
+      )
+      setConfirm(null)
+    } catch (err) {
+      notify(`Could not delete “${badge.name}”: ${errorMessage(err)}`, 'error')
+    } finally {
+      setDeleting(false)
+      await reload()
+    }
+  }
+
+  // Single data source: every badge, both types (as last loaded from the server).
   const all = listBadges('all')
   const countOf = (t: TypeFilter) => (t === 'all' ? all.length : all.filter((b) => b.type === t).length)
 
@@ -117,7 +175,7 @@ export function BadgesPage() {
   }
 
   const openAdd = () => setForm({ open: true, badge: null })
-  const confirmCount = confirm ? productsWithBadge(confirm.name).length : 0
+  const confirmCount = confirm?.productCount ?? 0
 
   const columns: Column<BadgeDefinition>[] = [
     {
@@ -173,8 +231,8 @@ export function BadgesPage() {
       key: 'products',
       header: 'Added Products',
       align: 'right',
-      render: (b) => <span className="adm-num">{num(productsWithBadge(b.name).length)}</span>,
-      sortValue: (b) => productsWithBadge(b.name).length,
+      render: (b) => <span className="adm-num">{num(b.productCount ?? 0)}</span>,
+      sortValue: (b) => b.productCount ?? 0,
     },
     {
       key: 'actions',
@@ -209,7 +267,7 @@ export function BadgesPage() {
   const sorted = sort ? sortRows(rows, columns, sort) : newestFirst(rows, (b) => b.createdAt)
   const pagination = usePagination(sorted, JSON.stringify([typeFilter, query]))
 
-  const noSponsorsYet = typeFilter === 'Sponsor Badge' && countOf('Sponsor Badge') === 0 && !query
+  const noSponsorsYet = load.status === 'ready' && typeFilter === 'Sponsor Badge' && countOf('Sponsor Badge') === 0 && !query
 
   return (
     <div className="adm-stack">
@@ -222,6 +280,18 @@ export function BadgesPage() {
           </button>
         }
       />
+
+      {load.status === 'error' && load.error && (
+        <div className="adm-form-errors" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <CircleAlert size={16} aria-hidden="true" />
+            Could not load badges: {load.error}
+          </span>
+          <button type="button" className="adm-btn adm-btn--sm" onClick={() => void reload()}>
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="adm-badge-tabs">
         <SegmentedControl
@@ -264,7 +334,15 @@ export function BadgesPage() {
               rowKey={(b) => b.id}
               sortState={sort}
               onSortChange={setSort}
-              empty={<EmptyState icon={Award} title="No badges match" text="Adjust the search or type filter, or add a new badge." />}
+              empty={
+                load.status === 'loading' ? (
+                  <EmptyState icon={LoaderCircle} title="Loading badges…" text="Fetching the saved badges from the database." />
+                ) : all.length === 0 ? (
+                  <EmptyState icon={Award} title="No badges yet" text="Add a badge to show it on product cards and product pages." />
+                ) : (
+                  <EmptyState icon={Award} title="No badges match" text="Adjust the search or type filter, or add a new badge." />
+                )
+              }
             />
           </div>
         )}
@@ -282,32 +360,37 @@ export function BadgesPage() {
             key={form.badge?.id ?? 'new'}
             badge={form.badge}
             initialType={typeFilter === 'all' ? 'Normal Badge' : typeFilter}
-            onDone={() => setForm({ open: false, badge: null })}
+            onCancel={() => setForm({ open: false, badge: null })}
+            onSaved={(saved, created) => {
+              setForm({ open: false, badge: null })
+              notify(created ? `Badge “${saved.name}” added.` : `Badge “${saved.name}” updated.`, 'success')
+              void reload()
+            }}
           />
         )}
       </Dialog>
 
       <Dialog
         open={Boolean(confirm)}
-        onClose={() => setConfirm(null)}
+        onClose={() => {
+          if (!deleting) setConfirm(null)
+        }}
         size="sm"
         title="Delete badge?"
         footer={
           <>
-            <button type="button" className="adm-btn" onClick={() => setConfirm(null)}>
+            <button type="button" className="adm-btn" onClick={() => setConfirm(null)} disabled={deleting}>
               Cancel
             </button>
             <button
               type="button"
               className="adm-btn adm-btn--destructive"
+              disabled={deleting}
               onClick={() => {
-                if (!confirm) return
-                const name = confirm.name
-                commit(() => deleteBadge(confirm), `Badge “${name}” deleted.`)
-                setConfirm(null)
+                if (confirm) void removeBadge(confirm)
               }}
             >
-              <Trash size={15} aria-hidden="true" /> Delete
+              <Trash size={15} aria-hidden="true" /> {deleting ? 'Deleting…' : 'Delete'}
             </button>
           </>
         }
@@ -317,7 +400,6 @@ export function BadgesPage() {
             <strong style={{ color: 'var(--adm-text)' }}>“{confirm.name}”</strong> ({confirm.type}) will be deleted and
             removed from {num(confirmCount)} product{confirmCount === 1 ? '' : 's'}. Other badges on those products are not
             affected.
-            {confirm.builtIn ? ' This is one of the original catalog badges.' : ''}
           </p>
         )}
       </Dialog>
@@ -325,23 +407,28 @@ export function BadgesPage() {
   )
 }
 
-const BADGE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
+/** Image formats the server accepts (stored in Cloudinary). */
+const BADGE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const BADGE_IMAGE_MAX_BYTES = 300 * 1024
 
 /** Add / Edit Badge form: Name, Name in Arabic, Price, Type, Badge Image. */
 function BadgeForm({
   badge,
   initialType,
-  onDone,
+  onCancel,
+  onSaved,
 }: {
   badge: BadgeDefinition | null
   /** Type pre-selected when adding (from the current listing filter). */
   initialType: BadgeType
-  onDone: () => void
+  onCancel: () => void
+  /** Called only after the server confirmed the save. */
+  onSaved: (saved: BadgeDefinition, created: boolean) => void
 }) {
-  const { commit } = useAdminData()
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
   const [values, setValues] = useState<BadgeInput>(() => {
-    if (!badge) return { name: '', nameAr: '', price: '', type: initialType, image: '' }
+    if (!badge) return { name: '', nameAr: '', price: '', type: initialType, image: '', imageFile: null }
     // Untouched catalog badges have no stored Arabic name yet: start from the
     // storefront's existing Arabic wording when there is one.
     const existingAr = badge.nameAr || defaultLabel(badge.name, 'ar')
@@ -351,50 +438,77 @@ function BadgeForm({
       price: String(badge.price),
       type: badge.type,
       image: badge.image,
+      imageFile: null,
     }
   })
   const [errors, setErrors] = useState<Partial<Record<keyof BadgeInput, string>>>({})
   const set = <K extends keyof BadgeInput>(key: K, value: BadgeInput[K]) => {
     setValues((v) => ({ ...v, [key]: value }))
     setErrors((e) => ({ ...e, [key]: undefined }))
+    setFormError(null)
   }
+
+  // Free the preview of a chosen file when it is replaced or the form closes.
+  useEffect(() => {
+    const url = values.imageFile ? values.image : ''
+    return () => {
+      if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+    }
+  }, [values.image, values.imageFile])
 
   const onImage = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // allow choosing the same file again after replacing
     if (!file) return
     if (!BADGE_IMAGE_TYPES.includes(file.type)) {
-      setErrors((er) => ({ ...er, image: 'Use a PNG, JPG, WebP or SVG image.' }))
+      setErrors((er) => ({ ...er, image: 'Use a PNG, JPG or WebP image.' }))
       return
     }
     if (file.size > BADGE_IMAGE_MAX_BYTES) {
       setErrors((er) => ({ ...er, image: 'Image must be 300 KB or smaller.' }))
       return
     }
-    const reader = new FileReader()
-    reader.onload = () => set('image', String(reader.result))
-    reader.onerror = () => setErrors((er) => ({ ...er, image: 'Could not read that file. Try another image.' }))
-    reader.readAsDataURL(file)
+    setValues((v) => ({ ...v, image: URL.createObjectURL(file), imageFile: file }))
+    setErrors((er) => ({ ...er, image: undefined }))
+    setFormError(null)
   }
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const removeImage = () => {
+    setValues((v) => ({ ...v, image: '', imageFile: null }))
+    setErrors((er) => ({ ...er, image: undefined }))
+  }
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (saving) return
+    const formEl = e.currentTarget
     const errs = validateBadge(values, badge ?? undefined)
     setErrors(errs)
-    const firstInvalid = (['name', 'nameAr', 'price', 'type'] as const).find((k) => errs[k])
+    const firstInvalid = (['name', 'nameAr', 'price', 'type', 'image'] as const).find((k) => errs[k])
     if (firstInvalid) {
-      e.currentTarget.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus()
+      formEl.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus()
       return
     }
-    const name = values.name.trim()
-    commit(
-      () => {
-        if (badge) updateBadge(badge, values)
-        else createBadge(values)
-      },
-      badge ? `Badge “${name}” updated.` : `Badge “${name}” added.`
-    )
-    onDone()
+    setSaving(true)
+    setFormError(null)
+    try {
+      const saved = await saveBadge(values, badge ?? undefined)
+      onSaved(saved, !badge)
+    } catch (err) {
+      // Nothing was saved: keep the form open with the entered values.
+      const fieldErrors: Partial<Record<keyof BadgeInput, string>> = {}
+      if (err instanceof ApiError) {
+        for (const issue of err.issues) {
+          const field = issue.path ? FIELD_OF_PATH[issue.path] : undefined
+          if (field && !fieldErrors[field]) fieldErrors[field] = issue.message
+        }
+        if (err.code === 'BADGE_NAME_TAKEN') fieldErrors.name = `A badge named “${values.name.trim()}” already exists.`
+      }
+      setErrors(fieldErrors)
+      setFormError(`Could not save the badge: ${errorMessage(err)}`)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const fieldError = (key: keyof BadgeInput) =>
@@ -409,7 +523,12 @@ function BadgeForm({
   })
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={(e) => void submit(e)} noValidate>
+      {formError && (
+        <div className="adm-form-errors" role="alert" style={{ marginBottom: 16 }}>
+          {formError}
+        </div>
+      )}
       <div className="adm-form-grid">
         <label className="adm-field">
           <span className="adm-label">
@@ -495,7 +614,12 @@ function BadgeForm({
 
         <div className="adm-field adm-field--full">
           <span className="adm-label" id="badge-image-label">
-            Badge Image
+            Badge Image{' '}
+            {values.type === 'Sponsor Badge' && (
+              <span className="adm-required" aria-hidden="true">
+                *
+              </span>
+            )}
           </span>
           <div className="adm-sponsor-logo-row">
             <div className="adm-sponsor-logo-preview adm-badge-image-preview">
@@ -519,13 +643,13 @@ function BadgeForm({
                   />
                 </label>
                 {values.image && (
-                  <button type="button" className="adm-btn adm-btn--sm adm-btn--ghost" onClick={() => set('image', '')}>
+                  <button type="button" className="adm-btn adm-btn--sm adm-btn--ghost" onClick={removeImage}>
                     Remove
                   </button>
                 )}
               </div>
               <p className="adm-hint" style={{ marginTop: 6 }}>
-                PNG, JPG, WebP or SVG, up to 300 KB. Kept for this session only (no file storage yet).
+                PNG, JPG or WebP, up to 300 KB. Required for a Sponsor Badge (shown as the sponsor logo).
               </p>
               {fieldError('image')}
             </div>
@@ -533,11 +657,11 @@ function BadgeForm({
         </div>
       </div>
       <div className="adm-dialog__footer" style={{ margin: '20px -24px -20px' }}>
-        <button type="button" className="adm-btn" onClick={onDone}>
+        <button type="button" className="adm-btn" onClick={onCancel} disabled={saving}>
           Cancel
         </button>
-        <button type="submit" className="adm-btn adm-btn--primary">
-          {badge ? 'Save badge' : 'Add Badge'}
+        <button type="submit" className="adm-btn adm-btn--primary" disabled={saving}>
+          {saving ? 'Saving…' : badge ? 'Save badge' : 'Add Badge'}
         </button>
       </div>
     </form>

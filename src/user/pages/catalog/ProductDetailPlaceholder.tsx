@@ -31,10 +31,11 @@ import { formatPrice } from '../../../shared/utils/formatters'
 import { ProductCard } from '../../components/products/ProductCard'
 import { SizeGuide } from '../../components/products/SizeGuide'
 import type { JerseyProduct, Product, ShoeProduct } from '../../../shared/types/product'
-import { visibleBadgesFor, visibleSponsorsFor } from '../../../shared/services/badgeService'
+import { selectableBadgesFor, visibleBadgesFor, visibleSponsorsFor } from '../../../shared/services/badgeService'
 import { deliveryWindow, useDeliveryDays } from '../../../shared/services/shippingService'
 import { DeliveryEstimate } from '../../components/products/DeliveryEstimate'
-import { COMPETITION_BADGE_OPTIONS, JERSEY_OPTION_PRICES, type JerseyAddOn } from '../../constants/jerseyOptions'
+import { BadgeSelector } from '../../components/products/BadgeSelector'
+import { type JerseyAddOn } from '../../constants/jerseyOptions'
 import {
   addOnOptionsFor,
   allowsNameNumber,
@@ -44,10 +45,6 @@ import {
   stadiumOffered,
 } from '../../../shared/services/productOptions'
 import './ProductDetailPlaceholder.css'
-
-// Competition badge surcharge (shared with Admin › Manual Order). Version and
-// add-on prices come from each product's settings stored in MongoDB.
-const { competitionBadge: badgeExtra } = JERSEY_OPTION_PRICES
 
 export const ProductDetailPlaceholder: React.FC = () => {
   const { slug = '' } = useParams<{ slug: string }>()
@@ -466,13 +463,18 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
   // Selected = the price is added; a name or a number is then required to add to the bag.
   const hasPersonalisation = canPersonalise && wantsPersonalisation
 
+  // Badges the customer can add (Admin › Badges records assigned to this jersey, with their saved prices).
+  const selectableBadges = useMemo(() => selectableBadgesFor(rawProduct), [rawProduct])
+  const chosenBadges = selectableBadges.filter((b) => selectedBadges.includes(b.id))
+  const chosenBadgesTotal = chosenBadges.reduce((s, b) => s + b.price, 0)
+
   const totalPrice = useMemo(() => {
     let sum = basePrice
     if (isJersey && effectiveStyle === 'authentic') {
       sum += authenticExtra
     }
     if (isJersey) {
-      sum += selectedBadges.length * badgeExtra
+      sum += chosenBadgesTotal
       if (hasPersonalisation) {
         sum += effectivePersonalExtra
       }
@@ -481,11 +483,10 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
       }
     }
     return Math.round(sum * 100) / 100
-  }, [basePrice, isJersey, effectiveStyle, authenticExtra, selectedBadges, hasPersonalisation, effectivePersonalExtra, chosenAddOn])
+  }, [basePrice, isJersey, effectiveStyle, authenticExtra, chosenBadgesTotal, hasPersonalisation, effectivePersonalExtra, chosenAddOn])
 
   const formattedTotalPrice = formatPrice(totalPrice, language, currency)
   const formattedAuthenticExtra = formatPrice(authenticExtra, language, currency)
-  const formattedBadgeExtra = formatPrice(badgeExtra, language, currency)
   const formattedPersonalExtra = formatPrice(effectivePersonalExtra, language, currency)
 
   // Badge category label at top of right column
@@ -568,9 +569,9 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
     )
   }
 
-  const toggleBadgeSelection = (badgeName: string) => {
+  const toggleBadgeSelection = (badgeId: string) => {
     setSelectedBadges((prev) =>
-      prev.includes(badgeName) ? prev.filter((b) => b !== badgeName) : [...prev, badgeName]
+      prev.includes(badgeId) ? prev.filter((b) => b !== badgeId) : [...prev, badgeId]
     )
   }
 
@@ -593,7 +594,7 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
     const customNotes: string[] = []
     if (isJersey) {
       if (effectiveStyle === 'authentic') customNotes.push('Authentic Player Fit')
-      if (selectedBadges.length > 0) customNotes.push(`Badges: ${selectedBadges.join(', ')}`)
+      if (chosenBadges.length > 0) customNotes.push(`Badges: ${chosenBadges.map((b) => b.name.en).join(', ')}`)
       if (hasPersonalisation) {
         customNotes.push(`Name: ${customName.toUpperCase().trim() || '—'}, #${customNumber.trim() || '—'}`)
       }
@@ -613,6 +614,7 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
             selection: {
               ...(effectiveStyle ? { version: effectiveStyle } : {}),
               ...(chosenAddOn ? { addOn: chosenAddOn.id } : {}),
+              ...(chosenBadges.length > 0 ? { badgeIds: chosenBadges.map((b) => b.id) } : {}),
               ...(hasPersonalisation
                 ? {
                     nameNumber: {
@@ -781,29 +783,16 @@ const ProductDetailContent: React.FC<{ slug: string }> = ({ slug }) => {
             </div>
           )}
 
-          {/* Options: Select Badges (shown once competition badges are configured) */}
-          {isJersey && COMPETITION_BADGE_OPTIONS.length > 0 && (
-            <div className="option-section">
-              <div className="option-label-row">
-                <span className="option-label">{t('productDetail.selectBadges')}</span>
-              </div>
-              <div className="badge-options-row">
-                {COMPETITION_BADGE_OPTIONS.map((badgeName) => {
-                  const isChecked = selectedBadges.includes(badgeName)
-                  return (
-                    <button
-                      key={badgeName}
-                      type="button"
-                      className={`badge-selector-btn ${isChecked ? 'is-active' : ''}`}
-                      onClick={() => toggleBadgeSelection(badgeName)}
-                    >
-                      {isChecked && <Check size={12} className="check-badge-icon" />}
-                      <span>{badgeName} (+ {formattedBadgeExtra})</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+          {/* Options: Select Badges — the jersey's badges from Admin › Badges (image, name, saved price) */}
+          {isJersey && selectableBadges.length > 0 && (
+            <BadgeSelector
+              badges={selectableBadges}
+              selectedIds={selectedBadges}
+              onToggle={toggleBadgeSelection}
+              language={language}
+              currency={currency}
+              t={t}
+            />
           )}
 
           {/* Personalisation Box (only when Admin allows name & number) */}

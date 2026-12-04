@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CircleAlert, LoaderCircle, Truck } from 'lucide-react'
+import { CircleAlert, LoaderCircle, Pencil, Truck } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
 import { DataTable } from '../components/DataTable'
@@ -22,9 +22,14 @@ import {
 } from '../services/settingsAdminService'
 
 /**
- * Admin › Settings › Shipping & Delivery: one shipping charge per delivery
- * country, in that country's currency. Loaded from and saved to MongoDB
+ * Admin › Settings › Shipping & Delivery: one shipping charge (in the country's
+ * currency) and estimated delivery days per delivery country, plus the
+ * free-shipping quantity. Loaded from and saved to MongoDB
  * (GET / PUT /api/admin/settings/shipping); saving needs the admin role.
+ *
+ * Read-only by default: Edit enables the fields, Save Changes validates and
+ * saves them (then shows the saved values read-only), Cancel restores the
+ * saved values. Nothing is saved while typing.
  */
 export function SettingsPage() {
   const { notify } = useAdminData()
@@ -39,6 +44,30 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [reloadNonce, setReloadNonce] = useState(0)
+  const [editing, setEditing] = useState(false)
+
+  /** Shows saved settings in the form fields (after loading, saving or cancelling). */
+  const showSaved = (data: AdminShippingSettings) => {
+    setFees(Object.fromEntries(data.rates.map((r) => [r.countryCode, String(r.fee)])))
+    setDays(Object.fromEntries(data.rates.map((r) => [r.countryCode, { min: String(r.deliveryDays.min), max: String(r.deliveryDays.max) }])))
+    setMinQuantity(String(data.freeShippingMinQuantity))
+  }
+
+  const startEditing = () => {
+    if (!loaded || !canEdit) return
+    setErrors({})
+    setSaveError(null)
+    setEditing(true)
+  }
+
+  /** Discards unsaved changes: back to the saved values, read-only. */
+  const cancelEditing = () => {
+    if (saving) return
+    if (loaded) showSaved(loaded)
+    setErrors({})
+    setSaveError(null)
+    setEditing(false)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -46,9 +75,8 @@ export function SettingsPage() {
       .then((data) => {
         if (cancelled) return
         setLoaded(data)
-        setFees(Object.fromEntries(data.rates.map((r) => [r.countryCode, String(r.fee)])))
-        setDays(Object.fromEntries(data.rates.map((r) => [r.countryCode, { min: String(r.deliveryDays.min), max: String(r.deliveryDays.max) }])))
-        setMinQuantity(String(data.freeShippingMinQuantity))
+        showSaved(data)
+        setEditing(false)
         setLoadError(null)
       })
       .catch((err: unknown) => {
@@ -73,7 +101,7 @@ export function SettingsPage() {
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!loaded || saving) return
+    if (!loaded || saving || !editing) return
     setSaveError(null)
     const errs: Record<string, string> = {}
     for (const row of loaded.rates) {
@@ -106,9 +134,8 @@ export function SettingsPage() {
     try {
       const saved = await saveShippingSettings(loaded, fees, minQuantity, days)
       setLoaded(saved)
-      setFees(Object.fromEntries(saved.rates.map((r) => [r.countryCode, String(r.fee)])))
-      setDays(Object.fromEntries(saved.rates.map((r) => [r.countryCode, { min: String(r.deliveryDays.min), max: String(r.deliveryDays.max) }])))
-      setMinQuantity(String(saved.freeShippingMinQuantity))
+      showSaved(saved)
+      setEditing(false)
       // Keep the storefront copy in this browser current as well.
       void loadShippingSettings().catch(() => {})
       notify('Shipping charges and delivery days saved. Checkout and product pages use the new values.', 'success')
@@ -157,7 +184,7 @@ export function SettingsPage() {
               aria-invalid={Boolean(errors[r.countryCode]) || undefined}
               aria-describedby={errors[r.countryCode] ? `fee-${r.countryCode}-error` : undefined}
               value={fees[r.countryCode] ?? ''}
-              disabled={!canEdit || saving}
+              disabled={!editing || saving}
               onChange={(e) => setFee(r.countryCode, e.target.value)}
             />
             <span className="adm-muted">{r.currency}</span>
@@ -189,7 +216,7 @@ export function SettingsPage() {
                 aria-invalid={Boolean(minErr) || undefined}
                 aria-describedby={minErr || maxErr ? errId : undefined}
                 value={days[r.countryCode]?.min ?? ''}
-                disabled={!canEdit || saving}
+                disabled={!editing || saving}
                 onChange={(e) => setDay(r.countryCode, 'min', e.target.value)}
               />
               <span className="adm-muted" aria-hidden="true">–</span>
@@ -202,7 +229,7 @@ export function SettingsPage() {
                 aria-invalid={Boolean(maxErr) || undefined}
                 aria-describedby={minErr || maxErr ? errId : undefined}
                 value={days[r.countryCode]?.max ?? ''}
-                disabled={!canEdit || saving}
+                disabled={!editing || saving}
                 onChange={(e) => setDay(r.countryCode, 'max', e.target.value)}
               />
               <span className="adm-muted">days</span>
@@ -231,6 +258,7 @@ export function SettingsPage() {
             </span>
           }
           subtitle="Shipping charge (in that country's currency) and estimated delivery days per delivery country. Checkout applies the charge of the customer's delivery country; the product page, checkout and order confirmation show its delivery days."
+          actions={canEdit && loaded && editing ? <Badge tone="neutral">Editing</Badge> : undefined}
           flush
         >
           {saveError && (
@@ -254,7 +282,7 @@ export function SettingsPage() {
             <>
               {!loaded.saved && (
                 <p className="adm-hint" role="note" style={{ padding: '12px 16px 0' }}>
-                  Not saved yet: these are the initial charges. Click “Save Changes” to apply them at checkout.
+                  Not saved yet: these are the initial charges. Click “Edit”, then “Save Changes” to apply them at checkout.
                 </p>
               )}
               {!canEdit && (
@@ -274,7 +302,7 @@ export function SettingsPage() {
                     name="freeShippingMinQuantity"
                     inputMode="numeric"
                     value={minQuantity}
-                    disabled={!canEdit || saving}
+                    disabled={!editing || saving}
                     aria-invalid={Boolean(errors.minQuantity) || undefined}
                     aria-describedby={errors.minQuantity ? 'free-shipping-min-quantity-error' : 'free-shipping-min-quantity-hint'}
                     onChange={(e) => {
@@ -295,7 +323,7 @@ export function SettingsPage() {
                   </span>
                 )}
               </div>
-              {/* Save Changes: below every country's charge and delivery days */}
+              {/* Action bar below every country's charge and delivery days */}
               <div
                 className="adm-settings-actions"
                 style={{
@@ -312,16 +340,29 @@ export function SettingsPage() {
                 <p className="adm-hint" style={{ margin: 0 }}>
                   {loaded.updatedAt ? `Last saved ${new Date(loaded.updatedAt).toLocaleString('en-GB')}.` : 'Not saved yet.'}
                 </p>
-                {canEdit && (
-                  <button type="submit" className="adm-btn adm-btn--primary" disabled={saving} aria-busy={saving}>
-                    {saving ? (
-                      <>
-                        <LoaderCircle size={15} className="adm-pf-spin" aria-hidden="true" /> Saving…
-                      </>
-                    ) : (
-                      'Save Changes'
-                    )}
-                  </button>
+                {/* Bottom-right: Edit (read-only), or Cancel + Save Changes (edit mode) */}
+                {canEdit && !editing && (
+                  <span style={{ display: 'inline-flex', gap: 8, marginInlineStart: 'auto' }}>
+                    <button type="button" className="adm-btn" onClick={startEditing} aria-label="Edit Shipping & Delivery settings">
+                      <Pencil size={15} aria-hidden="true" /> Edit
+                    </button>
+                  </span>
+                )}
+                {canEdit && editing && (
+                  <span style={{ display: 'inline-flex', gap: 8, marginInlineStart: 'auto' }}>
+                    <button type="button" className="adm-btn" onClick={cancelEditing} disabled={saving}>
+                      Cancel
+                    </button>
+                    <button type="submit" className="adm-btn adm-btn--primary" disabled={saving} aria-busy={saving}>
+                      {saving ? (
+                        <>
+                          <LoaderCircle size={15} className="adm-pf-spin" aria-hidden="true" /> Saving…
+                        </>
+                      ) : (
+                        'Save Changes'
+                      )}
+                    </button>
+                  </span>
                 )}
               </div>
             </>

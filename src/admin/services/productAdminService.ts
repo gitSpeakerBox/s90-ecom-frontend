@@ -283,9 +283,9 @@ export function valuesForSizeType(values: ProductFormValues, sizeType: JerseySiz
   return { ...values, sizeType, sizes: [...preset], unavailableSizes: [] }
 }
 
+/** The product's badges of one type, as saved badge IDs (from `badgeIds`; older data by name). */
 function badgeIdsOfType(p: Product, type: BadgeDefinition['type']): string[] {
-  return p.badges
-    .map((name) => getBadgeByName(name))
+  return [...(p.badgeIds ?? []).map((id) => getBadgeById(id)), ...p.badges.map((name) => getBadgeByName(name))]
     .filter((b): b is BadgeDefinition => Boolean(b && b.type === type && OBJECT_ID_RE.test(b.id)))
     .map((b) => b.id)
 }
@@ -295,10 +295,16 @@ export function extraBadgeNames(p: Product): string[] {
   const normal = badgeIdsOfType(p, 'Normal Badge')
   const sponsor = badgeIdsOfType(p, 'Sponsor Badge')
   const kept = new Set([normal[0], sponsor[0]].filter(Boolean))
-  return p.badges.filter((name) => {
+  const extra = new Set<string>()
+  for (const id of p.badgeIds ?? []) {
+    const b = getBadgeById(id)
+    if (b && !kept.has(b.id)) extra.add(b.name)
+  }
+  for (const name of p.badges) {
     const b = getBadgeByName(name)
-    return !b || !kept.has(b.id)
-  })
+    if (!b || !kept.has(b.id)) extra.add(b?.name ?? name)
+  }
+  return [...extra]
 }
 
 export function toFormValues(p: Product): ProductFormValues {

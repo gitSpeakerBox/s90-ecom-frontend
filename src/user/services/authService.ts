@@ -259,13 +259,3 @@ export const authService = {
     return backendUnavailable()
   },
 }
-
-/** Account as listed in Admin › Users: public fields plus its linked sign-in methods. */
-export interface AdminAccountRecord extends AuthUser {
-  signInMethods: SignInMethod[]
-}
-
-/** Registered customer accounts for Admin › Users. Empty until the customer-management API exists. */
-export function listAccountsWithSignIn(): AdminAccountRecord[] {
-  return []
-}

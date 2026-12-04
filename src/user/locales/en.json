@@ -738,6 +738,14 @@
       "intendedUseTitle": "Intended Use",
       "stadiumIntendedUse": "Ideal for fans cheering at the stadium, street fashion, and everyday casual wear.",
       "authenticIntendedUse": "Engineered for competitive match play, rigorous training, and collectors seeking on-pitch specs."
+    },
+    "badgePicker": {
+      "selected": "Selected",
+      "add": "Add badge",
+      "remove": "Remove badge",
+      "close": "Close",
+      "selectedSummary": "{{count}} selected · + {{amount}}",
+      "preview": "Preview {{name}}"
     }
   },
   "auth": {
@@ -792,7 +800,7 @@
     "errors": {
       "api": {
         "INVALID_CREDENTIALS": "Incorrect email or password.",
-        "ACCOUNT_BLOCKED": "This account has been blocked. Please contact customer support.",
+        "ACCOUNT_BLOCKED": "Your account has been blocked. Your account access has been restricted. Please contact the store administrator for assistance.",
         "ACCOUNT_LOCKED": "Too many failed sign-in attempts. Please try again in 15 minutes.",
         "TOO_MANY_REQUESTS": "Too many attempts. Please wait a few minutes and try again.",
         "EMAIL_TAKEN": "An account with this email address already exists.",
@@ -819,5 +827,9 @@
       "otpRequired": "Please enter the 6-digit verification code",
       "otpInvalid": "Verification code must be 6 digits"
     }
+  },
+  "accountBlocked": {
+    "title": "Your Account Has Been Blocked",
+    "message": "Your account access has been restricted. Please contact the store administrator for assistance."
   }
 }

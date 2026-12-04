@@ -25,7 +25,7 @@ import { BarList } from '../components/charts/BarList'
 import { useAdminData } from '../context/AdminDataContext'
 import { listOrders, sortByDateDesc, isOpenOrder, earliestOrderDate } from '../services/orderAdminService'
 import { listProducts } from '../services/productAdminService'
-import { listCustomers } from '../services/userAdminService'
+import { useAdminUsers } from '../services/userAdminService'
 import { ordersInRange, productSales, statusBreakdown, summarize, timeSeries } from '../services/analyticsService'
 import { DASHBOARD_PRESETS, describeRange, resolvePreset } from '../utils/dateRange'
 import { TYPE_COLORS } from '../utils/status'
@@ -52,6 +52,7 @@ export function DashboardPage() {
   // Local to this page — never touches the storefront's currency preference.
   const [currency, setCurrency] = useState<RevenueCurrency>(BASE_REVENUE_CURRENCY)
 
+  const customerAccounts = useAdminUsers('customers')
   const data = (() => {
     const range = resolvePreset(preset)
     const all = listOrders()
@@ -69,7 +70,6 @@ export function DashboardPage() {
       pending: orders.filter(isOpenOrder).length,
       delivered: orders.filter((o) => o.status === 'Delivered').length,
       products: listProducts().length,
-      customers: listCustomers().length,
       earliest: earliestOrderDate(),
       latest: sortByDateDesc(all)[0]?.date,
     }
@@ -156,9 +156,9 @@ export function DashboardPage() {
         <MetricCard label="Total Products" value={num(data.products)} icon={Package} hint="Live catalog · all time" />
         <MetricCard
           label="Total Customers"
-          value={num(data.customers)}
+          value={customerAccounts.status === 'ready' ? num(customerAccounts.users.length) : '—'}
           icon={Users}
-          hint="Accounts + order recipients"
+          hint="Registered customer accounts"
         />
         <MetricCard label="Pending Orders" value={num(data.pending)} icon={Clock} hint="Not yet delivered" />
         <MetricCard label="Delivered Orders" value={num(data.delivered)} icon={CircleCheck} hint={periodHint} />

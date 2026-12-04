@@ -8,6 +8,7 @@ import {
   useRef,
   type ReactNode,
 } from 'react'
+import { useLocation } from 'react-router-dom'
 import { authService, toAuthError, type AuthUser, type OtpRequestResult } from '../services/authService'
 import { onUnauthorized, setCsrfToken } from '../../shared/api/client'
 import { useToast } from './ToastContext'
@@ -23,8 +24,12 @@ export interface User {
   photoURL?: string
 }
 
-/** `restoring` while the server is asked whether a session exists (page load / refresh). */
-export type AuthStatus = 'restoring' | 'signedIn' | 'signedOut'
+/**
+ * `restoring` while the server is asked whether a session exists (page load / refresh).
+ * `blocked` when the server answers ACCOUNT_BLOCKED for this browser's session: the
+ * storefront then shows only the account-blocked page (see AppRoutes).
+ */
+export type AuthStatus = 'restoring' | 'signedIn' | 'signedOut' | 'blocked'
 
 export interface AuthContextType {
   user: User | null
@@ -64,6 +69,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 const LEGACY_SESSION_KEY = 's90_mock_user'
 /** Re-check the session when the tab becomes visible again, at most this often. */
 const REVALIDATE_MS = 60_000
+/** Re-check the session on navigation, at most this often (blocks apply without a reload). */
+const NAVIGATION_REVALIDATE_MS = 10_000
 
 const mapAuthUser = (authUser: AuthUser): User => ({
   id: authUser.id,
@@ -85,11 +92,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null)
   const [status, setStatus] = useState<AuthStatus>('restoring')
   const lastCheck = useRef(0)
+  const statusRef = useRef<AuthStatus>('restoring')
+  statusRef.current = status
+  const { pathname } = useLocation()
 
   const signedOut = useCallback(() => {
     setCsrfToken('customer', null)
     setUser(null)
     setStatus('signedOut')
+  }, [])
+
+  /** The server refused this browser's session because the account is blocked. */
+  const blocked = useCallback(() => {
+    setCsrfToken('customer', null)
+    setUser(null)
+    setStatus('blocked')
   }, [])
 
   /** Applies the server's answer to "who is signed in?" (cookie session). */
@@ -107,12 +124,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const applySessionError = useCallback(
     (err: unknown) => {
-      const error = toAuthError(err)
-      // Blocked (server ended the session) or server unreachable: nobody can be confirmed as signed in.
-      signedOut()
-      if (error.code === 'ACCOUNT_BLOCKED') showToast(error.message, { type: 'error' })
+      // Blocked: the dedicated blocked page is shown. Server unreachable: nobody can be confirmed as signed in.
+      if (toAuthError(err).code === 'ACCOUNT_BLOCKED') blocked()
+      else signedOut()
     },
-    [showToast, signedOut]
+    [blocked, signedOut]
   )
 
   /** Asks the server who is signed in. */
@@ -144,14 +160,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [applySession, applySessionError])
 
   // Any customer API call that finds the session gone (expired, signed out
-  // elsewhere, account blocked) signs the user out here too.
+  // elsewhere) signs the user out here too; a signed-in account that was blocked
+  // gets the blocked page. (A signed-out visitor whose sign-in is refused because
+  // the account is blocked stays on the Login page, which shows the message.)
   useEffect(() => {
     onUnauthorized('customer', (error) => {
-      signedOut()
-      if (error.code === 'ACCOUNT_BLOCKED') showToast(toAuthError(error).message, { type: 'error' })
+      if (error.code === 'ACCOUNT_BLOCKED' && statusRef.current !== 'signedOut') blocked()
+      else signedOut()
     })
     return () => onUnauthorized('customer', null)
-  }, [showToast, signedOut])
+  }, [blocked, signedOut])
+
+  // Moving to another page: re-check a signed-in (or blocked) session, so a block
+  // or unblock made by the store takes effect without a reload.
+  useEffect(() => {
+    if (status !== 'signedIn' && status !== 'blocked') return
+    if (Date.now() - lastCheck.current > NAVIGATION_REVALIDATE_MS) void restore()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on navigation only
+  }, [pathname])
 
   // Returning to the tab: confirm the session is still valid (blocked, expired, signed out in another tab).
   useEffect(() => {

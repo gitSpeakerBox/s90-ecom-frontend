@@ -6,6 +6,7 @@ import { useLocale } from '../../context/LocaleContext'
 import { useCart, type CartItem as CartItemType } from '../../context/CartContext'
 import { findProductBySlug, getLocalizedProduct } from '../../services/productService'
 import { formatPrice } from '../../../shared/utils/formatters'
+import { badgeDisplayName, selectableBadgesFor } from '../../../shared/services/badgeService'
 import './CartItem.css'
 
 interface RemoveItemModalProps {
@@ -330,7 +331,20 @@ export const CartItem: React.FC<CartItemProps> = ({
     return t('cart.sizeJersey', { size: item.size, defaultValue: `Size : ${item.size}` })
   })()
 
-  const detailRows = detailed ? cartLineDetails(item) : []
+  // Chosen badges with their name (shopper's language) and saved price; falls back to the saved note.
+  const badgeSummary = (() => {
+    const ids = item.selection?.badgeIds ?? []
+    if (!ids.length || !rawProduct) return null
+    const known = selectableBadgesFor(rawProduct).filter((b) => ids.includes(b.id))
+    if (!known.length) return null
+    return known.map((b) => badgeDisplayName(b, language) + ' (+ ' + formatPrice(b.price, language, currency) + ')').join(', ')
+  })()
+  const detailRows = (detailed ? cartLineDetails(item) : []).map((row) =>
+    row.key === 'badges' && badgeSummary ? { ...row, value: badgeSummary } : row
+  )
+  const optionNotes = (item.options ?? []).map((note) =>
+    note.startsWith('Badges: ') && badgeSummary ? t('cart.detailBadges', { defaultValue: 'Badges' }) + ': ' + badgeSummary : note
+  )
   const detailLabel: Record<DetailKey, string> = {
     size: t('cart.detailSize', { defaultValue: 'Size' }),
     version: t('cart.detailVersion', { defaultValue: 'Version' }),
@@ -439,8 +453,8 @@ export const CartItem: React.FC<CartItemProps> = ({
                 </dl>
               )
             ) : (
-              item.options && item.options.length > 0 && (
-                <p className="cart-item-options">{item.options.join(' · ')}</p>
+              optionNotes.length > 0 && (
+                <p className="cart-item-options">{optionNotes.join(' · ')}</p>
               )
             )}
           </div>

@@ -1,21 +1,15 @@
-import { listAccountsWithSignIn } from '../../user/services/authService'
+import { useCallback, useEffect, useState } from 'react'
+import { apiRequest } from '../../shared/api/client'
 import type { SignInMethod } from '../../user/services/authService'
-import { isAccountBlocked, setAccountBlocked } from '../../shared/services/accountAccess'
-import { listOrders } from './orderAdminService'
 
 /**
- * Customer records available in the existing code:
- * 1. Registered accounts — the in-memory account registry in authService
- *    (demo accounts, Sign Up accounts, and phone / Google sign-ins this session).
- *    Each carries the sign-in methods actually set up or used.
- * 2. Order recipients — names/phones on the demo orders' shipping addresses.
- *    They have no account, so their sign-in method is "Guest" and they
- *    cannot be blocked.
- *
- * No admin staff records exist anywhere in the project.
+ * Admin › Users, backed by the Users API (the same MongoDB `users` collection
+ * that registration and sign-in write to):
+ * - GET   /api/admin/users?kind=customers|staff
+ * - PATCH /api/admin/users/:id/status { status: 'active' | 'blocked' } (admin role)
+ * Blocking is enforced by the server on every storefront request.
  */
 
-export type CustomerSource = 'Registered account' | 'Order recipient'
 export type SignInMethodLabel = 'Email' | 'Phone Number' | 'Google'
 
 export const SIGN_IN_LABELS: Record<SignInMethod, SignInMethodLabel> = {
@@ -24,71 +18,104 @@ export const SIGN_IN_LABELS: Record<SignInMethod, SignInMethodLabel> = {
   google: 'Google',
 }
 
-export interface AdminCustomer {
+export type UserKind = 'customers' | 'staff'
+export type AccountStatus = 'active' | 'blocked'
+
+export interface AdminUser {
   id: string
   name: string
   email: string | null
+  /** "+974 55123456", or null when no phone is linked. */
   phone: string | null
-  city: string | null
-  source: CustomerSource
-  /** Linked sign-in methods; empty for guests (order recipients). */
-  signInMethods: SignInMethod[]
-  /** Account access; always false for guests (they have no account). */
+  roles: string[]
+  status: AccountStatus
   blocked: boolean
+  signInMethods: SignInMethod[]
+  /** Registration date (ISO). */
+  createdAt: string | null
+  lastLoginAt: string | null
 }
 
-/** No staff/admin user source exists yet; kept typed for the future backend. */
-export interface AdminStaffMember {
+interface AdminUserResponse {
   id: string
   name: string
-  email: string
-  phone: string | null
+  email: string | null
+  phone: { dialCode: string; number: string } | null
+  roles: string[]
+  status: AccountStatus
   signInMethods: SignInMethod[]
-  blocked: boolean
+  createdAt: string | null
+  lastLoginAt: string | null
 }
 
-function digits(value: string | undefined): string {
-  return (value ?? '').replace(/\D/g, '')
-}
-
-export function listCustomers(): AdminCustomer[] {
-  const accounts: AdminCustomer[] = listAccountsWithSignIn().map((acc) => ({
-    id: acc.id,
-    name: acc.name,
-    email: acc.email || null,
-    phone: acc.phone ? `${acc.dialCode ?? ''} ${acc.phone}`.trim() : null,
-    city: null,
-    source: 'Registered account',
-    signInMethods: acc.signInMethods,
-    blocked: isAccountBlocked(acc.id),
-  }))
-
-  const recipients = new Map<string, AdminCustomer>()
-  for (const order of listOrders()) {
-    const addr = order.shippingAddress
-    const key = `${addr.fullName.toLowerCase()}|${digits(addr.phone)}`
-    if (recipients.has(key)) continue
-    recipients.set(key, {
-      id: `recipient-${digits(addr.phone) || addr.fullName.toLowerCase().replace(/\W+/g, '-')}`,
-      name: addr.fullName,
-      email: null,
-      phone: addr.phone ?? null,
-      city: addr.city,
-      source: 'Order recipient',
-      signInMethods: [],
-      blocked: false,
-    })
+function toAdminUser(u: AdminUserResponse): AdminUser {
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone ? `${u.phone.dialCode} ${u.phone.number}`.trim() : null,
+    roles: u.roles,
+    status: u.status,
+    blocked: u.status === 'blocked',
+    signInMethods: u.signInMethods.filter((m): m is SignInMethod => m in SIGN_IN_LABELS),
+    createdAt: u.createdAt,
+    lastLoginAt: u.lastLoginAt,
   }
-
-  return [...accounts, ...recipients.values()]
 }
 
-/** Blocks / unblocks a registered account (enforced by the storefront auth flow). */
-export function setCustomerBlocked(customer: AdminCustomer, blocked: boolean): void {
-  if (customer.source !== 'Registered account') return
-  setAccountBlocked(customer.id, blocked)
+export async function listUsers(kind: UserKind): Promise<AdminUser[]> {
+  const res = await apiRequest<{ data: AdminUserResponse[] }>(`/api/admin/users?kind=${kind}`, { scope: 'admin' })
+  return res.data.map(toAdminUser)
 }
 
-export function listStaff(): AdminStaffMember[] {
-  return []
+/** Blocks or unblocks a customer account; returns the saved record. */
+export async function setCustomerStatus(id: string, status: AccountStatus): Promise<AdminUser> {
+  const res = await apiRequest<{ data: AdminUserResponse }>(`/api/admin/users/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    scope: 'admin',
+    body: { status },
+  })
+  return toAdminUser(res.data)
+}
+
+export interface AdminUsersState {
+  users: AdminUser[]
+  status: 'loading' | 'ready' | 'error'
+  error: string | null
+  reload: () => Promise<void>
+}
+
+/** Loads one user list from the server (on mount, and again on reload()). */
+export function useAdminUsers(kind: UserKind): AdminUsersState {
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [status, setStatus] = useState<AdminUsersState['status']>('loading')
+  const [error, setError] = useState<string | null>(null)
+
+  const apply = useCallback((result: Promise<AdminUser[]>, isCurrent: () => boolean = () => true) => {
+    return result.then(
+      (data) => {
+        if (!isCurrent()) return
+        setUsers(data)
+        setStatus('ready')
+        setError(null)
+      },
+      (err: unknown) => {
+        if (!isCurrent()) return
+        setStatus('error')
+        setError(err instanceof Error ? err.message : 'Could not load users.')
+      }
+    )
+  }, [])
+
+  const reload = useCallback(() => apply(listUsers(kind)), [apply, kind])
+
+  useEffect(() => {
+    let current = true
+    void apply(listUsers(kind), () => current)
+    return () => {
+      current = false
+    }
+  }, [apply, kind])
+
+  return { users, status, error, reload }
 }
