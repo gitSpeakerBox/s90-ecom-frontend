@@ -1,0 +1,122 @@
+/* Green coupon announcement bar (between the top information bar and the navigation). */
+
+.coupon-announce {
+  width: 100%;
+  height: var(--height-coupon-bar, 32px);
+  background-color: #157a3c;
+  color: #ffffff;
+  position: relative;
+  z-index: 94;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: var(--height-coupon-bar, 32px);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.coupon-announce__viewport {
+  height: 100%;
+  overflow: hidden;
+}
+
+.coupon-announce__track {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  will-change: transform;
+}
+
+/* Moves by exactly one run (half the track): the second run then sits where the first began. */
+.coupon-announce__track.is-running {
+  animation: coupon-announce-ltr var(--coupon-announce-duration, 30s) linear infinite;
+}
+
+.coupon-announce[dir='rtl'] .coupon-announce__track.is-running {
+  animation-name: coupon-announce-rtl;
+}
+
+.coupon-announce:hover .coupon-announce__track,
+.coupon-announce:focus-within .coupon-announce__track {
+  animation-play-state: paused;
+}
+
+@keyframes coupon-announce-ltr {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes coupon-announce-rtl {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(50%);
+  }
+}
+
+.coupon-announce__set {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.coupon-announce__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 22px;
+}
+
+.coupon-announce__name {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.coupon-announce__value {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.coupon-announce__dash {
+  opacity: 0.7;
+}
+
+.coupon-announce__sep {
+  font-size: 9px;
+  opacity: 0.75;
+}
+
+@media (max-width: 640px) {
+  .coupon-announce {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .coupon-announce__item {
+    gap: 8px;
+    padding-inline: 16px;
+  }
+}
+
+/* No movement for customers who ask for reduced motion: one set, scrollable by hand. */
+@media (prefers-reduced-motion: reduce) {
+  .coupon-announce__track.is-running {
+    animation: none;
+  }
+
+  .coupon-announce__viewport {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .coupon-announce__set[aria-hidden='true'] {
+    display: none;
+  }
+}

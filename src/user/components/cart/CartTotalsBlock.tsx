@@ -17,7 +17,7 @@ import { useCart, cartLineKey } from '../../context/CartContext'
 import { formatPrice } from '../../../shared/utils/formatters'
 import { convertCurrency, currencyDecimals } from '../../../shared/services/currencyService'
 import { countryDisplayName } from '../../../shared/services/countryService'
-import { feeInBase, feeInCurrency, formatDeliveryEstimate, freeShippingMinQuantity, useDeliveryDays, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
+import { feeInBase, feeInCurrency, freeShippingMinQuantity, useDeliveryDays, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
 import {
   DEMO_COUPONS,
   calculateCartTotals,
@@ -29,6 +29,7 @@ import applePayLogo from '../../assets/payment/apple-pay.svg'
 import tabbyLogo from '../../assets/payment/tabby.svg'
 import tamaraLogo from '../../assets/payment/tamara.svg'
 import { CartItem } from './CartItem'
+import { AcceptedPaymentLogos, DeliveryEstimateCard } from './CheckoutSummaryExtras'
 import { findProductBySlug } from '../../services/productService'
 import './CartTotalsBlock.css'
 
@@ -45,6 +46,8 @@ export interface CartTotalsBlockProps {
   showLogos?: boolean
   appliedCoupon?: CouponDefinition | null
   onCouponChange?: (coupon: CouponDefinition | null) => void
+  /** Checkout: the coupon dropdown shown in place of the promo-code field. */
+  couponSlot?: React.ReactNode
   /** Delivery country (ISO code) whose shipping charge applies; default: the customer's selected country. */
   deliveryCountryCode?: string
   onTotalsChange?: (totals: {
@@ -72,6 +75,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   onCouponChange,
   onTotalsChange,
   deliveryCountryCode,
+  couponSlot,
 }) => {
   const { t, language, currency, country, countries } = useLocale()
   const { items } = useCart()
@@ -161,6 +165,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
           : money(shippingDisplay)
 
   const isCartEmpty = items.length === 0
+  // Name of a checkout coupon in the site language; the code of a promo-code coupon.
+  const couponLabel = appliedCoupon?.name ? (language === 'ar' ? appliedCoupon.name.ar || appliedCoupon.name.en : appliedCoupon.name.en) : appliedCoupon?.code ?? ''
 
   // Notify parent of total changes
   const displayTotal = money(finalTotalWithDiscountDisplay)
@@ -348,18 +354,20 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
         {t('checkout.orderSummaryHeading', { defaultValue: 'Order Summary' })}
       </h2>
 
-      {/* ── Area A: Scrollable Product List ─────────────────────────────── */}
+      {/* ── Area A: Product List (scrolls on its own from 3 products) ──── */}
       {showItems && items.length > 0 && (
         <div
-          className="checkout-summary-products-scroll-area checkout-summary-items-stack"
+          className={`checkout-summary-items-list${items.length >= 3 ? ' checkout-summary-items-list--scroll' : ''}`}
           role="list"
           aria-label={t('checkout.orderSummaryHeading', { defaultValue: 'Order Summary' })}
+          // Focusable when it scrolls, so keyboard users can scroll it too.
+          tabIndex={items.length >= 3 ? 0 : undefined}
         >
           {items.map((item) => (
             <CartItem
               key={cartLineKey(item)}
               item={item}
-              variant="compact"
+              variant="summary"
             />
           ))}
         </div>
@@ -418,7 +426,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
         </div>
         )}
 
-        {/* Promo code input and Apply button */}
+        {/* Coupon: the checkout's coupon dropdown, or the promo code input and Apply button */}
+        {couponSlot ?? (
         <div className="checkout-coupon-section">
           <label htmlFor="checkout-coupon-input" className="checkout-coupon-label">
             <Tag size={13} className="checkout-coupon-label-icon" />
@@ -496,6 +505,10 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
             </div>
           )}
         </div>
+        )}
+
+        {/* Estimated delivery to the delivery country (saved delivery days, Admin › Settings) */}
+        {deliveryDays && shipping.status === 'ok' && <DeliveryEstimateCard days={deliveryDays} />}
 
         {/* Amount Details: Subtotal, Shipping, Discount, Final total */}
         <div className="checkout-summary-breakdown">
@@ -514,8 +527,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
             <div className="checkout-breakdown-row checkout-breakdown-row--discount">
               <span className="checkout-breakdown-label">
                 {t('checkout.couponDiscount', {
-                  code: appliedCoupon.code,
-                  defaultValue: `Discount (${appliedCoupon.code})`,
+                  code: couponLabel,
+                  defaultValue: `Discount (${couponLabel})`,
                 })}
               </span>
               <span className="checkout-breakdown-value checkout-breakdown-value--discount">
@@ -538,18 +551,6 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
             </span>
           </div>
 
-          {/* Estimated delivery to the delivery country (saved delivery days) */}
-          {deliveryDays && shipping.status === 'ok' && (
-            <div className="checkout-breakdown-row checkout-breakdown-row--delivery">
-              <span className="checkout-breakdown-label">
-                {t('checkout.estimatedDelivery', { defaultValue: 'Estimated delivery' })}
-              </span>
-              <span className="checkout-breakdown-value">
-                {formatDeliveryEstimate(t, deliveryDays, language)}
-              </span>
-            </div>
-          )}
-
           {/* Prominent Final Total */}
           <div className="checkout-breakdown-divider" />
 
@@ -562,6 +563,9 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Accepted payment methods (card and Apple Pay at checkout); information only, not selectable */}
+        {!showLogos && <AcceptedPaymentLogos />}
 
         {/* ── Place Order Action ────────────────────────────────────────── */}
         {showActions && (

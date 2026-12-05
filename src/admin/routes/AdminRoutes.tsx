@@ -9,6 +9,7 @@ import { UsersPage } from '../pages/UsersPage'
 import { CollectionsPage } from '../pages/CollectionsPage'
 import { HeroBannersPage } from '../pages/HeroBannersPage'
 import { SubBannersPage } from '../pages/SubBannersPage'
+import { CouponsPage } from '../pages/CouponsPage'
 import { SalesReportsPage } from '../pages/SalesReportsPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { Card } from '../components/Card'
@@ -53,6 +54,7 @@ export function AdminRoutes() {
         <Route path="collections" element={<RedirectToCategories />} />
         <Route path="hero-banners" element={<HeroBannersPage />} />
         <Route path="sub-banners" element={<SubBannersPage />} />
+        <Route path="coupons" element={<CouponsPage />} />
         <Route path="sales-reports" element={<SalesReportsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<AdminNotFound />} />

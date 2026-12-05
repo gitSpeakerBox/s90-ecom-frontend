@@ -5,6 +5,12 @@
   background-color: var(--color-bg, #FFFFFF);
 }
 
+/* With the green coupon bar, everything above the navigation is the top bar + the coupon bar;
+   page offsets (content, mobile menu, sticky panels) follow automatically. */
+.app-layout.has-coupon-bar {
+  --height-announcement: calc(36px + var(--height-coupon-bar, 32px));
+}
+
 .app-content {
   flex: 1 0 auto;
   display: flex;

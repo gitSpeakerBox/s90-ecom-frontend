@@ -1,0 +1,172 @@
+/* Admin › Coupons. All selectors are .adm-* scoped. */
+
+.adm-coupon-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-coupon-name > span {
+  justify-self: start; /* the Arabic name sits under the English one */
+  font-size: 12.5px;
+  color: var(--adm-text-2);
+}
+
+.adm-coupon-name .adm-mono {
+  font-size: 11.5px;
+  color: var(--adm-text-3);
+}
+
+.adm-coupon-muted {
+  color: var(--adm-text-3);
+}
+
+.adm-coupon-discount {
+  display: grid;
+  gap: 1px;
+}
+
+.adm-coupon-discount span {
+  font-size: 12px;
+  color: var(--adm-text-3);
+}
+
+.adm-coupon-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ── Form ── */
+
+.adm-coupon-section {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--adm-text-3);
+  padding-top: 4px;
+}
+
+.adm-coupon-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-coupon-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+  padding: 9px 14px 9px 10px;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.adm-coupon-choice:hover {
+  border-color: var(--adm-ink);
+}
+
+.adm-coupon-choice:focus-visible {
+  outline: 2px solid var(--adm-focus);
+  outline-offset: 2px;
+}
+
+.adm-coupon-choice__check {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--adm-border-strong);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.adm-coupon-choice__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-coupon-choice__title {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.adm-coupon-choice__hint {
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--adm-text-2);
+}
+
+.adm-coupon-choice.is-selected {
+  border-color: var(--adm-ink);
+  background: var(--adm-ink);
+  color: #ffffff;
+}
+
+.adm-coupon-choice.is-selected .adm-coupon-choice__check {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: var(--adm-ink);
+}
+
+.adm-coupon-choice.is-selected .adm-coupon-choice__hint {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.adm-coupon-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+}
+
+.adm-coupon-value .adm-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-coupon-value__unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--adm-text-2);
+}
+
+.adm-coupon-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.adm-coupon-discount strong span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--adm-text-3);
+}
+
+.adm-coupon-example {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-neutral-bg);
+  font-size: 13px;
+  color: var(--adm-text-2);
+}
+
+@media (max-width: 760px) {
+  .adm-coupon-choice {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}

@@ -339,7 +339,9 @@
     "total": "الإجمالي",
     "checkout": "إتمام الطلب",
     "viewCart": "عرض العربة",
-    "toggleBreakdown": "عرض تفاصيل السعر"
+    "toggleBreakdown": "عرض تفاصيل السعر",
+    "valueStadium": "طراز الملعب",
+    "quantityShort": "الكمية"
   },
   "checkout": {
     "estimatedDelivery": "التوصيل المتوقع",
@@ -416,7 +418,41 @@
     "municipalityRequired": "البلدية أو المنطقة مطلوبة",
     "cityRequired": "المدينة أو الحي مطلوب",
     "postalCodeRequired": "الرمز البريدي مطلوب",
-    "postalCodeInvalid": "يرجى إدخال رمز بريدي صالح"
+    "postalCodeInvalid": "يرجى إدخال رمز بريدي صالح",
+    "coupon": {
+      "label": "الكوبون",
+      "select": "اختر كوبونًا ({{count}} متاح)",
+      "noneAvailable": "عرض الكوبونات",
+      "loading": "جارٍ تحميل الكوبونات…",
+      "loadError": "تعذّر تحميل الكوبونات",
+      "youSave": "توفّر {{amount}}",
+      "addMore": "أضف {{amount}} من المنتجات المؤهلة لاستخدام هذا الكوبون",
+      "notForCart": "غير صالح للمنتجات الموجودة في سلتك",
+      "pendingOrder": "مطبّق بالفعل على طلب بانتظار الدفع",
+      "signInToUse": "سجّل الدخول لاستخدام هذا الكوبون",
+      "signInLink": "سجّل الدخول لتطبيق كوبون",
+      "unavailable": "لم يعد متاحًا",
+      "remove": "إزالة الكوبون",
+      "removed": "تمت إزالة الكوبون لأنه لم يعد ينطبق على سلتك.",
+      "removedBelowMinimum": "تمت إزالة {{name}}: أضف {{amount}} من المنتجات المؤهلة لاستخدامه.",
+      "orderRefused": "تعذّر تطبيق الكوبون. راجع ملخص طلبك وحاول مرة أخرى.",
+      "codePlaceholder": "أدخل رمز الكوبون",
+      "appliedSuccess": "تم تطبيق الكوبون بنجاح!",
+      "errors": {
+        "notFound": "رمز الكوبون غير صالح. يرجى التحقق والمحاولة مرة أخرى.",
+        "belowMinimum": "طلبك لا يستوفي الحد الأدنى المطلوب لهذا الكوبون.",
+        "noEligibleItems": "هذا الكوبون لا ينطبق على المنتجات الموجودة في سلتك.",
+        "alreadyUsed": "لقد استخدمت هذا الكوبون من قبل.",
+        "unavailable": "هذا الكوبون لم يعد متاحًا.",
+        "generic": "تعذّر التحقق من الكوبون. يرجى المحاولة مرة أخرى."
+      }
+    },
+    "orderFailed": "تعذّر إتمام طلبك. تم الاحتفاظ بسلتك — يرجى المحاولة مرة أخرى.",
+    "deliveryCard": {
+      "title": "التوصيل المتوقع",
+      "durationRange": "التوصيل خلال {{min}}–{{max}} أيام",
+      "durationExact": "التوصيل خلال {{count}} أيام"
+    }
   },
   "pagination": {
     "ariaLabel": "تنقل الصفحات",
@@ -903,5 +939,19 @@
     "paidMessage": "تم دفع هذا الطلب. شكراً لك!",
     "closedMessage": "رابط الدفع هذا لم يعد صالحاً. يرجى التواصل معنا للحصول على رابط جديد.",
     "pendingMessage": "يجري إعداد الدفع الإلكتروني لهذا الرابط. سيتواصل معك فريقنا لإتمام الدفع، ويبقى طلبك محجوزاً حتى ذلك الحين."
+  },
+  "coupons": {
+    "off": "خصم",
+    "onAllJerseys": "على جميع القمصان",
+    "onAllShoes": "على جميع الأحذية",
+    "onCategory": "على {{category}}",
+    "discountLabel": "خصم {{value}}",
+    "onAllJerseysAndShoes": "على جميع القمصان والأحذية",
+    "minOrder": "الحد الأدنى للطلب {{amount}}",
+    "anyOrder": "على أي طلب",
+    "sectionLabel": "عروض القسائم",
+    "announce": {
+      "off": "خصم {{value}}"
+    }
   }
 }

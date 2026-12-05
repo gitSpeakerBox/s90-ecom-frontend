@@ -39,6 +39,8 @@
 
   /* Dimensions */
   --height-announcement: 36px;
+  /* Green coupon bar under the top bar (shown while coupons are active). */
+  --height-coupon-bar: 32px;
   --height-header: 64px;
   --height-hero: 480px;
   --hero-height: clamp(560px, 80vh, 860px);

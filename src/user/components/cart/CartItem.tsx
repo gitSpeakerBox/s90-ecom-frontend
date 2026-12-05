@@ -237,7 +237,8 @@ const RemoveItemModal: React.FC<RemoveItemModalProps> = ({
 
 export interface CartItemProps {
   item: CartItemType
-  variant?: 'page' | 'compact'
+  /** `summary`: checkout Order Summary line (all choices on one line, small quantity stepper). */
+  variant?: 'page' | 'compact' | 'summary'
   onNavigate?: () => void
   /** Cart drawer: size and each chosen option on its own labelled row. */
   detailed?: boolean
@@ -251,7 +252,7 @@ type DetailKey = 'size' | 'version' | 'nameNumber' | 'badges' | 'shorts' | 'trac
  * with it when it was added (badges, and lines added before selections existed).
  * Only chosen options are returned.
  */
-function cartLineDetails(item: CartItemType): { key: DetailKey; value: string }[] {
+function cartLineDetails(item: CartItemType, withStadium = false): { key: DetailKey; value: string }[] {
   const notes = item.options ?? []
   const sel = item.selection
   const rows: { key: DetailKey; value: string }[] = []
@@ -261,6 +262,8 @@ function cartLineDetails(item: CartItemType): { key: DetailKey; value: string }[
   }
   if (sel?.version === 'authentic' || (!sel?.version && notes.includes('Authentic Player Fit'))) {
     rows.push({ key: 'version', value: 'authentic' })
+  } else if (withStadium && sel?.version === 'stadium') {
+    rows.push({ key: 'version', value: 'stadium' })
   }
 
   let nameNumber = ''
@@ -339,7 +342,8 @@ export const CartItem: React.FC<CartItemProps> = ({
     if (!known.length) return null
     return known.map((b) => badgeDisplayName(b, language) + ' (+ ' + formatPrice(b.price, language, currency) + ')').join(', ')
   })()
-  const detailRows = (detailed ? cartLineDetails(item) : []).map((row) =>
+  const summary = variant === 'summary'
+  const detailRows = (detailed || summary ? cartLineDetails(item, summary) : []).map((row) =>
     row.key === 'badges' && badgeSummary ? { ...row, value: badgeSummary } : row
   )
   const optionNotes = (item.options ?? []).map((note) =>
@@ -355,7 +359,9 @@ export const CartItem: React.FC<CartItemProps> = ({
   }
   const detailValue = (row: { key: DetailKey; value: string }) =>
     row.key === 'version'
-      ? t('cart.valueAuthentic', { defaultValue: 'Authentic' })
+      ? row.value === 'stadium'
+        ? t('cart.valueStadium', { defaultValue: 'Stadium' })
+        : t('cart.valueAuthentic', { defaultValue: 'Authentic' })
       : row.key === 'shorts'
         ? t('cart.valueShorts', { defaultValue: 'Shorts' })
         : row.key === 'track'
@@ -399,6 +405,77 @@ export const CartItem: React.FC<CartItemProps> = ({
     language,
     currency
   )
+
+  const removeModal = isRemoveModalOpen && (
+    <RemoveItemModal
+      isOpen={isRemoveModalOpen}
+      onCancel={handleCancelRemove}
+      onConfirm={handleConfirmRemove}
+      triggerElement={triggerElement}
+      item={{ name: displayName, image: displayImage, size: sizeChipLabel, price: formattedPrice }}
+    />
+  )
+
+  // Checkout Order Summary: thumbnail, name, quantity, every choice on one line, price.
+  if (summary) {
+    return (
+      <div className="cart-summary-line" role="listitem">
+        <Link to={`/product/${item.productSlug}`} className="cart-summary-line__thumb" aria-label={displayName}>
+          <img src={displayImage} alt="" loading="lazy" />
+        </Link>
+        <div className="cart-summary-line__info">
+          <div className="cart-summary-line__head">
+            <Link to={`/product/${item.productSlug}`} className="cart-summary-line__name" title={displayName}>
+              {displayName}
+            </Link>
+            <button
+              type="button"
+              className="cart-summary-line__remove"
+              onClick={handleOpenRemoveModal}
+              aria-label={t('cart.removeItem', { defaultValue: 'Remove item' })}
+              title={t('cart.removeItem', { defaultValue: 'Remove item' })}
+            >
+              <Trash2 size={14} strokeWidth={1.5} />
+            </button>
+          </div>
+          <div className="cart-summary-line__qty" role="group" aria-label={t('cart.quantity', { defaultValue: 'Quantity' })}>
+            <span className="cart-summary-line__qty-label">{t('cart.quantityShort', { defaultValue: 'Qty' })}:</span>
+            <button
+              type="button"
+              onClick={handleDecrease}
+              disabled={item.quantity <= 1}
+              aria-label={t('cart.decreaseQuantity', { defaultValue: 'Decrease quantity' })}
+            >
+              −
+            </button>
+            <span className="cart-summary-line__qty-value" aria-live="polite" aria-atomic="true">
+              {item.quantity}
+            </span>
+            <button
+              type="button"
+              onClick={handleIncrease}
+              disabled={item.quantity >= stockLimit}
+              aria-label={t('cart.increaseQuantity', { defaultValue: 'Increase quantity' })}
+            >
+              +
+            </button>
+          </div>
+          {detailRows.length > 0 && (
+            <p className="cart-summary-line__details">
+              {detailRows.map((row, i) => (
+                <span key={row.key} className="cart-summary-line__detail" data-detail={row.key}>
+                  {i > 0 && <span className="cart-summary-line__sep" aria-hidden="true"> | </span>}
+                  {detailLabel[row.key]}: <strong>{detailValue(row)}</strong>
+                </span>
+              ))}
+            </p>
+          )}
+          <span className="cart-summary-line__price">{formattedPrice}</span>
+        </div>
+        {removeModal}
+      </div>
+    )
+  }
 
   return (
     <div
@@ -522,20 +599,7 @@ export const CartItem: React.FC<CartItemProps> = ({
         </div>
       </div>
 
-      {isRemoveModalOpen && (
-        <RemoveItemModal
-          isOpen={isRemoveModalOpen}
-          onCancel={handleCancelRemove}
-          onConfirm={handleConfirmRemove}
-          triggerElement={triggerElement}
-          item={{
-            name: displayName,
-            image: displayImage,
-            size: sizeChipLabel,
-            price: formattedPrice,
-          }}
-        />
-      )}
+      {removeModal}
     </div>
   )
 }

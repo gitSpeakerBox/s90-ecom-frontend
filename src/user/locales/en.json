@@ -324,7 +324,9 @@
     "total": "Total",
     "checkout": "CHECKOUT",
     "viewCart": "View cart",
-    "toggleBreakdown": "Toggle price breakdown"
+    "toggleBreakdown": "Toggle price breakdown",
+    "valueStadium": "Stadium",
+    "quantityShort": "Qty"
   },
   "checkout": {
     "estimatedDelivery": "Estimated delivery",
@@ -397,7 +399,41 @@
     "municipalityRequired": "Municipality / region is required",
     "cityRequired": "City / district is required",
     "postalCodeRequired": "Postal code is required",
-    "postalCodeInvalid": "Please enter a valid postal code"
+    "postalCodeInvalid": "Please enter a valid postal code",
+    "coupon": {
+      "label": "Coupon",
+      "select": "Select a coupon ({{count}} available)",
+      "noneAvailable": "View coupons",
+      "loading": "Loading coupons…",
+      "loadError": "Coupons could not be loaded",
+      "youSave": "You save {{amount}}",
+      "addMore": "Add {{amount}} more of eligible items to use this coupon",
+      "notForCart": "Not valid for the items in your cart",
+      "pendingOrder": "Already applied to an order awaiting payment",
+      "signInToUse": "Sign in to use this coupon",
+      "signInLink": "Sign in to apply a coupon",
+      "unavailable": "No longer available",
+      "remove": "Remove coupon",
+      "removed": "The coupon was removed because it no longer applies to your cart.",
+      "removedBelowMinimum": "{{name}} was removed: add {{amount}} more of eligible items to use it.",
+      "orderRefused": "Your coupon could not be applied. Review your order summary and try again.",
+      "codePlaceholder": "Enter coupon code",
+      "appliedSuccess": "Coupon applied successfully!",
+      "errors": {
+        "notFound": "Invalid coupon code. Please check and try again.",
+        "belowMinimum": "Your order does not meet the minimum amount required for this coupon.",
+        "noEligibleItems": "This coupon does not apply to the products in your cart.",
+        "alreadyUsed": "You have already used this coupon.",
+        "unavailable": "This coupon is no longer available.",
+        "generic": "The coupon could not be checked. Please try again."
+      }
+    },
+    "orderFailed": "Your order could not be placed. Your cart has been kept — please try again.",
+    "deliveryCard": {
+      "title": "Estimated Delivery",
+      "durationRange": "Delivery in {{min}}–{{max}} days",
+      "durationExact": "Delivery in {{count}} days"
+    }
   },
   "pagination": {
     "ariaLabel": "Catalog Pagination",
@@ -873,5 +909,19 @@
     "paidMessage": "This order has been paid. Thank you!",
     "closedMessage": "This payment link is no longer valid. Please contact us for a new link.",
     "pendingMessage": "Online payment for this link is being set up. Our team will contact you to complete the payment — your order stays reserved until then."
+  },
+  "coupons": {
+    "off": "OFF",
+    "onAllJerseys": "On all jerseys",
+    "onAllShoes": "On all shoes",
+    "onCategory": "On {{category}}",
+    "discountLabel": "{{value}} off",
+    "onAllJerseysAndShoes": "On all jerseys & shoes",
+    "minOrder": "Min. order {{amount}}",
+    "anyOrder": "On any order",
+    "sectionLabel": "Coupon offers",
+    "announce": {
+      "off": "{{value}} OFF"
+    }
   }
 }

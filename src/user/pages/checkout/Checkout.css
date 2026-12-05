@@ -728,12 +728,11 @@
   line-height: 1.4;
 }
 
-/* ── Right Column: Sticky Order Summary on Desktop ───────────────────────── */
+/* ── Right Column: Order Summary on Desktop ──────────────────────────────── */
+/* Full height, no inner scrolling: the page scrolls from the first product
+   down to the total and the payment logos. */
 .checkout-page-summary-aside {
-  position: sticky;
-  top: 110px;
-  max-height: calc(100vh - 130px);
-  overflow: hidden;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-self: start;
@@ -747,11 +746,9 @@
 
 .checkout-desktop-summary-container {
   width: 100%;
-  height: 100%;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
 }
 
 /* ── Order Success Confirmation Card ────────────────────────────────────── */

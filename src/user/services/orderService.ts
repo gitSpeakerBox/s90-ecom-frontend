@@ -2,6 +2,7 @@ import type { Order, OrderStatus } from '../../shared/types/order'
 import { ApiError, apiRequest } from '../../shared/api/client'
 import { DUMMY_ORDERS } from '../../shared/data/orders'
 import { findProductById, findProductBySlug } from './productService'
+import type { OrderLineChoice } from './checkoutCouponService'
 
 /**
  * Hydrate orders with catalog product details if missing.
@@ -59,7 +60,7 @@ export interface ApiCustomerOrder {
   }
   items: ApiOrderItem[]
   subtotal: number
-  discount: { amount: number; couponCode?: string }
+  discount: { amount: number; couponCode?: string; couponName?: { en: string; ar: string } }
   shippingFee: number
   total: number
   currency: string
@@ -113,7 +114,7 @@ export function fromApiOrder(o: ApiCustomerOrder): Order | null {
     currency: o.currency,
     subtotal: o.subtotal,
     shippingFee: o.shippingFee,
-    ...(o.discount.amount > 0 ? { discount: o.discount.amount, couponCode: o.discount.couponCode } : {}),
+    ...(o.discount.amount > 0 ? { discount: o.discount.amount, couponCode: o.discount.couponCode ?? o.discount.couponName?.en } : {}),
     total: o.total,
     items: o.items.map((item) => {
       const codes = new Set(item.options.map((opt) => opt.code))
@@ -203,40 +204,46 @@ export async function createOrder(order: Order): Promise<Order> {
   return Promise.resolve(order)
 }
 
-/** What the storefront checkout sends when the customer places an order. */
+/** What the storefront checkout sends when the customer places an order (choices only, never a price). */
 export interface CheckoutOrderRequest {
-  contact: { email: string; phone: string }
-  shippingAddress: Order['shippingAddress']
-  /**
-   * What was chosen per line — never a price. The order API prices each line
-   * from MongoDB (same rules as POST /api/checkout/quote).
-   */
-  items: {
-    productSlug: string
-    productId?: string
-    size: string
-    quantity: number
-    version?: 'stadium' | 'authentic'
-    addOn?: 'shorts' | 'track'
-    nameNumber?: { name?: string; number?: string }
-    options?: string[]
-  }[]
-  couponCode?: string
+  contact: { email: string; phone?: { dialCode: string; number: string } }
+  shippingAddress: {
+    fullName: string
+    phone: { dialCode: string; number: string }
+    countryCode: string
+    region?: string
+    city: string
+    street: string
+    postalCode?: string
+  }
+  /** What was chosen per line. The order API prices each line from MongoDB. */
+  items: OrderLineChoice[]
+  /** Coupon chosen in the Order Summary; the server re-checks it and calculates its discount. */
+  couponId?: string
+  paymentMethod: 'card' | 'apple_pay'
+  /** Currency the customer was shopping in (informational; amounts are in QAR). */
+  displayCurrency?: string
 }
 
-/** The order the backend confirms it created. */
+/** The order the backend confirms it created (amounts in QAR, calculated by the server). */
 export interface PlacedOrder {
   id: string
+  subtotal: number
+  discount: { amount: number; couponId: string | null; couponName: { en: string; ar: string } | null }
+  shippingFee: number
   total: number
+  currency: string
+  paymentStatus: 'pending'
 }
 
 /**
- * Places a storefront order. Integration point for the backend checkout API,
- * which will price the order, save it with a sequential order number and
- * start the payment. No backend is connected yet, so this rejects: nothing is
- * saved and no order number or success is invented.
+ * Places a storefront order (POST /api/checkout/orders). The backend prices
+ * it, applies the coupon, saves it with a sequential order number awaiting
+ * payment and answers what it saved. Rejects with the API error (e.g. a
+ * coupon the customer can no longer use: `details.field === 'couponId'`).
  */
 export async function placeOrder(request: CheckoutOrderRequest): Promise<PlacedOrder> {
-  void request
-  throw new Error('Online ordering is not available yet.')
+  const res = await apiRequest<{ data: Omit<PlacedOrder, 'id'> & { orderNumber: string } }>('/api/checkout/orders', { method: 'POST', body: request })
+  const { orderNumber, ...rest } = res.data
+  return { id: orderNumber, ...rest }
 }

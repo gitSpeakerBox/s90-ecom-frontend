@@ -10,6 +10,11 @@ export interface CouponDefinition {
   code: string
   discountPercent: number
   description?: string
+  /** Checkout coupon (Admin › Coupons promotion) chosen in the Order Summary. */
+  id?: string
+  name?: { en: string; ar: string }
+  /** Discount calculated by the server for the current cart (QAR); used instead of `discountPercent`. */
+  discountAmount?: number
 }
 
 export interface CartTotals {
@@ -26,7 +31,8 @@ export interface CartTotals {
  * Order totals rule shared by the cart / checkout and Admin › Manual Order.
  * `shippingCost` is the delivery country's charge converted to QAR (see
  * shippingService.feeInBase); free shipping is already applied there, and only
- * when a threshold is configured. A coupon takes its percentage off the subtotal.
+ * when a threshold is configured. A checkout coupon carries the discount the
+ * server calculated (`discountAmount`); a code coupon takes its percentage off the subtotal.
  */
 export function calculateCartTotals(
   lines: { price: number; quantity?: number }[],
@@ -35,7 +41,11 @@ export function calculateCartTotals(
 ): CartTotals {
   const subtotal = lines.reduce((sum, item) => sum + item.price * (item.quantity || 1), 0)
   const shippingCost = lines.length === 0 ? 0 : shipping.cost
-  const discountAmount = coupon ? Math.round(((subtotal * coupon.discountPercent) / 100) * 100) / 100 : 0
+  const discountAmount = !coupon
+    ? 0
+    : coupon.discountAmount !== undefined
+      ? Math.min(subtotal, Math.max(0, coupon.discountAmount))
+      : Math.round(((subtotal * coupon.discountPercent) / 100) * 100) / 100
   const finalTotal = Math.max(0, subtotal - discountAmount + shippingCost)
   return { subtotal, discountAmount, shippingCost, finalTotal, isFreeShipping: lines.length > 0 && shipping.free }
 }

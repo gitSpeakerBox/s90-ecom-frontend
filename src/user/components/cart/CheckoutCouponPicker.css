@@ -1,0 +1,195 @@
+/* Order Summary coupon dropdown (uses the checkout-coupon-* section styles of CartTotalsBlock.css). */
+
+.coupon-picker__control {
+  width: 100%;
+}
+
+.coupon-picker__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 42px;
+  padding: 0 12px 0 14px;
+  background-color: #ffffff;
+  border: 1px solid var(--color-border-hairline, #e5e5e5);
+  border-radius: 4px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-main, #111111);
+  text-align: start;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.coupon-picker__trigger:hover:not(:disabled),
+.coupon-picker__trigger[aria-expanded='true'] {
+  border-color: #111111;
+}
+
+.coupon-picker__trigger:focus-visible {
+  outline: none;
+  border-color: #111111;
+  box-shadow: 0 0 0 1px #111111;
+}
+
+.coupon-picker__trigger:disabled {
+  color: #999999;
+  cursor: not-allowed;
+}
+
+.coupon-picker__trigger-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coupon-picker__chevron {
+  flex-shrink: 0;
+  color: #666666;
+  transition: transform 0.15s ease;
+}
+
+.coupon-picker__trigger[aria-expanded='true'] .coupon-picker__chevron {
+  transform: rotate(180deg);
+}
+
+/* In the flow (not floating): opening it pushes the delivery card and totals down instead of covering them. */
+.coupon-picker__list {
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid var(--color-border-hairline, #e5e5e5);
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+
+.coupon-picker__signin {
+  padding: 8px 10px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.coupon-picker__signin a {
+  color: #111111;
+  text-decoration: underline;
+}
+
+.coupon-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+}
+
+.coupon-picker__option + .coupon-picker__option {
+  border-top: 1px solid #f1f1f1;
+}
+
+.coupon-picker__option:not(.is-disabled):hover,
+.coupon-picker__option:not(.is-disabled):focus-visible {
+  background-color: #f6f6f6;
+}
+
+.coupon-picker__option:focus-visible {
+  box-shadow: inset 0 0 0 1px #111111;
+}
+
+.coupon-picker__option.is-selected {
+  background-color: #f0fdf4;
+}
+
+.coupon-picker__option.is-disabled {
+  cursor: not-allowed;
+}
+
+.coupon-picker__option.is-disabled .coupon-picker__value,
+.coupon-picker__option.is-disabled .coupon-picker__name {
+  opacity: 0.5;
+}
+
+.coupon-picker__value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 6px 4px;
+  border: 1px dashed #111111;
+  border-radius: 4px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #111111;
+  white-space: nowrap;
+}
+
+.coupon-picker__value small {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.coupon-picker__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  font-family: var(--font-body);
+}
+
+.coupon-picker__name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111111;
+  overflow-wrap: anywhere;
+}
+
+.coupon-picker__meta {
+  font-size: 11px;
+  color: #666666;
+}
+
+.coupon-picker__reason {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.coupon-picker__reason--ok {
+  color: #15803d;
+}
+
+.coupon-picker__reason--blocked {
+  color: #b45309;
+}
+
+.coupon-picker__check {
+  flex-shrink: 0;
+  color: #15803d;
+}
+
+[dir='rtl'] .coupon-picker__trigger,
+[dir='rtl'] .coupon-picker__option {
+  direction: rtl;
+}
+
+/* Dropdown directly below the coupon code field */
+.coupon-picker__code + .coupon-picker__control,
+.checkout-coupon-message + .coupon-picker__control {
+  margin-top: 2px;
+}

@@ -22,6 +22,10 @@ import {
   CartTotalsBlock,
   type CouponDefinition,
 } from '../../components/cart/CartTotalsBlock'
+import { CheckoutCouponPicker } from '../../components/cart/CheckoutCouponPicker'
+import { applyCouponCode, couponCodeErrorMessage, orderLineChoices, useCheckoutCoupons, type CheckoutCouponOption } from '../../services/checkoutCouponService'
+import { ApiError } from '../../../shared/api/client'
+import { couponName } from '../../../shared/services/couponService'
 import { CartEmptyState } from '../../components/cart/CartDrawer'
 import visaLogo from '../../assets/payment/visa.svg'
 import mastercardLogo from '../../assets/payment/mastercard.svg'
@@ -112,7 +116,78 @@ export const Checkout: React.FC = () => {
   const shippingSettings = useShippingSettings()
 
   // ── Coupon & Totals Shared State ──────────────────────────────────────────
-  const [appliedCoupon, setAppliedCoupon] = useState<CouponDefinition | null>(null)
+  // One coupon per order, chosen in the Order Summary dropdown or typed as a
+  // code (both checked by the same server rules). Its status and discount come
+  // from the server for the current cart (re-checked on every cart change),
+  // and the order API calculates the discount again.
+  const orderLines = useMemo(() => orderLineChoices(items), [items])
+  const [selectedCouponId, setSelectedCouponId] = useState<string | null>(null)
+  // The code of a coupon applied by typing it (null when chosen from the dropdown).
+  const [appliedCode, setAppliedCode] = useState<string | null>(null)
+  // The coupon as the Apply answer returned it, shown until the list includes it.
+  const [codeApplied, setCodeApplied] = useState<CheckoutCouponOption | null>(null)
+  const coupons = useCheckoutCoupons(orderLines, user?.id ?? null, appliedCode)
+  const [couponNotice, setCouponNotice] = useState<string | null>(null)
+  const selectedOption = selectedCouponId
+    ? coupons.options.find((o) => o.id === selectedCouponId) ?? (coupons.status !== 'ready' && codeApplied?.id === selectedCouponId ? codeApplied : null)
+    : null
+  const appliedOption = selectedOption?.status === 'available' ? selectedOption : null
+  // The cart changed and no longer qualifies (or the coupon ended): it is removed, with the reason.
+  if (selectedCouponId && coupons.status === 'ready' && !appliedOption) {
+    setSelectedCouponId(null)
+    setAppliedCode(null)
+    setCodeApplied(null)
+    setCouponNotice(
+      selectedOption?.status === 'below_minimum'
+        ? t('checkout.coupon.removedBelowMinimum', {
+            name: couponName(selectedOption, language),
+            amount: formatPrice(selectedOption.shortfall, language, currency),
+            defaultValue: `${couponName(selectedOption, language)} was removed: add ${formatPrice(selectedOption.shortfall, language, currency)} more of eligible items to use it.`,
+          })
+        : t('checkout.coupon.removed', { defaultValue: 'The coupon was removed because it no longer applies to your cart.' })
+    )
+  }
+  const appliedCoupon: CouponDefinition | null = useMemo(
+    () => (appliedOption ? { code: appliedOption.name.en, id: appliedOption.id, name: appliedOption.name, discountPercent: 0, discountAmount: appliedOption.discount } : null),
+    [appliedOption]
+  )
+  const handleCouponChange = (coupon: CouponDefinition | null) => {
+    setSelectedCouponId(coupon?.id ?? null)
+    setAppliedCode(null)
+    setCodeApplied(null)
+    setCouponNotice(null)
+  }
+  // Apply a typed code: checked by the server against this cart; it replaces any coupon already applied.
+  const handleApplyCode = async (code: string): Promise<{ ok: true } | { ok: false; message: string }> => {
+    try {
+      const option = await applyCouponCode(orderLines, code)
+      setCodeApplied(option)
+      setSelectedCouponId(option.id)
+      setAppliedCode(code.trim().toUpperCase())
+      setCouponNotice(null)
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, message: couponCodeErrorMessage(err, t) }
+    }
+  }
+  const couponSlot = (
+    <CheckoutCouponPicker
+      coupons={coupons}
+      applied={appliedOption}
+      onSelect={(o) => {
+        setSelectedCouponId(o.id)
+        // A promotion from the list is ordered by its ID; a typed code stays a code.
+        if (!o.viaCode) {
+          setAppliedCode(null)
+          setCodeApplied(null)
+        }
+        setCouponNotice(null)
+      }}
+      onApplyCode={handleApplyCode}
+      onRemove={() => handleCouponChange(null)}
+      notice={couponNotice}
+    />
+  )
   const [calculatedTotals, setCalculatedTotals] = useState<{
     subtotal: number
     discountAmount: number
@@ -139,6 +214,8 @@ export const Checkout: React.FC = () => {
     orderId: string
     date: string
     total: number
+    /** Total as the order summary showed it in the customer's currency. */
+    displayTotal?: string
     currency: string
     contactEmail: string
     contactPhone: string
@@ -384,30 +461,26 @@ export const Checkout: React.FC = () => {
     try {
       // The backend prices, saves and numbers the order; the cart is only
       // emptied and the success screen only shown once it confirms.
+      const phoneNumber = { dialCode, number: phone.replace(/[\s\-()]/g, '') }
       const placed = await placeOrder({
-        contact: { email: email.trim(), phone: `${dialCode} ${phone.trim()}` },
+        contact: { email: email.trim(), phone: phoneNumber },
         shippingAddress: {
           fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
-          street: streetAddress.trim(),
+          phone: phoneNumber,
+          countryCode: currentCountryObj.code,
+          ...(municipality.trim() ? { region: municipality.trim() } : {}),
           city: cityDistrict.trim(),
-          region: municipality,
-          country: selectedCountryName,
-          postalCode: postalCode.trim(),
-          phone: `${dialCode} ${phone.trim()}`,
+          street: streetAddress.trim(),
+          ...(postalCode.trim() ? { postalCode: postalCode.trim() } : {}),
         },
-        // Choices only (version, Shorts/Track, name & number) — the server prices every line.
-        items: items.map((item) => ({
-          productSlug: item.productSlug,
-          ...(item.productId ? { productId: item.productId } : {}),
-          size: String(item.size ?? ''),
-          quantity: item.quantity || 1,
-          ...(item.selection?.version ? { version: item.selection.version } : {}),
-          ...(item.selection?.addOn ? { addOn: item.selection.addOn } : {}),
-          ...(item.selection?.nameNumber ? { nameNumber: item.selection.nameNumber } : {}),
-          ...(item.options?.length ? { options: item.options } : {}),
-        })),
-        ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
+        // Choices only (version, Shorts/Track, name & number, badges) — the server prices every line.
+        items: orderLines,
+        ...(appliedOption ? (appliedCode ? { couponCode: appliedCode } : { couponId: appliedOption.id }) : {}),
+        paymentMethod: 'card',
+        displayCurrency: currency,
       })
+      // The summary's total in the customer's currency, when the server's total confirms it.
+      const confirmedDisplayTotal = Math.abs(placed.total - calculatedTotals.finalTotal) < 0.01 ? calculatedTotals.displayTotal : undefined
       setSubmittedOrder({
         orderId: placed.id,
         date: new Date().toLocaleDateString(language === 'ar' ? 'ar-QA' : 'en-US', {
@@ -416,6 +489,7 @@ export const Checkout: React.FC = () => {
           day: 'numeric',
         }),
         total: placed.total,
+        ...(confirmedDisplayTotal ? { displayTotal: confirmedDisplayTotal } : {}),
         currency,
         contactEmail: email.trim(),
         contactPhone: `${dialCode} ${phone.trim()}`,
@@ -426,12 +500,23 @@ export const Checkout: React.FC = () => {
       })
       clearCart()
       window.scrollTo({ top: 60, behavior: 'smooth' })
-    } catch {
-      setOrderError(
-        t('checkout.orderUnavailable', {
-          defaultValue: 'Online ordering is not available yet. Your cart has been kept.',
-        })
-      )
+    } catch (err) {
+      const couponProblem = err instanceof ApiError && (err.details as { field?: string } | null)?.field === 'couponId'
+      if (couponProblem) {
+        setAppliedCode(null)
+        setCodeApplied(null)
+        // The coupon can no longer be used (e.g. already used, or the cart changed): remove it and refresh the list.
+        setSelectedCouponId(null)
+        setCouponNotice(err.message)
+        coupons.reload()
+        setOrderError(t('checkout.coupon.orderRefused', { defaultValue: 'Your coupon could not be applied. Review your order summary and try again.' }))
+      } else {
+        setOrderError(
+          err instanceof ApiError && err.status < 500 && err.status !== 401 && err.status !== 403
+            ? err.message
+            : t('checkout.orderFailed', { defaultValue: 'Your order could not be placed. Your cart has been kept — please try again.' })
+        )
+      }
     } finally {
       orderInFlight.current = false
       setIsSubmitting(false)
@@ -477,7 +562,7 @@ export const Checkout: React.FC = () => {
                 {t('cart.total', { defaultValue: 'Total' })}
               </span>
               <span className="checkout-ref-total">
-                {formatPrice(submittedOrder.total, language, submittedOrder.currency)}
+                {submittedOrder.displayTotal ?? formatPrice(submittedOrder.total, language, submittedOrder.currency)}
               </span>
             </div>
           </div>
@@ -619,7 +704,8 @@ export const Checkout: React.FC = () => {
                   showActions={false}
                   showLogos={false}
                   appliedCoupon={appliedCoupon}
-                  onCouponChange={setAppliedCoupon}
+                  onCouponChange={handleCouponChange}
+                  couponSlot={couponSlot}
                   onTotalsChange={setCalculatedTotals}
                   deliveryCountryCode={currentCountryObj.code}
                 />
@@ -1478,7 +1564,8 @@ export const Checkout: React.FC = () => {
                   showActions={false}
                   showLogos={false}
                   appliedCoupon={appliedCoupon}
-                  onCouponChange={setAppliedCoupon}
+                  onCouponChange={handleCouponChange}
+                  couponSlot={couponSlot}
                   onTotalsChange={setCalculatedTotals}
                   deliveryCountryCode={currentCountryObj.code}
                 />

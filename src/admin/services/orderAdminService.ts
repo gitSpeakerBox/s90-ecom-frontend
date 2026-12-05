@@ -114,3 +114,20 @@ export async function saveOrderStatus(order: Order, status: OrderStatus): Promis
   if (i >= 0) DUMMY_ORDERS[i] = updated
   return updated
 }
+
+/**
+ * Records the outcome of an order's pending payment (PATCH /api/admin/orders/:orderNumber/payment):
+ * "paid" redeems the order's checkout coupon for its customer; "failed" releases it.
+ */
+export async function saveOrderPayment(order: Order, paymentStatus: 'paid' | 'failed'): Promise<Order> {
+  const res = await apiRequest<{ data: ApiCustomerOrder }>(`/api/admin/orders/${encodeURIComponent(order.id)}/payment`, {
+    method: 'PATCH',
+    scope: 'admin',
+    body: { paymentStatus },
+  })
+  const updated = fromApiOrder(res.data)
+  if (!updated) throw new Error('The payment was recorded but the order could not be displayed. Reload the Orders page.')
+  const i = DUMMY_ORDERS.findIndex((o) => o.id === order.id)
+  if (i >= 0) DUMMY_ORDERS[i] = updated
+  return updated
+}

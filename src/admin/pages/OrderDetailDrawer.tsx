@@ -4,7 +4,7 @@ import type { Order, OrderItemCustomization, OrderPaymentLink, OrderStatus } fro
 import { Dialog } from '../components/Dialog'
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadge'
 import { useAdminData } from '../context/AdminDataContext'
-import { getPaymentStatus, orderUnits, saveOrderStatus } from '../services/orderAdminService'
+import { getPaymentStatus, orderUnits, saveOrderPayment, saveOrderStatus } from '../services/orderAdminService'
 import { errorMessage } from '../../shared/api/client'
 import { ORDER_STATUSES } from '../utils/status'
 import { formatDate, money, num } from '../utils/format'
@@ -58,6 +58,22 @@ function OrderDetailBody({ order, editing }: { order: Order; editing: boolean })
       setSaving(false)
     }
   }
+  const [paymentSaving, setPaymentSaving] = useState(false)
+  const [paymentError, setPaymentError] = useState<string | null>(null)
+  const recordPayment = async (outcome: 'paid' | 'failed') => {
+    setPaymentSaving(true)
+    setPaymentError(null)
+    try {
+      await saveOrderPayment(order, outcome)
+      commit(() => {}, outcome === 'paid' ? `Payment received for order ${order.id}.` : `Payment of order ${order.id} marked as failed.`)
+    } catch (err) {
+      setPaymentError(errorMessage(err))
+    } finally {
+      setPaymentSaving(false)
+    }
+  }
+  // A recorded online payment still pending can be confirmed (or marked failed) here until a payment provider does it.
+  const paymentPending = order.paymentStatus === 'pending' && !/cash on delivery/i.test(order.paymentMethod)
   const addr = order.shippingAddress
 
   return (
@@ -128,6 +144,30 @@ function OrderDetailBody({ order, editing }: { order: Order; editing: boolean })
             {getPaymentStatus(order)}{' '}
             <span className="adm-muted">{order.paymentStatus ? '(recorded on the order)' : '(derived from payment method)'}</span>
           </dd>
+          {paymentPending && (
+            <>
+              <dt>Record payment</dt>
+              <dd>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="adm-btn adm-btn--primary" disabled={paymentSaving} aria-busy={paymentSaving} onClick={() => recordPayment('paid')}>
+                    Mark as paid
+                  </button>
+                  <button type="button" className="adm-btn" disabled={paymentSaving} onClick={() => recordPayment('failed')}>
+                    Payment failed
+                  </button>
+                </div>
+                {paymentError ? (
+                  <p className="adm-field-error" role="alert" style={{ marginTop: 8 }}>
+                    {paymentError}
+                  </p>
+                ) : (
+                  <p className="adm-hint" style={{ marginTop: 8 }}>
+                    Paid uses up the order's coupon for this customer; failed gives it back.
+                  </p>
+                )}
+              </dd>
+            </>
+          )}
           {order.paymentLink && (
             <>
               <dt>Payment link</dt>

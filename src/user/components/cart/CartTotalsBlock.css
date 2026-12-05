@@ -278,11 +278,48 @@ button.cart-checkout-btn.cart-drawer-checkout-btn {
   width: 100%;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  max-height: 100%;
+  height: auto;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   box-sizing: border-box;
+}
+
+/* ── Area A: products one below another; 1–2 products in full, 3+ scroll inside the list ── */
+.checkout-summary-items-list {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  margin-bottom: 14px;
+}
+
+/* 240px is below three of the shortest lines (~88px each), so from 3 products the
+   list always scrolls and the next product peeks in. Coupon, delivery, totals and
+   payment logos stay below it in the normal flow. */
+.checkout-summary-items-list--scroll {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #c4c4c4 transparent;
+}
+
+.checkout-summary-items-list--scroll:focus-visible {
+  outline: 1px solid #111111;
+  outline-offset: 2px;
+}
+
+.checkout-summary-items-list--scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.checkout-summary-items-list--scroll::-webkit-scrollbar-thumb {
+  background-color: #c4c4c4;
+  border-radius: 3px;
+}
+
+.checkout-summary-items-list--scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .checkout-summary-title {
@@ -298,48 +335,6 @@ button.cart-checkout-btn.cart-drawer-checkout-btn {
   flex-shrink: 0;
 }
 
-/* ── Area A: Scrollable Product List inside Order Summary ────────────────── */
-.checkout-summary-products-scroll-area,
-.checkout-summary-items-stack {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  padding-inline-end: 6px;
-  margin-bottom: 14px;
-}
-
-.checkout-summary-products-scroll-area::-webkit-scrollbar,
-.checkout-summary-items-stack::-webkit-scrollbar {
-  width: 4px;
-}
-
-.checkout-summary-products-scroll-area::-webkit-scrollbar-track,
-.checkout-summary-items-stack::-webkit-scrollbar-track {
-  background-color: #f1f1f1;
-  border-radius: 4px;
-}
-
-.checkout-summary-products-scroll-area::-webkit-scrollbar-thumb,
-.checkout-summary-items-stack::-webkit-scrollbar-thumb {
-  background-color: #c5c8cf;
-  border-radius: 4px;
-}
-
-.checkout-summary-products-scroll-area::-webkit-scrollbar-thumb:hover,
-.checkout-summary-items-stack::-webkit-scrollbar-thumb:hover {
-  background-color: #9ca3af;
-}
-
-.checkout-summary-products-scroll-area,
-.checkout-summary-items-stack {
-  scrollbar-width: thin;
-  scrollbar-color: #c5c8cf #f1f1f1;
-}
-
 /* ── Area B: Fixed Summary Section inside Order Summary ──────────────────── */
 .checkout-summary-fixed-section {
   display: flex;
@@ -349,66 +344,6 @@ button.cart-checkout-btn.cart-drawer-checkout-btn {
   padding-top: 14px;
   border-top: 1px solid var(--color-border-hairline, #e5e5e5);
   background-color: #ffffff;
-}
-
-.checkout-summary-products-scroll-area .cart-item-component,
-.checkout-summary-items-stack .cart-item-component {
-  padding-block: 10px;
-  border-block-end: 1px solid #f0f0f0;
-}
-
-.checkout-summary-products-scroll-area .cart-item-component:last-child,
-.checkout-summary-items-stack .cart-item-component:last-child {
-  border-block-end: none;
-}
-
-.checkout-summary-products-scroll-area .cart-item-thumb-box,
-.checkout-summary-items-stack .cart-item-thumb-box {
-  width: 68px;
-  height: 80px;
-  min-width: 68px;
-  min-height: 80px;
-  max-width: 68px;
-  max-height: 80px;
-  border-radius: 6px;
-}
-
-.checkout-summary-products-scroll-area .cart-item-title-line,
-.checkout-summary-items-stack .cart-item-title-line {
-  font-size: 12.5px;
-}
-
-.checkout-summary-products-scroll-area .cart-item-brand-line,
-.checkout-summary-items-stack .cart-item-brand-line {
-  font-size: 11px;
-}
-
-.checkout-summary-products-scroll-area .cart-item-price-line,
-.checkout-summary-items-stack .cart-item-price-line {
-  font-size: 12.5px;
-  margin-block: 2px 4px;
-}
-
-.checkout-summary-products-scroll-area .cart-item-size-chip,
-.checkout-summary-items-stack .cart-item-size-chip {
-  font-size: 11px;
-  padding-block: 2px;
-  padding-inline: 6px;
-}
-
-.checkout-summary-products-scroll-area .cart-item-step-btn,
-.checkout-summary-items-stack .cart-item-step-btn {
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  min-height: 26px;
-  font-size: 13px;
-}
-
-.checkout-summary-products-scroll-area .cart-item-step-qty,
-.checkout-summary-items-stack .cart-item-step-qty {
-  font-size: 12px;
-  min-width: 22px;
 }
 
 /* ── 1. Shipping Progress Card ─────────────────────────────────────────── */
@@ -898,16 +833,6 @@ button.cart-checkout-btn.cart-drawer-checkout-btn {
     max-height: none;
     display: flex;
     flex-direction: column;
-  }
-
-  .checkout-summary-products-scroll-area,
-  .checkout-summary-items-stack {
-    flex: none;
-    max-height: none;
-    overflow-y: visible;
-    overflow-x: hidden;
-    padding-inline-end: 0;
-    margin-bottom: 16px;
   }
 
   .checkout-summary-fixed-section {

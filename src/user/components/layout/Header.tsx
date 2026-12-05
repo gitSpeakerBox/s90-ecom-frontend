@@ -27,15 +27,19 @@ import { COLLECTIONS_DATA, isCollectionPathActive } from '../../data/collections
 import { useCollectionsVersion } from '../../../shared/services/collectionAvailability'
 import { getNavLinks } from './navConfig'
 import type { NavItem } from './navConfig'
+import { CouponAnnouncementBar } from './CouponAnnouncementBar'
+import type { StorefrontCoupon } from '../../../shared/services/couponService'
 import './Header.css'
 
 export interface HeaderProps {
   hasHero?: boolean
+  /** Active coupons shown in the green bar between the top bar and the navigation. */
+  announcementCoupons?: StorefrontCoupon[]
 }
 
 const HERO_ROUTES = new Set(['/', '/jerseys', '/shoes'])
 
-export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
+export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: HeaderProps = {}) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -440,6 +444,7 @@ export const Header = ({ hasHero: propHasHero }: HeaderProps = {}) => {
         dropdownOpen={countryDropdownOpen}
         onDropdownChange={setCountryDropdownOpen}
       />
+      <CouponAnnouncementBar coupons={announcementCoupons} />
       <header className={`site-header ${isTransparent ? 'is-transparent' : 'is-solid'}`}>
         <div className="header-left">
           {/* Mobile hamburger toggle (far-left on mobile, before S90SPORT logo) */}

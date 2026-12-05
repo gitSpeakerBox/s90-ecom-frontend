@@ -7,6 +7,7 @@ import {
   Layers,
   GalleryHorizontalEnd,
   Images,
+  TicketPercent,
   ChartColumn,
   Settings,
 } from 'lucide-react'
@@ -30,6 +31,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { label: 'Categories', path: 'categories', icon: Layers },
   { label: 'Hero Banners', path: 'hero-banners', icon: GalleryHorizontalEnd },
   { label: 'Sub Banners', path: 'sub-banners', icon: Images },
+  { label: 'Coupons', path: 'coupons', icon: TicketPercent },
   { label: 'Sales Reports', path: 'sales-reports', icon: ChartColumn },
   { label: 'Settings', path: 'settings', icon: Settings },
 ]
