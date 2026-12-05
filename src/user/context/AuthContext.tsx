@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useLocation } from 'react-router-dom'
-import { authService, toAuthError, type AuthUser, type OtpRequestResult } from '../services/authService'
+import { authService, followUpOf, toAuthError, type AuthUser, type OtpRequestResult, type SignInFollowUp } from '../services/authService'
 import { onUnauthorized, setCsrfToken } from '../../shared/api/client'
 import { useToast } from './ToastContext'
 
@@ -31,6 +31,16 @@ export interface User {
  */
 export type AuthStatus = 'restoring' | 'signedIn' | 'signedOut' | 'blocked'
 
+/**
+ * A Google / phone sign-in the server can finish once the customer adds one
+ * detail: their name (new phone account) or the password of the existing
+ * account with the same email / phone (to connect it).
+ */
+export interface PendingSignIn {
+  step: SignInFollowUp
+  method: 'google' | 'phone'
+}
+
 export interface AuthContextType {
   user: User | null
   status: AuthStatus
@@ -40,6 +50,10 @@ export interface AuthContextType {
   loginWithPhone: (dialCode: string, phone: string, otp: string) => Promise<User>
   sendPhoneOtp: (dialCode: string, phone: string) => Promise<void>
   loginWithGoogle: () => Promise<User>
+  /** Set while a Google / phone sign-in waits for its follow-up step. */
+  pendingSignIn: PendingSignIn | null
+  completeSignIn: (details: { firstName?: string; lastName?: string; password?: string }) => Promise<User>
+  cancelPendingSignIn: () => void
   signup: (data: {
     firstName: string
     lastName: string
@@ -91,6 +105,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const { showToast } = useToast()
   const [user, setUser] = useState<User | null>(null)
   const [status, setStatus] = useState<AuthStatus>('restoring')
+  const [pendingSignIn, setPendingSignIn] = useState<PendingSignIn | null>(null)
   const lastCheck = useRef(0)
   const statusRef = useRef<AuthStatus>('restoring')
   statusRef.current = status
@@ -223,17 +238,46 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     [signedIn]
   )
 
+  /** Runs a Google / phone sign-in step; a follow-up request from the server is remembered for the page. */
+  const firebaseStep = useCallback(
+    async (run: () => Promise<AuthUser>): Promise<User> => {
+      try {
+        const authUser = await run()
+        setPendingSignIn(null)
+        return signedIn(authUser)
+      } catch (err) {
+        const step = followUpOf(err)
+        const method = authService.pendingFirebaseMethod()
+        // Still pending after a validation or network error: the same step stays on screen.
+        setPendingSignIn((prev) => (step && method ? { step, method } : method ? prev : null))
+        throw err
+      }
+    },
+    [signedIn]
+  )
+
   const loginWithPhone = useCallback(
     async (dialCode: string, phone: string, otp: string): Promise<User> =>
-      signedIn(await authService.verifyPhoneOtp(dialCode, phone, otp)),
-    [signedIn]
+      firebaseStep(() => authService.verifyPhoneOtp(dialCode, phone, otp)),
+    [firebaseStep]
   )
 
   const sendPhoneOtp = useCallback(async (dialCode: string, phone: string): Promise<void> => {
     await authService.sendPhoneOtp(dialCode, phone)
   }, [])
 
-  const loginWithGoogle = useCallback(async (): Promise<User> => signedIn(await authService.loginWithGoogle()), [signedIn])
+  const loginWithGoogle = useCallback(async (): Promise<User> => firebaseStep(() => authService.loginWithGoogle()), [firebaseStep])
+
+  const completeSignIn = useCallback(
+    async (details: { firstName?: string; lastName?: string; password?: string }): Promise<User> =>
+      firebaseStep(() => authService.completeFirebaseSignIn(details)),
+    [firebaseStep]
+  )
+
+  const cancelPendingSignIn = useCallback(() => {
+    authService.cancelFirebaseSignIn()
+    setPendingSignIn(null)
+  }, [])
 
   const signup = useCallback(
     async (data: {
@@ -279,6 +323,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         loginWithPhone,
         sendPhoneOtp,
         loginWithGoogle,
+        pendingSignIn,
+        completeSignIn,
+        cancelPendingSignIn,
         signup,
         sendPasswordResetEmail,
         sendPasswordResetPhoneOtp,

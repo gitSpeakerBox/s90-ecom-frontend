@@ -13,6 +13,8 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { authService, followUpOf } from '../../services/authService'
+import { SignInFollowUp } from './SignInFollowUp'
 import { useLocale } from '../../context/LocaleContext'
 import { COUNTRIES } from '../../../shared/data/countries'
 import { useOtpCountdown } from '../../hooks/useOtpCountdown'
@@ -54,7 +56,7 @@ export const GoogleIcon: React.FC<{ className?: string }> = ({
 )
 
 export const Login: React.FC = () => {
-  const { user, loginWithEmail, loginWithPhone, sendPhoneOtp, loginWithGoogle, logout } =
+  const { user, loginWithEmail, loginWithPhone, sendPhoneOtp, loginWithGoogle, logout, pendingSignIn } =
     useAuth()
   const { t, country } = useLocale()
   const navigate = useNavigate()
@@ -150,6 +152,13 @@ export const Login: React.FC = () => {
     return res.isValid
   }
 
+  /** Google / phone errors: none when the customer closed the Google window or a follow-up step is shown. */
+  const showSignInError = (err: unknown, fallback: string) => {
+    if (followUpOf(err)) return
+    const message = err instanceof Error ? err.message : fallback
+    if (message) setGeneralError(message)
+  }
+
   // ── Email Login Handler ─────────────────────────────────────────────────
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -185,6 +194,7 @@ export const Login: React.FC = () => {
     try {
       await sendPhoneOtp(dialCode, phone)
       setIsOtpSent(true)
+      setOtpCode('')
       startTimer(30)
       setGeneralSuccess(
         t('auth.otpSentSuccess', {
@@ -193,9 +203,7 @@ export const Login: React.FC = () => {
         })
       )
     } catch (err: unknown) {
-      const errorMsg =
-        err instanceof Error ? err.message : 'Failed to send verification code.'
-      setGeneralError(errorMsg)
+      showSignInError(err, 'Failed to send verification code.')
     } finally {
       setIsLoading(false)
     }
@@ -217,9 +225,13 @@ export const Login: React.FC = () => {
       await loginWithPhone(dialCode, phone, otpCode)
       navigate(from, { replace: true })
     } catch (err: unknown) {
-      const errorMsg =
-        err instanceof Error ? err.message : 'Invalid verification code. Please try again.'
-      setGeneralError(errorMsg)
+      showSignInError(err, 'Invalid verification code. Please try again.')
+      // The code can no longer be used (already spent, or the number changed): back to
+      // "Send OTP" so a new code can be requested at once, with the message kept.
+      if (!followUpOf(err) && !authService.canRetryPhoneCode(dialCode, phone)) {
+        setIsOtpSent(false)
+        setOtpCode('')
+      }
     } finally {
       setIsLoading(false)
     }
@@ -234,9 +246,7 @@ export const Login: React.FC = () => {
       await loginWithGoogle()
       navigate(from, { replace: true })
     } catch (err: unknown) {
-      const errorMsg =
-        err instanceof Error ? err.message : 'Google authentication failed. Please try again.'
-      setGeneralError(errorMsg)
+      showSignInError(err, 'Google authentication failed. Please try again.')
     } finally {
       setIsGoogleLoading(false)
     }
@@ -365,6 +375,19 @@ export const Login: React.FC = () => {
           </div>
         )}
 
+        {/* Google / phone sign-in waiting for a name or the existing account's password */}
+        {pendingSignIn ? (
+          <SignInFollowUp
+            onSignedIn={() => navigate(from, { replace: true })}
+            onAbort={(message) => {
+              // The SMS code was used up: a new one is needed to try again.
+              setIsOtpSent(false)
+              setOtpCode('')
+              setGeneralError(message)
+            }}
+          />
+        ) : (
+        <>
         {/* Tabs: Email Login vs Phone Login */}
         <div className="auth-tabs" role="tablist" aria-label="Sign In Method">
           <button
@@ -749,6 +772,8 @@ export const Login: React.FC = () => {
             </>
           )}
         </button>
+        </>
+        )}
 
         {/* Sign Up Navigation */}
         <div className="auth-footer-prompt">

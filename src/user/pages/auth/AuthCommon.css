@@ -618,3 +618,26 @@ html[lang="ar"] .auth-title {
   width: 100%;
   margin-top: 8px;
 }
+
+/* ── Google / phone sign-in: follow-up step (name or existing-account password) ── */
+.auth-followup-title {
+  font-family: var(--font-headline);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-main, #111111);
+  margin: 0;
+  letter-spacing: 0.04em;
+}
+
+html[lang="ar"] .auth-followup-title {
+  font-family: var(--font-arabic-headline);
+  letter-spacing: 0;
+}
+
+.auth-followup-intro {
+  margin: -6px 0 4px;
+}
+
+.auth-followup-cancel {
+  align-self: center;
+}

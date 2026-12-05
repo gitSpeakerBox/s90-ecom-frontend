@@ -8,7 +8,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { AuthError } from '../../services/authService'
+import { AuthError, followUpOf } from '../../services/authService'
 import { useLocale } from '../../context/LocaleContext'
 import { COUNTRIES } from '../../../shared/data/countries'
 import {
@@ -20,11 +20,12 @@ import {
   validateTerms,
 } from '../../../shared/utils/authValidation'
 import { GoogleIcon } from './Login'
+import { SignInFollowUp } from './SignInFollowUp'
 import './AuthCommon.css'
 import './Signup.css'
 
 export const Signup: React.FC = () => {
-  const { user, signup, loginWithGoogle } = useAuth()
+  const { user, signup, loginWithGoogle, pendingSignIn } = useAuth()
   const { t, country } = useLocale()
   const navigate = useNavigate()
   const location = useLocation()
@@ -259,11 +260,13 @@ export const Signup: React.FC = () => {
       await loginWithGoogle()
       navigate(from, { replace: true })
     } catch (err: unknown) {
+      // No message when the Google window was closed or a follow-up step is shown.
+      if (followUpOf(err)) return
       const errorMsg =
         err instanceof Error
           ? err.message
           : 'Google sign-up failed. Please try again.'
-      setGeneralError(errorMsg)
+      if (errorMsg) setGeneralError(errorMsg)
     } finally {
       setIsGoogleLoading(false)
     }
@@ -348,6 +351,11 @@ export const Signup: React.FC = () => {
           </div>
         )}
 
+        {/* Google sign-up waiting for a name or the existing account's password */}
+        {pendingSignIn ? (
+          <SignInFollowUp onSignedIn={() => navigate(from, { replace: true })} onAbort={(message) => setGeneralError(message)} />
+        ) : (
+        <>
         {/* Registration Form */}
         <form onSubmit={handleSubmit} className="auth-form" noValidate>
           {/* Name Row: First Name & Last Name */}
@@ -750,6 +758,8 @@ export const Signup: React.FC = () => {
             </>
           )}
         </button>
+        </>
+        )}
 
         {/* Login Navigation */}
         <div className="auth-footer-prompt">

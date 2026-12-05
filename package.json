@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "firebase": "^12.19.0",
     "flag-icons": "^7.6.0",
     "i18next": "^26.5.12",
     "lucide-react": "^1.65.0",

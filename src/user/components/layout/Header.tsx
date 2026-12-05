@@ -64,11 +64,12 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
   const navigate = useNavigate()
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/'
 
-  // User email initial for circular profile indicator
-  const userEmailInitial = useMemo(() => {
-    if (!user || !user.email) return null
-    const trimmed = user.email.trim()
-    return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : null
+  // Initial of the signed-in customer's saved name for the circular profile indicator
+  // (no name → the default account icon). Array.from keeps a whole character (e.g. Arabic, emoji).
+  const userInitial = useMemo(() => {
+    const name = (user?.firstName || user?.name || '').trim()
+    const first = Array.from(name)[0]
+    return first ? first.toLocaleUpperCase() : null
   }, [user])
   const hasHero = propHasHero ?? HERO_ROUTES.has(normalizedPath)
 
@@ -751,15 +752,15 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
           <div className="header-user-container" ref={userMenuRef}>
             <button
               type="button"
-              className={`header-icon-btn ${userEmailInitial ? 'header-icon-btn--has-initial' : ''} ${userMenuOpen ? 'active' : ''}`}
+              className={`header-icon-btn ${userInitial ? 'header-icon-btn--has-initial' : ''} ${userMenuOpen ? 'active' : ''}`}
               aria-label={t('header.customerAccountMenu')}
               aria-haspopup="true"
               aria-expanded={userMenuOpen}
               onClick={() => setUserMenuOpen((prev) => !prev)}
             >
-              {userEmailInitial ? (
+              {userInitial ? (
                 <span className="header-user-initial" aria-hidden="true">
-                  {userEmailInitial}
+                  {userInitial}
                 </span>
               ) : (
                 <User size={19} strokeWidth={1.5} />

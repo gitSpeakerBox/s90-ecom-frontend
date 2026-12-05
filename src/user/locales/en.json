@@ -863,7 +863,19 @@
         "CSRF_TOKEN_INVALID": "Your session could not be verified. Please reload the page and try again.",
         "ORIGIN_NOT_ALLOWED": "This request was blocked for security reasons. Please reload the page and try again.",
         "methodUnavailable": "This sign-in method is not available yet. Please use your email and password.",
-        "unknown": "Something went wrong. Please try again."
+        "unknown": "Something went wrong. Please try again.",
+        "FIREBASE_TOKEN_INVALID": "The sign-in could not be verified. Please try again.",
+        "FIREBASE_NOT_CONFIGURED": "Google and phone sign-in are not available right now. Please sign in with your email address.",
+        "SIGN_IN_METHOD_NOT_ALLOWED": "This account can only sign in with its email address and password.",
+        "GOOGLE_EMAIL_UNVERIFIED": "The email address of this Google account is not verified. Verify it with Google or sign in another way.",
+        "PROFILE_REQUIRED": "Please enter your name to create your S90 SPORT account.",
+        "LINK_PASSWORD_REQUIRED": "An S90 SPORT account already exists. Enter that account's password to connect it.",
+        "LINK_PASSWORD_REQUIRED_google": "An S90 SPORT account already uses this email address. Enter that account's password to connect it to Google.",
+        "LINK_PASSWORD_REQUIRED_phone": "An S90 SPORT account already uses this phone number. Enter that account's password to connect it.",
+        "LINK_PASSWORD_INVALID": "Incorrect password.",
+        "ACCOUNT_LINK_UNAVAILABLE": "These details belong to another S90 SPORT account. Sign in with that account's usual method.",
+        "ACCOUNT_LINK_UNAVAILABLE_google": "This email address belongs to another S90 SPORT account. Sign in with that account's usual method.",
+        "ACCOUNT_LINK_UNAVAILABLE_phone": "This phone number belongs to another S90 SPORT account. Sign in with that account's usual method."
       },
       "firstNameRequired": "First name is required (min 2 characters)",
       "lastNameRequired": "Last name is required (min 2 characters)",
@@ -878,7 +890,32 @@
       "passwordMismatch": "Passwords do not match",
       "termsRequired": "You must agree to the Terms & Conditions and Privacy Policy to register",
       "otpRequired": "Please enter the 6-digit verification code",
-      "otpInvalid": "Verification code must be 6 digits"
+      "otpInvalid": "Verification code must be 6 digits",
+      "firebase": {
+        "not-configured": "Google and phone sign-in are not available right now. Please sign in with your email address.",
+        "operation-not-allowed": "This sign-in method is not available right now. Please sign in with your email address.",
+        "invalid-verification-code": "The verification code is incorrect. Please check it and try again.",
+        "code-expired": "This verification code has expired. Please request a new code.",
+        "missing-verification-id": "Please request a verification code for this phone number first.",
+        "invalid-phone-number": "Please enter a valid phone number",
+        "too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
+        "quota-exceeded": "Verification codes cannot be sent right now. Please try again later or sign in with your email address.",
+        "captcha-check-failed": "The security check failed. Please reload the page and try again.",
+        "popup-blocked": "Your browser blocked the Google sign-in window. Please allow pop-ups for this site and try again.",
+        "unauthorized-domain": "Google sign-in is not available on this website address.",
+        "network-request-failed": "Could not reach the server. Check your connection and try again.",
+        "session-expired": "Your sign-in has expired. Please sign in again.",
+        "unknown": "Something went wrong. Please try again."
+      }
+    },
+    "followUp": {
+      "profileTitle": "COMPLETE YOUR ACCOUNT",
+      "profileIntro": "Enter your name to finish creating your S90 SPORT account.",
+      "passwordTitle": "CONNECT YOUR ACCOUNT",
+      "firstNameRequired": "First name is required",
+      "createAccount": "CREATE ACCOUNT",
+      "connectAndSignIn": "CONNECT & SIGN IN",
+      "useAnotherMethod": "Use another sign-in method"
     }
   },
   "accountBlocked": {
