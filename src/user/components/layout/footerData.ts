@@ -1,3 +1,5 @@
+import { SUPPORT_EMAIL_URL } from '../../constants/contact'
+
 export interface FooterLinkItem {
   id: string
   label: string
@@ -47,35 +49,17 @@ export const FOOTER_BRAND_INFO = {
   descriptionKey: 'footer.brandDescription',
 }
 
+/*
+ * Only links with a real destination are listed. Entries whose page does not
+ * exist (Retro Archive, Modern Classics, New Season Drop, Match Worn,
+ * Shipping & Delivery, Returns & Exchange, Authenticity Guarantee, Privacy
+ * Policy, Terms & Conditions) were removed; add them back with the page they
+ * open once it exists. A section without links is not shown.
+ */
 export const FOOTER_COLLECTIONS: FooterSection = {
   title: 'COLLECTIONS',
   titleKey: 'footer.collectionsTitle',
-  links: [
-    {
-      id: 'retro-archive',
-      label: 'Retro Archive',
-      labelKey: 'footer.collections.retroArchive',
-      href: '#retro-archive',
-    },
-    {
-      id: 'modern-classics',
-      label: 'Modern Classics',
-      labelKey: 'footer.collections.modernClassics',
-      href: '#modern-classics',
-    },
-    {
-      id: 'new-season-drop',
-      label: 'New Season Drop',
-      labelKey: 'footer.collections.newSeasonDrop',
-      href: '#new-season-drop',
-    },
-    {
-      id: 'match-worn',
-      label: 'Match Worn',
-      labelKey: 'footer.collections.matchWorn',
-      href: '#match-worn',
-    },
-  ],
+  links: [],
 }
 
 export const FOOTER_SERVICE: FooterSection = {
@@ -89,28 +73,10 @@ export const FOOTER_SERVICE: FooterSection = {
       href: '/track-order',
     },
     {
-      id: 'shipping-delivery',
-      label: 'Shipping & Delivery',
-      labelKey: 'footer.service.shippingDelivery',
-      href: '#shipping',
-    },
-    {
-      id: 'returns-exchange',
-      label: 'Returns & Exchange',
-      labelKey: 'footer.service.returnsExchange',
-      href: '#returns',
-    },
-    {
-      id: 'authenticity-guarantee',
-      label: 'Authenticity Guarantee',
-      labelKey: 'footer.service.authenticityGuarantee',
-      href: '#authenticity',
-    },
-    {
       id: 'email-us',
       label: 'Email Us',
       labelKey: 'footer.service.emailUs',
-      href: 'mailto:contact@s90sport.com',
+      href: SUPPORT_EMAIL_URL,
     },
     {
       id: 'whatsapp',
@@ -140,19 +106,6 @@ export const FOOTER_SERVICE: FooterSection = {
 export const FOOTER_BOTTOM_DATA = {
   copyright: '© 2024 S90 SPORT. EST. DOHA.',
   copyrightKey: 'footer.copyright',
-  legalLinks: [
-    {
-      id: 'privacy-policy',
-      label: 'PRIVACY POLICY',
-      labelKey: 'footer.privacyPolicyUpper',
-      href: '#privacy',
-    },
-    {
-      id: 'terms-conditions',
-      label: 'TERMS & CONDITIONS',
-      labelKey: 'footer.termsConditionsUpper',
-      href: '#terms',
-    },
-  ],
+  legalLinks: [] as FooterLinkItem[],
 }
 

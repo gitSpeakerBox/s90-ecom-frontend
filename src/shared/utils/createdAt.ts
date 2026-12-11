@@ -8,11 +8,6 @@
  * unpredictably.
  */
 
-/** Timestamp for a record created now. */
-export function createdNow(): string {
-  return new Date().toISOString()
-}
-
 /** Milliseconds for a creation date, or undefined when missing / invalid. */
 export function createdTime(value: string | undefined): number | undefined {
   if (!value) return undefined

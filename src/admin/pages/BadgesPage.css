@@ -4,12 +4,6 @@
   margin-top: -4px;
 }
 
-.adm-sponsor-thumb {
-  object-fit: contain;
-  padding: 4px;
-  background: #ffffff;
-}
-
 .adm-sponsor-logo-row {
   display: flex;
   gap: 16px;

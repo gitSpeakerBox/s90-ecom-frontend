@@ -123,21 +123,9 @@ export interface ApiDataResponse<T> {
   data: T
 }
 
-const JERSEY_FITS: readonly JerseyProduct['fit'][] = [
-  'Slim Fit',
-  'Regular Fit',
-  'Athletic Fit',
-  'Relaxed Vintage Fit',
-]
-
-const SHOE_FITS: readonly ShoeProduct['fit'][] = ['True to size', 'Runs small', 'Runs large']
-
-function resolveJerseyFit(raw: string | undefined): JerseyProduct['fit'] {
-  return JERSEY_FITS.find((f) => f === raw) ?? 'Regular Fit'
-}
-
-function resolveShoeFit(raw: string | undefined): ShoeProduct['fit'] {
-  return SHOE_FITS.find((f) => f === raw) ?? 'True to size'
+/** The fit saved for the product, as entered; none when it was left empty (never a made-up default). */
+function savedFit(raw: string | undefined): string | undefined {
+  return raw?.trim() || undefined
 }
 
 /**
@@ -220,7 +208,7 @@ export function mapApiProduct(api: ApiProductResponse): Product {
       availableSizes: variants.map((v) => v.size),
       sizeType: api.sizeType ?? 'men',
       variants,
-      fit: resolveJerseyFit(api.attributes?.fit),
+      fit: savedFit(api.attributes?.fit),
       material: api.attributes?.material ?? '',
       customization: {
         playerPrintingAvailable: nameNumberEnabled,
@@ -271,6 +259,6 @@ export function mapApiProduct(api: ApiProductResponse): Product {
       soleMaterial: api.attributes?.soleMaterial ?? '',
       closureType: api.attributes?.closureType ?? '',
     },
-    fit: resolveShoeFit(api.attributes?.fit),
+    fit: savedFit(api.attributes?.fit),
   } satisfies ShoeProduct
 }

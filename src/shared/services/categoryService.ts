@@ -1,6 +1,6 @@
 import { apiRequest } from '../api/client'
 import type { ProductType } from '../types/product'
-import i18n from '../../user/i18n'
+import i18n from '../i18n'
 import {
   ALL_COLLECTION_CONFIGS,
   COLLECTIONS_STATE,
@@ -8,7 +8,7 @@ import {
   SHOE_COLLECTIONS,
   type CollectionConfig,
   type CollectionItem,
-} from '../../user/data/collections'
+} from '../data/collections'
 import { replaceCollectionStatuses } from './collectionAvailability'
 
 /**

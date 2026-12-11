@@ -1,0 +1,142 @@
+/* Homepage: latest jerseys / latest shoes, below each sub-banner row.
+   Width, side margins, grid, columns and cards all come from the Jerseys /
+   Shoes pages' product listing (product-area-container, ProductGrid,
+   ProductCard); only the vertical spacing and the heading are set here. */
+.latest-products {
+  width: 100%;
+  padding-block: 0 48px;
+  box-sizing: border-box;
+  background-color: #ffffff;
+}
+
+@media (max-width: 639px) {
+  .latest-products {
+    padding-block-end: 36px;
+  }
+}
+
+/* Same look as the sub-banner headings */
+.latest-products__heading {
+  font-family: var(--font-headline, sans-serif);
+  font-weight: 800;
+  font-size: clamp(22px, 2.6vw, 32px);
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: 0.05em;
+  color: #111111;
+  margin: 0 0 28px 0;
+}
+
+/* Loading: placeholders the size of a product card (image 4:5, then the
+   details area: 71px, 66px on mobile, as measured on the card). */
+.latest-products__placeholder {
+  display: flex;
+  flex-direction: column;
+}
+
+.latest-products__placeholder-image {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background: var(--color-product-bg, #f6f6f6);
+}
+
+.latest-products__placeholder-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 71px;
+  padding-block-start: 12px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .latest-products__placeholder-details {
+    height: 66px;
+  }
+}
+
+.latest-products__placeholder-line {
+  height: 12px;
+  width: 70%;
+  background: var(--color-product-bg, #f6f6f6);
+}
+
+.latest-products__placeholder-line--short {
+  width: 40%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .latest-products__placeholder-image,
+  .latest-products__placeholder-line {
+    animation: latest-products-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes latest-products-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.latest-products__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.latest-products__footer {
+  display: flex;
+  justify-content: center;
+  margin-block-start: 28px;
+}
+
+.latest-products__view-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #666666;
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+.latest-products__view-all:hover {
+  color: #000000;
+}
+
+.latest-products__view-all:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 2px;
+}
+
+.latest-products__view-all-arrow {
+  display: inline-block;
+  transition: transform 0.18s ease;
+}
+
+.latest-products__view-all:hover .latest-products__view-all-arrow {
+  transform: translateX(3px);
+}
+
+[dir="rtl"] .latest-products__view-all-arrow {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] .latest-products__view-all:hover .latest-products__view-all-arrow {
+  transform: scaleX(-1) translateX(3px);
+}

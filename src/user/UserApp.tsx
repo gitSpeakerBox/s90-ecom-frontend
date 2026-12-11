@@ -11,7 +11,6 @@ import { CartDrawer } from './components/cart/CartDrawer'
 import { QuickAddModal } from './components/common/QuickAddModal'
 import { Toast } from './components/common/Toast'
 import { ScrollToTop } from './components/common/ScrollToTop'
-import { loadStorefrontCatalog } from './services/productService'
 import { loadStorefrontCategories } from '../shared/services/categoryService'
 import { loadStorefrontBanners } from '../shared/services/bannerService'
 import { loadShippingSettings } from '../shared/services/shippingService'
@@ -25,9 +24,7 @@ import './App.css'
  */
 export function UserApp() {
   useEffect(() => {
-    void loadStorefrontCatalog().catch(() => {
-      // Storefront pages handle empty/offline catalogs gracefully without crashing.
-    })
+    // No catalogue download here: each page asks the server only for the products it shows.
     void loadStorefrontCategories().catch(() => {
       // Without categories the menus stay empty; collection pages still query the API by slug.
     })

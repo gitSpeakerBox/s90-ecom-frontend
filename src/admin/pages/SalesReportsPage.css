@@ -1,10 +1,4 @@
 /* Reports */
-.adm-filter-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 
 .adm-date-inputs {
   display: flex;

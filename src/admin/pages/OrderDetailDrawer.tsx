@@ -8,6 +8,7 @@ import { getPaymentStatus, orderUnits, saveOrderPayment, saveOrderStatus } from 
 import { errorMessage } from '../../shared/api/client'
 import { ORDER_STATUSES } from '../utils/status'
 import { formatDate, money, num } from '../utils/format'
+import { ProductImage } from '../../shared/components/ProductImage/ProductImage'
 import './OrderDetailDrawer.css'
 
 interface Props {
@@ -184,7 +185,7 @@ function OrderDetailBody({ order, editing }: { order: Order; editing: boolean })
         <ul className="adm-order-items">
           {order.items.map((item, i) => (
             <li key={`${item.productSlug}-${item.size}-${i}`}>
-              <img src={item.productImage} alt="" className="adm-thumb" />
+              <ProductImage src={item.productImage} alt="" className="adm-thumb" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
               <div style={{ minWidth: 0 }}>
                 <div className="adm-cell-primary">{item.productName}</div>
                 <div className="adm-cell-secondary">

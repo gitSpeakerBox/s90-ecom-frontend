@@ -1,18 +1,18 @@
-import { DUMMY_ORDERS } from '../../shared/data/orders'
+import { LOADED_ORDERS } from '../../shared/data/orders'
 import type { Order, OrderStatus } from '../../shared/types/order'
 import type { PaymentStatus } from '../types/admin'
 import { createdTime } from '../../shared/utils/createdAt'
 import { apiRequest } from '../../shared/api/client'
-import { fromApiOrder, type ApiCustomerOrder } from '../../user/services/orderService'
+import { fromApiOrder, type ApiCustomerOrder } from '../../shared/services/orderMapping'
 
 /**
- * Admin adapter over the existing demo orders (src/shared/data/orders.ts).
- * Status updates are applied to the same objects the customer "Track Order"
- * pages read, so they are visible there for the rest of the session.
+ * Admin adapter over the orders loaded from the backend (LOADED_ORDERS in
+ * src/shared/data/orders.ts). Status and payment updates are saved by the
+ * server and the updated order replaces the loaded one.
  */
 
 export function listOrders(): Order[] {
-  return DUMMY_ORDERS
+  return LOADED_ORDERS
 }
 
 /**
@@ -22,14 +22,14 @@ export function listOrders(): Order[] {
 export async function loadAdminOrders(): Promise<void> {
   const res = await apiRequest<{ data: ApiCustomerOrder[] }>('/api/admin/orders', { scope: 'admin' })
   const orders = res.data.map(fromApiOrder).filter((o): o is Order => o !== null)
-  DUMMY_ORDERS.splice(0, DUMMY_ORDERS.length, ...orders)
+  LOADED_ORDERS.splice(0, LOADED_ORDERS.length, ...orders)
 }
 
 /** Adds an order the server just created to the top of the store. */
 export function addSavedOrder(order: Order): void {
-  const i = DUMMY_ORDERS.findIndex((o) => o.id === order.id)
-  if (i >= 0) DUMMY_ORDERS.splice(i, 1)
-  DUMMY_ORDERS.unshift(order)
+  const i = LOADED_ORDERS.findIndex((o) => o.id === order.id)
+  if (i >= 0) LOADED_ORDERS.splice(i, 1)
+  LOADED_ORDERS.unshift(order)
 }
 
 /** An order's creation time: `createdAt` when set (Admin-created), else its order date. */
@@ -56,14 +56,14 @@ export const NEW_ORDER_STATUS: OrderStatus = 'Processing'
  */
 export function listNewOrders(): Order[] {
   const byId = new Map<string, Order>()
-  for (const o of DUMMY_ORDERS) {
+  for (const o of LOADED_ORDERS) {
     if (o.status === NEW_ORDER_STATUS && !byId.has(o.id)) byId.set(o.id, o)
   }
   return sortByDateDesc(Array.from(byId.values()))
 }
 
 export function earliestOrderDate(): string | undefined {
-  return DUMMY_ORDERS.reduce<string | undefined>((min, o) => (!min || o.date < min ? o.date : min), undefined)
+  return LOADED_ORDERS.reduce<string | undefined>((min, o) => (!min || o.date < min ? o.date : min), undefined)
 }
 
 /**
@@ -110,8 +110,8 @@ export async function saveOrderStatus(order: Order, status: OrderStatus): Promis
   })
   const updated = fromApiOrder(res.data)
   if (!updated) throw new Error('The order was updated but could not be displayed. Reload the Orders page.')
-  const i = DUMMY_ORDERS.findIndex((o) => o.id === order.id)
-  if (i >= 0) DUMMY_ORDERS[i] = updated
+  const i = LOADED_ORDERS.findIndex((o) => o.id === order.id)
+  if (i >= 0) LOADED_ORDERS[i] = updated
   return updated
 }
 
@@ -127,7 +127,7 @@ export async function saveOrderPayment(order: Order, paymentStatus: 'paid' | 'fa
   })
   const updated = fromApiOrder(res.data)
   if (!updated) throw new Error('The payment was recorded but the order could not be displayed. Reload the Orders page.')
-  const i = DUMMY_ORDERS.findIndex((o) => o.id === order.id)
-  if (i >= 0) DUMMY_ORDERS[i] = updated
+  const i = LOADED_ORDERS.findIndex((o) => o.id === order.id)
+  if (i >= 0) LOADED_ORDERS[i] = updated
   return updated
 }

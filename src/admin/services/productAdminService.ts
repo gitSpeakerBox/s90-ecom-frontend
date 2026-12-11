@@ -23,7 +23,7 @@ import {
   stadiumOffered,
   trackOptionFor,
 } from '../../shared/services/productOptions'
-import { getLocalizedProduct } from '../../user/services/productService'
+import { getLocalizedProduct } from '../../shared/services/productLocalization'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
 import { categoryConfigsOfType } from '../../shared/services/categoryService'
 import { collectionName } from './collectionAdminService'

@@ -3,6 +3,7 @@ import { HeroSlider } from '../../components/common/HeroSlider'
 import type { HeroSlideItem } from '../../components/common/HeroSlider'
 import { SubBannerRow } from '../../components/landing/SubBannerRow'
 import { AboutSection } from '../../components/common/AboutSection'
+import { LatestProducts } from '../../components/landing/LatestProducts'
 import {
   getLandingHeroSlides,
   getLandingShoesHeroSlides,
@@ -63,6 +64,11 @@ export const Landing = () => {
         items={jerseysSubBanners}
         ariaLabel={t('subBanners.jerseysCategoryAria')}
       />
+      <LatestProducts
+        type="jersey"
+        heading={t('landing.latestJerseys', { defaultValue: 'Latest Jerseys' })}
+        viewAllTo="/jerseys"
+      />
       {shoesHeroSlides.length > 0 && (
         <HeroSlider slides={shoesHeroSlides} ariaLabel={t('landing.shoesSection')} />
       )}
@@ -70,6 +76,11 @@ export const Landing = () => {
         heading={t('landing.ourShoesCollections', { defaultValue: 'OUR SHOES COLLECTIONS' })}
         items={shoesSubBanners}
         ariaLabel={t('subBanners.shoesCategoryAria')}
+      />
+      <LatestProducts
+        type="shoe"
+        heading={t('landing.latestShoes', { defaultValue: 'Latest Shoes' })}
+        viewAllTo="/shoes"
       />
       <AboutSection />
     </div>

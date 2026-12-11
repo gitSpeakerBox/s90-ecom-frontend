@@ -1,6 +1,6 @@
 import { apiRequest } from '../../shared/api/client'
 import type { ApiBanner, HeroPlacement, SubPlacement } from '../../shared/services/bannerService'
-import { ALL_COLLECTION_CONFIGS } from '../../user/data/collections'
+import { ALL_COLLECTION_CONFIGS } from '../../shared/data/collections'
 import { collectionName, typeLabel } from './collectionAdminService'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
 
@@ -167,11 +167,6 @@ export function heroCategoryOptions(): HeroCategoryOption[] {
     type: typeLabel(c.type),
     active: isCollectionActive(c.slug),
   }))
-}
-
-/** Storefront page of a category (the existing collection listing route). */
-export function categoryPath(slug: string): string {
-  return `/collection/${slug}`
 }
 
 export const HERO_TEXT_MAX = 160
@@ -351,9 +346,4 @@ export function createSubBanner(input: SubBannerInput): Promise<void> {
 /** Updates a banner; a new type or Home placement moves it to that section, keeping its Active state. */
 export function updateSubBanner(row: SubBannerView, input: SubBannerInput): Promise<void> {
   return saveBanner(row.id, subFields(input), input.imageFile)
-}
-
-/** Every banner image already stored (for the image picker). */
-export function bannerImagePaths(): string[] {
-  return Array.from(new Set(adminBanners.map((b) => b.image.url).filter(Boolean)))
 }

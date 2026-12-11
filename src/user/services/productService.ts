@@ -1,4 +1,4 @@
-import type { Product, JerseyProduct, ShoeProduct } from '../../shared/types/product'
+import type { Product } from '../../shared/types/product'
 import { ApiError, apiRequest } from '../../shared/api/client'
 import {
   mapApiProduct,
@@ -12,58 +12,193 @@ import {
   allProducts,
   getProductBySlug,
   getProductById,
-  replaceCatalog,
-  setCatalogLoaded,
   upsertCatalogProducts,
 } from '../../shared/data/products'
 import { isProductAvailable } from '../../shared/services/productAvailability'
-import { ALL_COLLECTION_CONFIGS } from '../data/collections'
+import { getLocalizedProduct } from '../../shared/services/productLocalization'
 
 export { allJerseys, allShoes, allProducts } from '../../shared/data/products'
 
-let catalogFetchError: string | null = null
-let activeCatalogFetch: Promise<Product[]> | null = null
+/*
+ * The storefront never downloads the whole catalogue up front. Listing pages
+ * ask the server for one filtered, sorted page (fetchStorefrontProducts), the
+ * product page for one product (fetchStorefrontProductBySlug), and cart and
+ * wishlist only for the products they hold (ensureStorefrontProducts). Every
+ * product received is kept in the shared in-memory store for lookups by slug.
+ */
 
-export function getStorefrontCatalogError(): string | null {
-  return catalogFetchError
+/* ───────────── Products of the cart and the wishlist ───────────── */
+
+/** Slugs the server answered 404 for (deleted, blocked or draft): not requested again this session. */
+const missingSlugs = new Set<string>()
+/** Slugs whose last request failed (offline, server error): requested again on the next call. */
+const failedSlugs = new Set<string>()
+/** Slugs already answered this session (a product can answer under a newer slug). */
+const checkedSlugs = new Set<string>()
+/** Requests in flight, so a slug is never requested twice at the same time. */
+const slugLookups = new Map<string, Promise<void>>()
+
+const lookupListeners = new Set<() => void>()
+let lookupVersion = 0
+function notifyLookups(): void {
+  lookupVersion += 1
+  lookupListeners.forEach((listener) => listener())
 }
 
+/** For useSyncExternalStore: re-render when a product lookup starts or ends. */
+export function subscribeProductLookups(listener: () => void): () => void {
+  lookupListeners.add(listener)
+  return () => {
+    lookupListeners.delete(listener)
+  }
+}
+
+export function getProductLookupVersion(): number {
+  return lookupVersion
+}
+
+/** True once the server has answered that this product is not offered to customers (404). */
+export function isStorefrontProductMissing(slug: string): boolean {
+  return missingSlugs.has(slug)
+}
+
+/** True when the last request for this product failed (it is requested again next time). */
+export function isStorefrontProductLookupFailed(slug: string): boolean {
+  return failedSlugs.has(slug)
+}
+
+/** True while this product is neither loaded nor answered as missing nor failed. */
+export function isStorefrontProductPending(slug: string): boolean {
+  return !getProductBySlug(slug) && !missingSlugs.has(slug) && !failedSlugs.has(slug) && !checkedSlugs.has(slug)
+}
+
+/** At most this many product requests at a time. */
+const MAX_PARALLEL_LOOKUPS = 4
+
 /**
- * Loads all active, purchasable products from the public storefront API
- * (`GET /api/products?view=full`) and populates the shared catalog arrays.
+ * Loads only the products these slugs name (cart lines, wishlist entries)
+ * from `GET /api/products/slug/:slug`. Products already loaded, known to be
+ * gone or being requested are not requested again. Never rejects: a failed
+ * request is marked (isStorefrontProductLookupFailed) and retried next call.
  */
-export async function loadStorefrontCatalog(): Promise<Product[]> {
-  if (activeCatalogFetch) return activeCatalogFetch
+export async function ensureStorefrontProducts(slugs: readonly string[]): Promise<void> {
+  const wanted = [...new Set(slugs)].filter(
+    (slug) => slug && !getProductBySlug(slug) && !missingSlugs.has(slug) && !checkedSlugs.has(slug)
+  )
+  const inFlight = wanted.flatMap((slug) => {
+    const running = slugLookups.get(slug)
+    return running ? [running] : []
+  })
+  const started = wanted
+    .filter((slug) => !slugLookups.has(slug))
+    .map((slug) => {
+      let finish!: () => void
+      slugLookups.set(slug, new Promise<void>((resolve) => (finish = resolve)))
+      failedSlugs.delete(slug)
+      return { slug, finish }
+    })
+  if (started.length > 0) notifyLookups()
 
-  activeCatalogFetch = (async () => {
-    try {
-      const collected: Product[] = []
-      let page = 1
-      let totalPages = 1
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < started.length) {
+      const { slug, finish } = started[next++]
+      try {
+        const product = await fetchStorefrontProductBySlug(slug)
+        if (product) checkedSlugs.add(slug)
+        else missingSlugs.add(slug)
+      } catch {
+        failedSlugs.add(slug)
+      } finally {
+        slugLookups.delete(slug)
+        finish()
+      }
+    }
+  }
+  const workers = Array.from({ length: Math.min(MAX_PARALLEL_LOOKUPS, started.length) }, () => worker())
+  await Promise.all([...workers, ...inFlight])
+  if (started.length > 0) notifyLookups()
+}
 
-      while (page <= totalPages) {
-        const res = await apiRequest<ApiPaginatedResponse<ApiProductResponse>>('/api/products', {
-          query: { page, limit: 100, view: 'full' },
+/** Product IDs the server answered 404 for: not requested again this session. */
+const missingIds = new Set<string>()
+const idLookups = new Map<string, Promise<void>>()
+
+/**
+ * Loads only the products these IDs name (lines of the customer's orders)
+ * from `GET /api/products/:id`, so order lines can link to their product
+ * pages. Products already loaded or known to be gone are skipped. Never
+ * rejects: a product that cannot be loaded simply has no link.
+ */
+export async function ensureStorefrontProductsById(ids: readonly string[]): Promise<void> {
+  const wanted = [...new Set(ids)].filter((id) => id && !getProductById(id) && !missingIds.has(id))
+  const inFlight = wanted.flatMap((id) => {
+    const running = idLookups.get(id)
+    return running ? [running] : []
+  })
+  const started = wanted
+    .filter((id) => !idLookups.has(id))
+    .map((id) => {
+      let finish!: () => void
+      idLookups.set(id, new Promise<void>((resolve) => (finish = resolve)))
+      return { id, finish }
+    })
+
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < started.length) {
+      const { id, finish } = started[next++]
+      try {
+        const res = await apiRequest<ApiDataResponse<ApiProductResponse>>(`/api/products/${encodeURIComponent(id)}`, {
           scope: 'customer',
         })
-        collected.push(...res.data.map(mapApiProduct))
-        totalPages = Math.max(1, res.pagination.totalPages)
+        upsertCatalogProducts([mapApiProduct(res.data)])
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) missingIds.add(id)
+      } finally {
+        idLookups.delete(id)
+        finish()
+      }
+    }
+  }
+  const workers = Array.from({ length: Math.min(MAX_PARALLEL_LOOKUPS, started.length) }, () => worker())
+  await Promise.all([...workers, ...inFlight])
+}
+
+/* ───────────── Filter options of a listing page ───────────── */
+
+type CatalogType = 'jersey' | 'shoe'
+const loadedOptionTypes = new Set<CatalogType>()
+const optionLoads: Partial<Record<CatalogType, Promise<void>>> = {}
+
+/**
+ * Loads every active product of ONE type (`GET /api/products?type=…&view=full`,
+ * 100 per page) for the filter drawer's options and counts on the Jerseys,
+ * Shoes and collection pages. Called after the page's own products are shown;
+ * once per type per session, and a failure is forgotten so a later visit tries
+ * again. The server has no filter-options (facets) endpoint yet; with one, this
+ * download would no longer be needed.
+ */
+export function loadFilterOptionProducts(type: CatalogType): Promise<void> {
+  if (loadedOptionTypes.has(type)) return Promise.resolve()
+  const running = optionLoads[type]
+  if (running) return running
+  const load = (async () => {
+    try {
+      let page = 1
+      let totalPages = 1
+      while (page <= totalPages) {
+        const result = await fetchStorefrontProducts({ type, page, limit: 100, view: 'full' })
+        totalPages = result.totalPages
         page += 1
       }
-
-      catalogFetchError = null
-      replaceCatalog(collected, { loaded: true })
-      return collected
-    } catch (err) {
-      catalogFetchError = err instanceof Error ? err.message : 'Failed to load products.'
-      setCatalogLoaded(true)
-      throw err
+      loadedOptionTypes.add(type)
     } finally {
-      activeCatalogFetch = null
+      delete optionLoads[type]
     }
   })()
-
-  return activeCatalogFetch
+  optionLoads[type] = load
+  return load
 }
 
 /**
@@ -178,6 +313,27 @@ export async function searchStorefrontProducts(
 }
 
 /**
+ * The newest active products of one type (`GET /api/products?type=…&sort=newest&limit=…`):
+ * sorted by the server by creation date, newest first, and limited to `limit`
+ * (one page; never the whole catalogue).
+ */
+export async function fetchLatestStorefrontProducts(
+  type: 'jersey' | 'shoe',
+  limit: number,
+  signal?: AbortSignal
+): Promise<Product[]> {
+  const result = await fetchStorefrontProducts({
+    type,
+    sort: 'newest',
+    page: 1,
+    limit,
+    view: 'full',
+    signal,
+  })
+  return result.items.slice(0, limit)
+}
+
+/**
  * Fetches related active products from `GET /api/products` excluding the current slug.
  */
 export async function fetchRelatedStorefrontProducts(
@@ -221,15 +377,6 @@ export interface ProductFilterOptions {
 
 export type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest'
 
-export interface GetProductsQuery {
-  page?: number
-  limit?: number
-  filters?: ProductFilterOptions
-  sort?: string
-  /** Admin-only: include products blocked from the storefront. Customer pages never set this. */
-  includeBlocked?: boolean
-}
-
 export interface PaginatedResult<T> {
   items: T[]
   total: number
@@ -237,386 +384,6 @@ export interface PaginatedResult<T> {
   page: number
   limit: number
 }
-
-/**
- * True when the Admin assigned this product to the category being filtered
- * (Admin › Products › Category). Catalog products without an assignment keep
- * the rule-based matching below.
- */
-function inAssignedCategory(item: Product, category: string): boolean {
-  const cat = category.toLowerCase().trim()
-  if (
-    item.resolvedCategories?.some(
-      (c) => c.slug.toLowerCase() === cat || c.name.en.toLowerCase() === cat
-    )
-  ) {
-    return true
-  }
-  if (!item.categorySlug) return false
-  if (item.categorySlug.toLowerCase() === cat) return true
-  const config = ALL_COLLECTION_CONFIGS.find((c) => c.slug === item.categorySlug)
-  if (!config) return false
-  return config.slug === cat || config.category === cat || Boolean(config.aliases?.includes(cat))
-}
-
-/**
- * Filter jerseys by team, season, size, color, price and category
- */
-function filterJersey(item: JerseyProduct, filters: ProductFilterOptions = {}): boolean {
-  // Category query (?category=club, national, retro, kids)
-  if (filters.category && filters.category !== 'all' && !inAssignedCategory(item, filters.category)) {
-    const cat = filters.category.toLowerCase().trim()
-    const allItemCategories = (item.categories || [item.category]).map((c) => c.toLowerCase())
-    if (cat === 'club' || cat === 'club-jerseys' || cat === 'club jerseys') {
-      const match = allItemCategories.some((c) => c.includes('club'))
-      if (!match) return false
-    } else if (cat === 'national' || cat === 'national-jerseys' || cat === 'national-teams' || cat === 'national team jerseys') {
-      const match = allItemCategories.some((c) => c.includes('national'))
-      if (!match) return false
-    } else if (cat === 'retro' || cat === 'retro-jerseys' || cat === 'retro-classic' || cat === 'retro jerseys' || cat === 'retro & classic') {
-      const match = allItemCategories.some((c) => c.includes('retro'))
-      if (!match) return false
-    } else if (cat === 'kids' || cat === 'kids-jerseys' || cat === 'kids jerseys') {
-      const match =
-        item.name.toLowerCase().includes('kids') ||
-        allItemCategories.some((c) => c.includes('kid')) ||
-        (item.team && item.team.toLowerCase().includes('kids'))
-      if (!match) return false
-    } else if (cat === 'special' || cat === 'special-collections' || cat === 'special-editions' || cat === 'limited') {
-      const match =
-        allItemCategories.some((c) => c.includes('special') || c.includes('limited')) ||
-        item.name.toLowerCase().includes('special') ||
-        item.name.toLowerCase().includes('heritage') ||
-        item.name.toLowerCase().includes('edition') ||
-        Boolean(item.isFeatured || item.featured)
-      if (!match) return false
-    } else if (cat === 'new-season' || cat === 'new-season-jerseys' || cat === 'new season') {
-      const match =
-        item.name.toLowerCase().includes('2024') ||
-        item.name.toLowerCase().includes('24/25') ||
-        item.description.toLowerCase().includes('2024') ||
-        item.badges?.some((b) => b.toLowerCase().includes('new')) ||
-        Boolean(item.isFeatured || item.featured)
-      if (!match) return false
-    } else if (cat === 'training' || cat === 'training-kits' || cat === 'training-jerseys' || cat === 'training jerseys') {
-      const match = allItemCategories.some((c) => c.includes('training')) || item.name.toLowerCase().includes('training')
-      if (!match) return false
-    } else if (cat === 'matchday' || cat === 'matchday-jerseys') {
-      const match =
-        allItemCategories.some((c) => c.includes('match')) ||
-        item.name.toLowerCase().includes('match') ||
-        item.description.toLowerCase().includes('match')
-      if (!match) return false
-    } else if (cat === 'heritage' || cat === 'heritage-jerseys') {
-      const match =
-        allItemCategories.some((c) => c.includes('heritage')) ||
-        item.name.toLowerCase().includes('heritage') ||
-        item.description.toLowerCase().includes('heritage')
-      if (!match) return false
-    } else if (cat === 'goalkeeper' || cat === 'goalkeeper-jerseys') {
-      const match =
-        allItemCategories.some((c) => c.includes('keeper') || c.includes('goal')) ||
-        item.name.toLowerCase().includes('keeper') ||
-        item.description.toLowerCase().includes('keeper')
-      if (!match) return false
-    } else {
-      const normalizedCat = cat.replace(/-jerseys$/, '').replace(/-kits$/, '')
-      const match =
-        allItemCategories.some((c) => c.includes(cat) || c.includes(normalizedCat)) ||
-        item.name.toLowerCase().includes(cat) ||
-        item.name.toLowerCase().includes(normalizedCat)
-      if (!match) return false
-    }
-  }
-
-  // Team
-  if (filters.team && filters.team !== 'all') {
-    const raw = Array.isArray(filters.team) ? filters.team : [filters.team]
-    const teams = raw.flatMap((t) => String(t).split(',')).map((t) => t.trim().toLowerCase()).filter(Boolean)
-    if (teams.length > 0 && !teams.includes('all')) {
-      const itemTeam = (item.team || item.brandOrTeam || '').toLowerCase()
-      const itemName = item.name.toLowerCase()
-      if (!teams.some((teamFilter) => itemTeam.includes(teamFilter) || itemName.includes(teamFilter))) {
-        return false
-      }
-    }
-  }
-
-  // Season
-  if (filters.season && filters.season !== 'all') {
-    const raw = Array.isArray(filters.season) ? filters.season : [filters.season]
-    const seasons = raw.flatMap((s) => String(s).split(',')).map((s) => s.trim().toLowerCase()).filter(Boolean)
-    if (seasons.length > 0 && !seasons.includes('all')) {
-      const text = `${item.name} ${item.description} ${item.sku}`.toLowerCase()
-      const match = seasons.some((s) => {
-        if (s === 'retro') {
-          return item.category.toLowerCase().includes('retro') || text.includes('19')
-        }
-        return text.includes(s)
-      })
-      if (!match) return false
-    }
-  }
-
-  // Size
-  if (filters.size && filters.size !== 'all') {
-    const raw = Array.isArray(filters.size) ? filters.size : [filters.size]
-    const sizes = raw.flatMap((s) => String(s).split(',')).map((s) => s.trim().toUpperCase()).filter(Boolean)
-    if (sizes.length > 0 && !sizes.includes('ALL')) {
-      const itemSizes = item.availableSizes.map(String).map((s) => s.toUpperCase())
-      if (!sizes.some((sz) => itemSizes.includes(sz))) {
-        return false
-      }
-    }
-  }
-
-  // Color
-  if (filters.color && filters.color !== 'all') {
-    const raw = Array.isArray(filters.color) ? filters.color : [filters.color]
-    const colors = raw.flatMap((c) => String(c).split(',')).map((c) => c.trim().toLowerCase()).filter(Boolean)
-    if (colors.length > 0 && !colors.includes('all')) {
-      const itemCol = (item.color || '').toLowerCase()
-      const itemFam = (item.colorFamily || '').toLowerCase()
-      if (!colors.some((col) => itemCol.includes(col) || itemFam.includes(col))) {
-        return false
-      }
-    }
-  }
-
-  // Price
-  if (filters.price && filters.price !== 'all') {
-    const pr = String(filters.price)
-    if (pr === 'under-150' && item.price >= 150) return false
-    if (pr === '150-200' && (item.price < 150 || item.price > 200)) return false
-    if (pr === 'over-200' && item.price <= 200) return false
-
-    const parts = pr.split('-')
-    if (parts.length === 2 && !isNaN(Number(parts[0])) && !isNaN(Number(parts[1]))) {
-      const min = Number(parts[0])
-      const max = Number(parts[1])
-      if (item.price < min || item.price > max) return false
-    }
-  }
-
-  return true
-}
-
-/**
- * Filter shoes by type, size, color, brand, price and category
- */
-function filterShoe(item: ShoeProduct, filters: ProductFilterOptions = {}): boolean {
-  // Category query (?category=casual, formal, sneakers, loafers)
-  if (filters.category && filters.category !== 'all' && !inAssignedCategory(item, filters.category)) {
-    const cat = filters.category.toLowerCase().trim()
-    const allItemCategories = (item.categories || [item.category]).map((c) => c.toLowerCase())
-    if (cat === 'casual' || cat === 'casual-shoes' || cat === 'casual shoes' || cat === 'urban' || cat === 'urban-casual') {
-      if (!allItemCategories.some((c) => c.includes('casual'))) return false
-    } else if (cat === 'formal' || cat === 'formal-shoes' || cat === 'formal shoes') {
-      if (!allItemCategories.some((c) => c.includes('formal'))) return false
-    } else if (cat === 'sneakers' || cat === 'casual-sneakers' || cat === 'shoes-sneakers') {
-      if (!allItemCategories.some((c) => c.includes('sneaker'))) return false
-    } else if (cat === 'loafers' || cat === 'luxury-loafers' || cat === 'shoes-loafers') {
-      if (!allItemCategories.some((c) => c.includes('loafer'))) return false
-    } else if (cat === 'leather' || cat === 'leather-shoes' || cat === 'leather-classics' || cat === 'leather classics' || cat === 'shoes-leather') {
-      if (!allItemCategories.some((c) => c.includes('leather'))) return false
-    } else if (cat === 'new-arrivals' || cat === 'new-arrivals-shoes' || cat === 'shoes-new-arrivals') {
-      const isNew =
-        Boolean(item.badges?.some((b) => b.toLowerCase().includes('new'))) ||
-        Boolean(item.isFeatured || item.featured)
-      if (!isNew) return false
-    } else if (cat === 'minimalist' || cat === 'minimalist-shoes') {
-      const match =
-        allItemCategories.some((c) => c.includes('minimal')) ||
-        item.name.toLowerCase().includes('minimal') ||
-        item.description.toLowerCase().includes('minimal')
-      if (!match) return false
-    } else if (cat === 'running' || cat === 'running-shoes') {
-      const match =
-        allItemCategories.some((c) => c.includes('run')) ||
-        item.name.toLowerCase().includes('run') ||
-        item.description.toLowerCase().includes('run')
-      if (!match) return false
-    } else if (cat === 'boots') {
-      const match =
-        allItemCategories.some((c) => c.includes('boot')) ||
-        item.name.toLowerCase().includes('boot') ||
-        item.description.toLowerCase().includes('boot')
-      if (!match) return false
-    } else {
-      const normalizedCat = cat.replace(/-shoes$/, '')
-      if (
-        !allItemCategories.some((c) => c.includes(cat) || c.includes(normalizedCat)) &&
-        !item.name.toLowerCase().includes(cat) &&
-        !item.name.toLowerCase().includes(normalizedCat)
-      ) {
-        return false
-      }
-    }
-  }
-
-  // Type (same as shoe category)
-  if (filters.type && filters.type !== 'all') {
-    const raw = Array.isArray(filters.type) ? filters.type : [filters.type]
-    const types = raw.flatMap((t) => String(t).split(',')).map((t) => t.trim().toLowerCase()).filter(Boolean)
-    if (types.length > 0 && !types.includes('all')) {
-      const allItemCategories = (item.categories || [item.category]).map((c) => c.toLowerCase())
-      const itemName = item.name.toLowerCase()
-      if (!types.some((t) => allItemCategories.some((c) => c.includes(t)) || itemName.includes(t))) {
-        return false
-      }
-    }
-  }
-
-  // Size
-  if (filters.size && filters.size !== 'all') {
-    const raw = Array.isArray(filters.size) ? filters.size : [filters.size]
-    const sizes = raw.flatMap((s) => String(s).split(',')).map((s) => s.trim().toUpperCase()).filter(Boolean)
-    if (sizes.length > 0 && !sizes.includes('ALL')) {
-      const itemSizes = item.availableSizes.map(String).map((s) => s.toUpperCase())
-      if (!sizes.some((sz) => itemSizes.includes(sz))) {
-        return false
-      }
-    }
-  }
-
-  // Color
-  if (filters.color && filters.color !== 'all') {
-    const raw = Array.isArray(filters.color) ? filters.color : [filters.color]
-    const colors = raw.flatMap((c) => String(c).split(',')).map((c) => c.trim().toLowerCase()).filter(Boolean)
-    if (colors.length > 0 && !colors.includes('all')) {
-      const itemCol = (item.color || '').toLowerCase()
-      const itemFam = (item.colorFamily || '').toLowerCase()
-      if (!colors.some((col) => itemCol.includes(col) || itemFam.includes(col))) {
-        return false
-      }
-    }
-  }
-
-  // Brand
-  if (filters.brand && filters.brand !== 'all') {
-    const raw = Array.isArray(filters.brand) ? filters.brand : [filters.brand]
-    const brands = raw.flatMap((b) => String(b).split(',')).map((b) => b.trim().toLowerCase()).filter(Boolean)
-    if (brands.length > 0 && !brands.includes('all')) {
-      const itemBrand = (item.brand || item.brandOrTeam || '').toLowerCase()
-      const itemName = item.name.toLowerCase()
-      if (!brands.some((br) => itemBrand.includes(br) || itemName.includes(br))) {
-        return false
-      }
-    }
-  }
-
-  // Price
-  if (filters.price && filters.price !== 'all') {
-    const pr = String(filters.price)
-    if (pr === 'under-500' && item.price >= 500) return false
-    if (pr === '500-1000' && (item.price < 500 || item.price > 1000)) return false
-    if (pr === '1000-2500' && (item.price < 1000 || item.price > 2500)) return false
-    if (pr === 'over-2500' && item.price <= 2500) return false
-
-    const parts = pr.split('-')
-    if (parts.length === 2 && !isNaN(Number(parts[0])) && !isNaN(Number(parts[1]))) {
-      const min = Number(parts[0])
-      const max = Number(parts[1])
-      if (item.price < min || item.price > max) return false
-    }
-  }
-
-  return true
-}
-
-/**
- * Sort list of products by chosen sort option
- */
-function sortProducts<T extends Product>(list: T[], sort: string = 'featured'): T[] {
-  const result = [...list]
-  switch (sort) {
-    case 'price-asc':
-      return result.sort((a, b) => a.price - b.price)
-    case 'price-desc':
-      return result.sort((a, b) => b.price - a.price)
-    case 'newest':
-      return result.sort((a, b) => {
-        const byDate = (b.createdAt || '').localeCompare(a.createdAt || '')
-        if (byDate !== 0) return byDate
-        const aNew = a.badges?.includes('New Arrival') ? 1 : 0
-        const bNew = b.badges?.includes('New Arrival') ? 1 : 0
-        return bNew - aNew
-      })
-    case 'featured':
-    default:
-      return result.sort((a, b) => {
-        const aFeatured = a.isFeatured || a.featured ? 1 : 0
-        const bFeatured = b.isFeatured || b.featured ? 1 : 0
-        if (bFeatured !== aFeatured) return bFeatured - aFeatured
-        return (b.createdAt || '').localeCompare(a.createdAt || '')
-      })
-  }
-}
-
-/**
- * Main service function taking { page, limit, filters, sort } and returning { items, total, totalPages }
- */
-export function getPaginatedJerseys(query: GetProductsQuery = {}): PaginatedResult<JerseyProduct> {
-  const { page = 1, limit = 12, filters = {}, sort = 'featured', includeBlocked = false } = query
-
-  const filtered = allJerseys.filter(
-    (item) => (includeBlocked || isProductAvailable(item)) && filterJersey(item, filters)
-  )
-  const sorted = sortProducts(filtered, sort)
-
-  const total = sorted.length
-  const totalPages = Math.max(1, Math.ceil(total / limit))
-  const currentPage = Math.min(Math.max(1, page), totalPages)
-
-  const startIndex = (currentPage - 1) * limit
-  const items = sorted.slice(startIndex, startIndex + limit)
-
-  return {
-    items,
-    total,
-    totalPages,
-    page: currentPage,
-    limit,
-  }
-}
-
-export function getPaginatedShoes(query: GetProductsQuery = {}): PaginatedResult<ShoeProduct> {
-  const { page = 1, limit = 12, filters = {}, sort = 'featured', includeBlocked = false } = query
-
-  const filtered = allShoes.filter(
-    (item) => (includeBlocked || isProductAvailable(item)) && filterShoe(item, filters)
-  )
-  const sorted = sortProducts(filtered, sort)
-
-  const total = sorted.length
-  const totalPages = Math.max(1, Math.ceil(total / limit))
-  const currentPage = Math.min(Math.max(1, page), totalPages)
-
-  const startIndex = (currentPage - 1) * limit
-  const items = sorted.slice(startIndex, startIndex + limit)
-
-  return {
-    items,
-    total,
-    totalPages,
-    page: currentPage,
-    limit,
-  }
-}
-
-/**
- * Universal product service taking { page, limit, filters, sort } with categoryType
- */
-export function getPaginatedProducts(
-  categoryType: 'jersey' | 'shoe',
-  query: GetProductsQuery = {}
-): PaginatedResult<Product> {
-  if (categoryType === 'jersey') {
-    return getPaginatedJerseys(query)
-  }
-  return getPaginatedShoes(query)
-}
-
 
 /**
  * Combined and deduplicated list of all products across the catalog.
@@ -639,14 +406,6 @@ export function findProductBySlug(slug: string): Product | undefined {
  */
 export function productSlugExists(slug: string): boolean {
   return Boolean(getProductBySlug(slug))
-}
-
-/**
- * Find single product across both catalog datasets by unique ID
- */
-export function findProductById(id: string): Product | undefined {
-  const product = getProductById(id)
-  return product && isProductAvailable(product) ? product : undefined
 }
 
 /**
@@ -799,26 +558,8 @@ export function searchProducts(
   return scored.slice(0, limit).map((s) => s.product)
 }
 
-/**
- * Returns localized product text for Arabic, falling back to English.
- */
-export function getLocalizedProduct<T extends Product>(product: T, lang: string): T {
-  if (lang !== 'ar') {
-    return product
-  }
-
-  const resolvedCategoryAr = product.resolvedCategories?.[0]?.name.ar
-  if (product.nameAr || product.descriptionAr || resolvedCategoryAr) {
-    return {
-      ...product,
-      name: product.nameAr || product.name,
-      category: resolvedCategoryAr || product.category,
-      description: product.descriptionAr || product.description,
-    }
-  }
-
-  return product
-}
+// Moved to shared/ so Admin can use it without importing the storefront service.
+export { getLocalizedProduct }
 
 /**
  * Localize common category labels for display in Arabic.

@@ -1,6 +1,5 @@
 {
   "topBar": {
-    "shippingAnnouncement": "COMPLIMENTARY SHIPPING ON ALL ORDERS OVER QAR 250",
     "languageSelection": "Language selection",
     "countrySelectorAria": "Country selector: currently {{country}}",
     "selectCountry": "Select your country",
@@ -29,7 +28,6 @@
     "customerAccountMenu": "Customer account menu",
     "accountOptions": "Account options",
     "helloGuest": "Hello, Guest",
-    "helloUser": "Hello, {{name}}",
     "login": "LOGIN",
     "myOrders": "My Orders",
     "signOut": "Sign out",
@@ -43,57 +41,27 @@
     "language": "Language",
     "shipTo": "Ship to",
     "mainNavAria": "Main Navigation",
-    "mobileNavAria": "Mobile Navigation Menu"
+    "mobileNavAria": "Mobile Navigation Menu",
+    "profile": "Profile"
   },
   "nav": {
     "jerseys": "JERSEYS",
     "shoes": "SHOES",
     "collections": "COLLECTIONS",
-    "trackOrder": "TRACK ORDER"
+    "myOrders": "MY ORDERS"
   },
   "hero": {
-    "jerseysEyebrow": "FOOTBALL JERSEYS",
-    "jerseysTitle": "More\nThan A Game",
-    "jerseysDesc": "Authentic club and national team jerseys\nfor true fans around the world.",
-    "jerseysCta": "SHOP JERSEYS →",
-    "jerseysTagline": "THE WORLD PLAYS TOGETHER",
-    "jerseysAlt": "Real Madrid official football jersey worn by player",
-    "jerseysSlide2Eyebrow": "CLUB & MATCH KITS",
-    "jerseysSlide2Title": "Wear The\nPassion",
-    "jerseysSlide2Desc": "Engineered for champions. Official match\neditions and new season club releases.",
-    "jerseysSlide2Cta": "EXPLORE CLUB JERSEYS →",
-    "jerseysSlide3Eyebrow": "RETRO & HERITAGE",
-    "jerseysSlide3Title": "Timeless\nLegends",
-    "jerseysSlide3Desc": "Iconic classic kits celebrating unforgettable\ntriumphs in football history.",
-    "jerseysSlide3Cta": "VIEW RETRO JERSEYS →",
-    "shoesEyebrow": "SHOES COLLECTION",
-    "shoesTitle": "Style\nIn Every Step",
-    "shoesDesc": "Premium footwear designed for every occasion. Casual. Formal. Everyday.",
-    "shoesCta": "SHOP SHOES →",
-    "shoesTagline": "PREMIUM FOOTWEAR FOR A MODERN LIFESTYLE.",
-    "shoesAlt": "Clean white leather sneakers with black stripe on city steps",
-    "shoesSlide2Eyebrow": "ARTISANAL LUXURY",
-    "shoesSlide2Title": "Crafted For\nDistinction",
-    "shoesSlide2Desc": "Handcrafted leather formal shoes, monks and loafers\nwith unmatched comfort and presence.",
-    "shoesSlide2Cta": "EXPLORE FORMAL & LOAFERS →",
-    "shoesSlide3Eyebrow": "MODERN STREETWEAR",
-    "shoesSlide3Title": "Performance\nIn Motion",
-    "shoesSlide3Desc": "Engineered cushioned soles for dynamic movement,\neffortless style, and all-day wear.",
-    "shoesSlide3Cta": "SHOP SNEAKERS →",
-    "shopAllJerseys": "SHOP ALL JERSEYS →",
-    "shopAllShoes": "SHOP ALL SHOES →",
     "shopNow": "SHOP NOW →",
     "slideControlsAria": "Slide controls",
-    "previousSlide": "Previous slide",
-    "nextSlide": "Next slide",
     "goToSlide": "Go to slide {{slide}}"
   },
   "landing": {
     "jerseysSection": "Football Jerseys Collection",
     "shoesSection": "Footwear Collection",
-    "featuredHighlights": "Featured highlights",
     "ourJerseysCollections": "OUR JERSEY COLLECTIONS",
-    "ourShoesCollections": "OUR SHOES COLLECTIONS"
+    "ourShoesCollections": "OUR SHOES COLLECTIONS",
+    "latestJerseys": "Latest Jerseys",
+    "latestShoes": "Latest Shoes"
   },
   "subBanners": {
     "club": "Club",
@@ -114,7 +82,8 @@
     "classic": "Classic",
     "jerseysCategoryAria": "Football jersey categories",
     "shoesCategoryAria": "Shoes categories",
-    "categoryCollections": "Category collections"
+    "categoryCollections": "Category collections",
+    "pagination": "Banners pagination"
   },
   "about": {
     "label": "ABOUT S90 SPORT",
@@ -127,22 +96,11 @@
   },
   "footer": {
     "siteFooterAria": "Site Footer",
-    "footerNavAria": "Footer Navigation",
-    "socialMediaAria": "Social media links",
-    "about": "About",
-    "contactUs": "Contact Us",
-    "shipping": "Shipping",
-    "returns": "Returns",
-    "faqs": "FAQs",
-    "privacyPolicy": "Privacy Policy",
-    "termsOfService": "Terms of Service",
     "privacyPolicyUpper": "PRIVACY POLICY",
     "termsConditionsUpper": "TERMS & CONDITIONS",
     "newsletterTitle": "SUBSCRIBE TO OUR NEWSLETTER",
-    "newsletterDesc": "Subscribe for exclusive releases, private drops, and matchday offers.",
     "newsletterPlaceholder": "Enter your email address here",
     "newsletterButton": "SUBSCRIBE",
-    "newsletterSuccess": "Thank you for subscribing to our newsletter!",
     "newsletterErrorEmpty": "Please enter your email address.",
     "newsletterErrorInvalid": "Please enter a valid email address.",
     "newsletterUnavailable": "Newsletter sign-up is not available yet. Please try again later.",
@@ -254,7 +212,8 @@
       "urban": "Urban",
       "minimalist": "Minimalist",
       "Track Order": "Track Order"
-    }
+    },
+    "sort": "SORT BY"
   },
   "productCard": {
     "badge": {
@@ -266,8 +225,7 @@
     },
     "addToWishlist": "Add to wishlist",
     "removeFromWishlist": "Remove from wishlist",
-    "viewProduct": "View {{name}}",
-    "addToCart": "Add to cart"
+    "viewProduct": "View {{name}}"
   },
   "quickAdd": {
     "addToCart": "ADD TO CART",
@@ -276,31 +234,26 @@
     "selectSize": "Select size",
     "sizeGuide": "Size guide",
     "pleaseSelectSize": "Please select a size",
-    "toastAdded": "Added to cart",
-    "viewCart": "View cart",
     "close": "Close",
     "outOfStock": "Out of stock"
   },
   "cart": {
-    "title": "Your Cart",
     "drawerTitle": "Your Cart",
-    "itemCount_one": "({{count}})",
-    "itemCount_other": "({{count}})",
+    "contactQuestion": "Do you have any question?",
+    "contactLink": "Contact us",
+    "contactWhatsappLabel": "Contact us on WhatsApp (opens in a new tab)",
     "emptyTitle": "Your cart is empty",
     "shopJerseys": "Shop Jerseys",
     "shopShoes": "Shop Shoes",
-    "sizeUk": "UK : {{size}}",
     "sizeJersey": "Size : {{size}}",
     "decreaseQuantity": "Decrease quantity",
     "increaseQuantity": "Increase quantity",
     "quantity": "Quantity",
-    "remove": "Remove",
     "removeItem": "Remove item",
     "removeConfirmTitle": "Remove Item?",
     "removeConfirmMessage": "Are you sure you want to remove this item from your cart?",
     "cancel": "Cancel",
     "confirmRemove": "Yes, Remove",
-    "freeShippingProgress": "Add {{amount}} more for complimentary shipping",
     "freeShippingUnlocked": "You've unlocked complimentary shipping",
     "inclusiveOfTaxes": "Inclusive of all taxes",
     "subtotal": "Subtotal",
@@ -323,7 +276,6 @@
     "valueTrack": "Track",
     "total": "Total",
     "checkout": "CHECKOUT",
-    "viewCart": "View cart",
     "toggleBreakdown": "Toggle price breakdown",
     "valueStadium": "Stadium",
     "quantityShort": "Qty"
@@ -334,11 +286,7 @@
     "estimatedDeliveryExact_one": "{{date}} ({{count}} day)",
     "estimatedDeliveryExact_other": "{{date}} ({{count}} days)",
     "title": "Checkout",
-    "orderSummary": "Order summary ({{count}})",
-    "orderSummary_one": "Order summary ({{count}})",
-    "orderSummary_other": "Order summary ({{count}})",
     "orderSummaryHeading": "Order Summary",
-    "orderItems": "Order items ({{count}})",
     "orderItems_one": "Order item ({{count}})",
     "orderItems_other": "Order items ({{count}})",
     "promoCode": "Promo Code",
@@ -346,19 +294,12 @@
     "apply": "APPLY",
     "remove": "Remove",
     "couponApplied": "Coupon \"{{code}}\" applied",
-    "couponInvalid": "Invalid or expired coupon code",
     "couponEmpty": "Please enter a coupon code",
     "couponDiscount": "Discount ({{code}})",
-    "taxes": "Estimated Taxes",
-    "taxesIncluded": "Included",
-    "taxesNote": "Inclusive of all taxes & duties",
     "secureCheckout": "100% Secure Checkout",
     "sslEncrypted": "SSL 256-Bit Encrypted",
-    "settledIn": "Settled in {{currency}} (approx. {{amount}})",
     "freeShippingBadge": "Complimentary Express Shipping",
-    "freeShippingUnlockedBadge": "Complimentary Shipping Unlocked",
     "placeOrder": "PLACE ORDER",
-    "continueShopping": "Continue shopping",
     "step1Title": "Contact Information",
     "step2Title": "Delivery Information",
     "step3Title": "Payment",
@@ -384,7 +325,6 @@
     "encryptionGuarantee": "Your transaction and personal information are protected with end-to-end industry encryption.",
     "orderSuccessTitle": "Order Placed Successfully!",
     "orderSuccessMessage": "Thank you for your order. We have received it and will keep you updated by email.",
-    "orderUnavailable": "Online ordering is not available yet. Your cart has been kept.",
     "orderIdLabel": "Order Reference",
     "processingPayment": "Processing Secure Payment...",
     "showOrderSummary": "Show order summary",
@@ -433,7 +373,9 @@
       "title": "Estimated Delivery",
       "durationRange": "Delivery in {{min}}–{{max}} days",
       "durationExact": "Delivery in {{count}} days"
-    }
+    },
+    "acceptedPaymentMethods": "Accepted Payment Methods",
+    "countryRequired": "Country is required"
   },
   "pagination": {
     "ariaLabel": "Catalog Pagination",
@@ -444,45 +386,29 @@
   "common": {
     "breadcrumb": "Breadcrumb",
     "bestSellers": "Best Sellers",
-    "product": "product",
     "products": "products",
-    "filters": "FILTERS",
-    "clearAll": "Clear all",
-    "noProductsMatch": "No products match your filters.",
-    "startShopping": "Start Shopping",
     "continueShopping": "Continue Shopping",
-    "exploreCatalog": "Explore Catalog",
     "exploreJerseys": "Explore Jerseys",
-    "backToHome": "← Back To Home",
     "returnToHome": "Return To Home",
     "pageNotFound": "Page Not Found",
     "pageNotFoundDesc": "The destination you are looking for does not exist or has been relocated.",
     "error404": "404 Error",
-    "shoppingBag": "Shopping Bag",
-    "shoppingBagEmpty": "Your bag is currently empty. Explore our football jerseys and handcrafted shoes to get started.",
-    "yourWishlist": "Your Wishlist",
-    "wishlistEmpty": "Keep track of your favorite football jerseys and premium footwear in one curated place.",
-    "trackYourOrder": "Track Your Order",
-    "trackOrderDesc": "Enter your tracking number or order ID to review the live dispatch status of your package.",
-    "customerCare": "Customer Care",
-    "checkout": "Checkout",
-    "savedItems": "Saved Items",
     "authentication": "Authentication",
     "welcomeBack": "Welcome Back, {{name}}",
-    "signInTo": "Sign In To S90 SPORT",
     "currentlySignedIn": "You are currently signed in to your customer account.",
-    "signInPrompt": "Access your order history, manage your wishlist, and experience express checkout.",
-    "enterYourName": "Enter your name (e.g. Alex)",
     "home": "Home",
-    "taxIncluded": "Tax included. Complimentary delivery.",
-    "selectSize": "Select Size:",
     "addToBag": "ADD TO BAG →",
     "freeShippingPerk": "Free express shipping across Qatar",
     "authenticGuaranteed": "100% Authentic Guaranteed",
     "exchangePerk": "Complimentary 14-day exchange",
-    "backToCatalog": "Back to {{catalog}} Collection",
     "productNotFound": "Product Not Found",
-    "productNotFoundDesc": "The product you are looking for does not exist in our catalog."
+    "productNotFoundDesc": "The product you are looking for does not exist in our catalog.",
+    "loadingProducts": "Loading products...",
+    "loadingProduct": "Loading product…",
+    "searching": "Searching products...",
+    "searchError": "Unable to search products",
+    "retry": "Try again",
+    "errorLoadingProduct": "Unable to load product"
   },
   "collections": {
     "headings": {
@@ -491,22 +417,7 @@
     },
     "viewAll": "View all",
     "viewAllJerseys": "View all jerseys",
-    "viewAllShoes": "View all shoes",
-    "jerseys": {
-      "club": "Club Jerseys",
-      "national": "National Jerseys",
-      "retro": "Retro Jerseys",
-      "kids": "Kids Jerseys",
-      "newSeason": "New Season",
-      "specialEditions": "Special Editions"
-    },
-    "shoes": {
-      "casual": "Casual Shoes",
-      "formal": "Formal Shoes",
-      "sneakers": "Sneakers",
-      "loafers": "Loafers",
-      "newArrivals": "New Arrivals"
-    }
+    "viewAllShoes": "View all shoes"
   },
   "orders": {
     "loadErrorTitle": "Your orders could not be loaded",
@@ -520,14 +431,12 @@
       "jerseys": "Jerseys",
       "shoes": "Shoes"
     },
-    "orderNumber": "Order",
     "placedOn": "Placed on",
     "total": "Total",
     "subtotal": "Subtotal",
     "shipping": "Shipping",
     "freeShipping": "Free",
     "viewDetails": "View details",
-    "backToOrders": "Back to all orders",
     "back": "Back",
     "detailsTitle": "Order Details",
     "shippingAddress": "Shipping Address",
@@ -541,7 +450,6 @@
     "statusFilterAria": "Filter orders by delivery status",
     "size": "Size",
     "quantity": "Qty",
-    "price": "Price",
     "progressTrackerAria": "Order progress tracker",
     "status": {
       "all": "All",
@@ -552,8 +460,7 @@
       "delivered": "Delivered"
     },
     "timeline": {
-      "title": "Order Timeline",
-      "step": "Step {{step}} of 5: {{status}}"
+      "title": "Order Timeline"
     },
     "empty": {
       "title": "No orders found",
@@ -588,13 +495,13 @@
   },
   "wishlist": {
     "title": "My Wishlist",
+    "loading": "Loading your wishlist…",
+    "loadError": "We couldn't load your wishlist. Please check your connection and try again.",
+    "retry": "Try again",
     "itemCount_zero": "0 items",
     "itemCount_one": "1 item",
     "itemCount_other": "{{count}} items",
     "removeFromWishlist": "Remove from wishlist",
-    "removedToast": "Removed from wishlist",
-    "undo": "Undo",
-    "undoAria": "Undo remove from wishlist",
     "addToCart": "ADD TO CART",
     "outOfStock": "OUT OF STOCK",
     "emptyTitle": "Your wishlist is empty",
@@ -603,8 +510,8 @@
     "shopShoes": "Shop Shoes"
   },
   "toast": {
-    "cartAdded": "Product added to cart successfully.",
     "cartRemoved": "Product removed from cart.",
+    "quantityUpdated": "Quantity updated.",
     "cartItemChanged": "An item in your bag is no longer available with the chosen options and was removed.",
     "wishlistAdded": "Product added to wishlist successfully.",
     "wishlistRemoved": "Product removed from wishlist.",
@@ -614,84 +521,7 @@
     "heading": "Shop by Collections",
     "jerseysHeading": "Shop By Collections",
     "shoesHeading": "Shop by Style",
-    "viewCollection": "Explore collection: {{title}}",
-    "shopNow": "Shop now",
-    "jerseys": {
-      "club": {
-        "title": "Club Jerseys",
-        "titleLine1": "Club",
-        "titleLine2": "Jerseys",
-        "desc": "Shop Club Kits"
-      },
-      "national": {
-        "title": "National Teams",
-        "titleLine1": "National",
-        "titleLine2": "Teams",
-        "desc": "Shop National Kits"
-      },
-      "retro": {
-        "title": "Retro & Classic",
-        "titleLine1": "Retro &",
-        "titleLine2": "Classic",
-        "desc": "Explore Timeless Kits"
-      },
-      "special": {
-        "title": "Special Collections",
-        "titleLine1": "Special",
-        "titleLine2": "Collections",
-        "desc": "Limited & Edition Kits"
-      },
-      "kids": {
-        "title": "Kids Jerseys",
-        "titleLine1": "Kids",
-        "titleLine2": "Jerseys",
-        "desc": "Shop Youth & Kids Kits"
-      },
-      "training": {
-        "title": "Training Kits",
-        "titleLine1": "Training",
-        "titleLine2": "Kits",
-        "desc": "Performance Tech Gear"
-      }
-    },
-    "shoes": {
-      "sneakers": {
-        "title": "Casual Sneakers",
-        "titleLine1": "Casual",
-        "titleLine2": "Sneakers",
-        "desc": "Shop Daily Sneakers"
-      },
-      "formal": {
-        "title": "Formal Shoes",
-        "titleLine1": "Formal",
-        "titleLine2": "Shoes",
-        "desc": "Shop Formal Pairs"
-      },
-      "loafers": {
-        "title": "Luxury Loafers",
-        "titleLine1": "Luxury",
-        "titleLine2": "Loafers",
-        "desc": "Shop Handcrafted Loafers"
-      },
-      "casual": {
-        "title": "Urban Casual",
-        "titleLine1": "Urban",
-        "titleLine2": "Casual",
-        "desc": "Everyday Motion & Comfort"
-      },
-      "leather": {
-        "title": "Leather Classics",
-        "titleLine1": "Leather",
-        "titleLine2": "Classics",
-        "desc": "Handcrafted Heritage Shoes"
-      },
-      "newArrivals": {
-        "title": "New Arrivals",
-        "titleLine1": "New",
-        "titleLine2": "Arrivals",
-        "desc": "Latest Footwear Drops"
-      }
-    }
+    "viewCollection": "Explore collection: {{title}}"
   },
   "productDetail": {
     "deliveryEstimate": {
@@ -702,7 +532,6 @@
       "note": "Delivery estimate based on your selected country.",
       "unavailable": "A delivery estimate is not available for your selected country yet."
     },
-    "clickToZoom": "Click to zoom",
     "description": "Description",
     "sizingGuide": "Sizing Guide",
     "sizingChart": "Sizing Chart",
@@ -765,32 +594,13 @@
     "noReviews": "No reviews yet",
     "reviewCount_one": "{{count}} review",
     "reviewCount_other": "{{count}} reviews",
-    "reviewsSummary": "Rated 4.9 / 5 based on 140+ verified customer reviews. Exceptional breathable craftsmanship, accurate club typography, and authentic fit.",
     "comparison": {
       "title": "CHOOSE YOUR JERSEY STYLE",
       "subtitle": "Same design. Two different experiences.",
       "stadiumLabel": "FAN VERSION (STADIUM)",
       "authenticLabel": "PLAYER VERSION (AUTHENTIC)",
-      "stadiumBadge": "Supporter Edition",
-      "authenticBadge": "Official Player Match Edition",
-      "clickToZoom": "Click image to zoom",
       "stadiumSummary": "Features a slightly thicker fabric and a comfortable, regular fit, making it ideal for everyday wear and match days. Designed for fans who prefer a classic football jersey style with a relaxed, comfortable feel.",
-      "authenticSummary": "Features the same on-field jersey design worn by players during matches, with lightweight performance fabric and a slim, athletic fit. Designed for a streamlined look and greater freedom of movement.",
-      "fitTitle": "Fit & Sizing",
-      "stadiumFit": "Standard, relaxed supporter cut engineered for everyday casual comfort and layering.",
-      "authenticFit": "Slim, athletic contoured fit designed for elite athlete performance with minimal drag.",
-      "fabricTitle": "Fabric & Breathability",
-      "stadiumFabric": "Durable, high-grade breathable double-knit polyester with moisture-wicking technology.",
-      "authenticFabric": "Ultra-lightweight micro-perforated open mesh with active cooling airflow zones.",
-      "crestTitle": "Club Crest & Branding",
-      "stadiumCrest": "Classic, densely embroidered club badge and manufacturer logos built for lasting wear.",
-      "authenticCrest": "Heat-pressed silicone or flexible TPU crest to prevent weight and skin friction during play.",
-      "constructionTitle": "Construction & Detailing",
-      "stadiumConstruction": "Standard sewn hems and comfort-stitched seams designed for long-term machine washing.",
-      "authenticConstruction": "Bonded ergonomic flatlock seams, curved drop-tail hem, and official match authentic hem label.",
-      "intendedUseTitle": "Intended Use",
-      "stadiumIntendedUse": "Ideal for fans cheering at the stadium, street fashion, and everyday casual wear.",
-      "authenticIntendedUse": "Engineered for competitive match play, rigorous training, and collectors seeking on-pitch specs."
+      "authenticSummary": "Features the same on-field jersey design worn by players during matches, with lightweight performance fabric and a slim, athletic fit. Designed for a streamlined look and greater freedom of movement."
     },
     "badgePicker": {
       "selected": "Selected",
@@ -840,8 +650,6 @@
     "loginLink": "Login",
     "verifyBtn": "VERIFY",
     "otpVerified": "Verification successful! Please set your new password.",
-    "registerNow": "Create an Account",
-    "loginNow": "Sign In",
     "verifying": "Verifying...",
     "signingIn": "Signing In...",
     "creatingAccount": "Creating Account...",
@@ -863,6 +671,7 @@
         "CSRF_TOKEN_INVALID": "Your session could not be verified. Please reload the page and try again.",
         "ORIGIN_NOT_ALLOWED": "This request was blocked for security reasons. Please reload the page and try again.",
         "methodUnavailable": "This sign-in method is not available yet. Please use your email and password.",
+        "passwordResetUnavailable": "Password reset is not available online yet. Please contact S90 SPORT customer service to recover your account.",
         "unknown": "Something went wrong. Please try again.",
         "FIREBASE_TOKEN_INVALID": "The sign-in could not be verified. Please try again.",
         "FIREBASE_NOT_CONFIGURED": "Google and phone sign-in are not available right now. Please sign in with your email address.",
@@ -952,13 +761,107 @@
     "onAllJerseys": "On all jerseys",
     "onAllShoes": "On all shoes",
     "onCategory": "On {{category}}",
-    "discountLabel": "{{value}} off",
     "onAllJerseysAndShoes": "On all jerseys & shoes",
     "minOrder": "Min. order {{amount}}",
     "anyOrder": "On any order",
     "sectionLabel": "Coupon offers",
     "announce": {
       "off": "{{value}} OFF"
+    }
+  },
+  "profile": {
+    "title": "My Account",
+    "loading": "Loading your account…",
+    "loadError": "We could not load your account.",
+    "retry": "Try again",
+    "notAvailable": "Not available",
+    "notAdded": "Not added",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "nav": {
+      "label": "Account",
+      "overview": "Account Overview",
+      "personal": "Personal Information",
+      "security": "Security",
+      "support": "Help & Support"
+    },
+    "fields": {
+      "fullName": "Full name",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "Email address",
+      "phone": "Phone number",
+      "dialCode": "Country code",
+      "memberSince": "Account created"
+    },
+    "overview": {
+      "description": "Your account details at a glance.",
+      "memberSince": "Member since {{date}}",
+      "memberSinceUnknown": "Member since: not available",
+      "editProfile": "Edit profile",
+      "detailsTitle": "Account details",
+      "verified": "Verified",
+      "notVerified": "Not verified",
+      "securityHint": "Password and sign-in",
+      "supportHint": "WhatsApp and email"
+    },
+    "personal": {
+      "description": "Keep your name and contact details up to date.",
+      "emailHint": "To change your email address, contact customer support.",
+      "phoneHint": "A new phone number needs to be verified again.",
+      "save": "Save changes",
+      "saved": "Your details were saved.",
+      "noChanges": "There are no changes to save."
+    },
+    "security": {
+      "description": "Manage how you sign in to your account.",
+      "methodsTitle": "Sign-in methods",
+      "methods": {
+        "email": "Email and password",
+        "google": "Google",
+        "phone": "Phone verification code"
+      },
+      "passwordTitle": "Change password",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm new password",
+      "rules": "At least 8 characters, including a letter and a number.",
+      "submit": "Update password",
+      "changed": "Your password was changed.",
+      "forgot": "Forgot your current password?",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "googleOnly": "You sign in with Google, so there is no S90 SPORT password to change. Manage your password in your Google account.",
+      "phoneOnly": "You sign in with a verification code sent to your phone, so there is no password to change.",
+      "errors": {
+        "currentRequired": "Enter your current password",
+        "currentInvalid": "Your current password is incorrect",
+        "sameAsCurrent": "Choose a password different from your current one",
+        "tooLong": "Password must be at most 128 characters"
+      }
+    },
+    "support": {
+      "description": "Questions about an order or your account? Our team is here to help.",
+      "whatsapp": "WhatsApp",
+      "whatsappHint": "Chat with our team",
+      "whatsappAria": "Chat with us on WhatsApp (opens in a new tab)",
+      "email": "Email",
+      "emailHint": "Write to our support team"
+    },
+    "unavailable": {
+      "details": "Some account details (creation date and verification status) are not available yet.",
+      "edit": "Editing your details online is not available yet.",
+      "password": "Changing your password online is not available yet."
+    },
+    "errors": {
+      "nameTooLong": "Must be at most 80 characters"
+    }
+  },
+  "catalog": {
+    "filterGroup": {
+      "size": "SELECT SIZE",
+      "fit": "Fit",
+      "material": "Material"
     }
   }
 }

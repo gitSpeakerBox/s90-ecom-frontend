@@ -12,6 +12,11 @@ interface BadgeSelectorProps {
   language: string
   currency: string
   t: (key: string, options?: Record<string, unknown>) => string
+  /**
+   * Clicking the image opens a larger preview (default). Turned off inside another
+   * dialog (Quick Add), where a second dialog would open behind it; the image is then shown only.
+   */
+  allowPreview?: boolean
 }
 
 /**
@@ -21,7 +26,7 @@ interface BadgeSelectorProps {
  * (where it can also be added or removed). Several badges can be chosen; each
  * adds its saved price (the server re-prices the cart).
  */
-export function BadgeSelector({ badges, selectedIds, onToggle, language, currency, t }: BadgeSelectorProps) {
+export function BadgeSelector({ badges, selectedIds, onToggle, language, currency, t, allowPreview = true }: BadgeSelectorProps) {
   const [previewId, setPreviewId] = useState<string | null>(null)
   const preview = badges.find((b) => b.id === previewId) ?? null
   const price = (amount: number) => `+ ${formatPrice(amount, language, currency)}`
@@ -52,16 +57,22 @@ export function BadgeSelector({ badges, selectedIds, onToggle, language, currenc
           const name = badgeDisplayName(badge, language)
           return (
             <li key={badge.id} className={`badge-picker__card ${selected ? 'is-selected' : ''}`}>
-              <button
-                type="button"
-                className="badge-picker__thumb"
-                onClick={() => setPreviewId(badge.id)}
-                aria-haspopup="dialog"
-                aria-label={t('productDetail.badgePicker.preview', { name, defaultValue: `Preview ${name}` })}
-                title={t('productDetail.badgePicker.preview', { name, defaultValue: `Preview ${name}` })}
-              >
-                <img src={badge.image} alt="" loading="lazy" />
-              </button>
+              {allowPreview ? (
+                <button
+                  type="button"
+                  className="badge-picker__thumb"
+                  onClick={() => setPreviewId(badge.id)}
+                  aria-haspopup="dialog"
+                  aria-label={t('productDetail.badgePicker.preview', { name, defaultValue: `Preview ${name}` })}
+                  title={t('productDetail.badgePicker.preview', { name, defaultValue: `Preview ${name}` })}
+                >
+                  <img src={badge.image} alt="" loading="lazy" />
+                </button>
+              ) : (
+                <span className="badge-picker__thumb badge-picker__thumb--static" aria-hidden="true">
+                  <img src={badge.image} alt="" loading="lazy" />
+                </span>
+              )}
               <button
                 type="button"
                 className="badge-picker__select"
@@ -82,7 +93,7 @@ export function BadgeSelector({ badges, selectedIds, onToggle, language, currenc
         })}
       </ul>
 
-      {preview && (
+      {allowPreview && preview && (
         <BadgePreviewModal
           badge={preview}
           name={badgeDisplayName(preview, language)}

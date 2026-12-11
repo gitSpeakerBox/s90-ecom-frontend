@@ -23,7 +23,7 @@ import { useWishlist } from '../../context/WishlistContext'
 import { errorMessage } from '../../../shared/api/client'
 import type { Product } from '../../../shared/types/product'
 import { searchStorefrontProducts } from '../../services/productService'
-import { COLLECTIONS_DATA, isCollectionPathActive } from '../../data/collections'
+import { COLLECTIONS_DATA, isCollectionPathActive } from '../../../shared/data/collections'
 import { useCollectionsVersion } from '../../../shared/services/collectionAvailability'
 import { getNavLinks } from './navConfig'
 import type { NavItem } from './navConfig'
@@ -421,7 +421,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
     if (item.id === 'collections') {
       return collectionsOpen
     }
-    if (item.id === 'trackOrder') {
+    if (item.id === 'myOrders') {
       return (
         location.pathname === '/track-order' ||
         location.pathname === '/orders' ||
@@ -775,16 +775,13 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
               >
                 {user ? (
                   <div className="user-dropdown-content">
-                    <span className="user-dropdown-name">
-                      {t('header.helloUser', { name: user.name })}
-                    </span>
                     <Link
-                      to="/orders"
+                      to="/profile"
                       className="user-dropdown-item"
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
                     >
-                      {t('header.myOrders')}
+                      {t('header.profile', { defaultValue: 'Profile' })}
                     </Link>
                     <button
                       type="button"

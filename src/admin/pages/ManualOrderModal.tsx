@@ -10,7 +10,6 @@ import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_HINTS,
   countryOptions,
-  findCoupon,
   findOrderableProduct,
   hasErrors,
   jerseyBadgeOptions,
@@ -35,6 +34,7 @@ import type {
 } from '../services/manualOrderService'
 import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered, trackOptionFor } from '../../shared/services/productOptions'
 import { money } from '../utils/format'
+import { ProductImage } from '../../shared/components/ProductImage/ProductImage'
 import './ManualOrderModal.css'
 
 interface Props {
@@ -65,9 +65,10 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
   // Synchronous guard: extra clicks before React re-renders never start a second save.
   const inFlight = useRef(false)
 
-  const coupon = couponCode.trim() ? findCoupon(couponCode) : null
   const priced = lines.map(priceLine).filter((p): p is PricedLine => p !== null)
-  const totals = manualOrderTotals(lines, coupon, customer.country)
+  // Before saving, totals carry no coupon discount: the server checks the code and calculates it.
+  const totals = manualOrderTotals(lines, null, customer.country)
+  const hasCouponCode = couponCode.trim().length > 0
   const results = searchProducts(query)
 
   const setField = <K extends keyof ManualOrderCustomer>(key: K, value: string) => {
@@ -317,7 +318,7 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
                 {results.map((p) => (
                   <li key={p.slug}>
                     <button type="button" className="adm-mo-result" onClick={() => addProduct(p.slug)}>
-                      <img src={p.images[0]} alt="" />
+                      <ProductImage src={p.images[0]} alt="" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
                       <span className="adm-mo-result__name">
                         {p.name}
                         <span className="adm-cell-secondary">
@@ -412,7 +413,7 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
                 {...aria('couponCode')}
               />
               {err('couponCode') ??
-                (coupon ? <span className="adm-hint">{coupon.code}: {coupon.discountPercent}% off the subtotal</span> : null)}
+                (hasCouponCode ? <span className="adm-hint">Checked when the order is created; its discount is then deducted from the total.</span> : null)}
             </label>
           </div>
         </fieldset>
@@ -461,14 +462,14 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
                       : money(totals.shippingCost)}
               </span>
             </div>
-            {totals.discountAmount > 0 && (
+            {hasCouponCode && (
               <div>
-                <span>Discount ({coupon?.code})</span>
-                <span>− {money(totals.discountAmount)}</span>
+                <span>Discount ({couponCode.trim().toUpperCase()})</span>
+                <span className="adm-muted">Calculated on save</span>
               </div>
             )}
             <div className="is-total">
-              <span>Total</span>
+              <span>{hasCouponCode ? 'Total before discount' : 'Total'}</span>
               <span>{money(totals.finalTotal)}</span>
             </div>
           </div>
@@ -539,7 +540,7 @@ function LineEditor({
   return (
     <li className="adm-mo-line" data-line={line.key} aria-label={product.name}>
       <div className="adm-mo-line__head">
-        <img src={product.images[0]} alt="" className="adm-thumb" />
+        <ProductImage src={product.images[0]} alt="" className="adm-thumb" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
         <div className="adm-mo-line__name">
           <div className="adm-cell-primary">{product.name}</div>
           <div className="adm-cell-secondary">

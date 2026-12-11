@@ -14,7 +14,7 @@ import {
   getProductAvailabilityVersion,
   subscribeProductAvailability,
 } from '../../shared/services/productAvailability'
-import { findProductBySlug, productSlugExists } from '../services/productService'
+import { ensureStorefrontProducts, findProductBySlug, productSlugExists } from '../services/productService'
 import { quoteCartLines, type CartSelection } from '../services/cartPricingService'
 import { useToast } from './ToastContext'
 import { useAuth } from './AuthContext'
@@ -250,7 +250,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const generationRef = useRef(0)
   const queueRef = useRef<Promise<void>>(Promise.resolve())
   const pendingRef = useRef(0)
-  const runServer = useCallback((cartOwner: string, op: () => Promise<ServerCartLine[]>) => {
+  // `onSaved` runs only when the server accepted this change (not on failure or when dropped).
+  const runServer = useCallback((cartOwner: string, op: () => Promise<ServerCartLine[]>, onSaved?: () => void) => {
     const generation = generationRef.current
     pendingRef.current += 1
     queueRef.current = queueRef.current.then(async () => {
@@ -258,6 +259,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       if (generation === generationRef.current) {
         try {
           result = await op()
+          onSaved?.()
         } catch {
           // Not saved (offline, bag full...): show the cart as the server has it.
           try {
@@ -384,10 +386,10 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       if (cartOwner) addLine(cartOwner, payload)
       else earlyAddsRef.current.push(payload)
 
+      // No toast: adding opens the cart drawer, which shows the new line.
       triggerCartBump()
-      showGlobalToast('toast.cartAdded')
     },
-    [addLine, triggerCartBump, showGlobalToast]
+    [addLine, triggerCartBump]
   )
 
   const removeFromCart = useCallback(
@@ -418,14 +420,19 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       const cartOwner = ownerRef.current
       if (!cartOwner) return
       const key = cartLineKey({ productSlug, size, options })
+      if (!items.some((item) => cartLineKey(item) === key)) return
       setCart((prev) =>
         prev.owner === cartOwner
           ? { ...prev, items: prev.items.map((item) => (cartLineKey(item) === key ? { ...item, quantity } : item)) }
           : prev
       )
-      if (cartOwner !== GUEST_OWNER) runServer(cartOwner, () => setCartLineQuantity({ productSlug, size, options }, quantity))
+      // Notice only once the change is saved: at once for this browser's guest
+      // cart, after the server accepted it for a customer's cart.
+      const notify = () => showGlobalToast('toast.quantityUpdated')
+      if (cartOwner === GUEST_OWNER) notify()
+      else runServer(cartOwner, () => setCartLineQuantity({ productSlug, size, options }, quantity), notify)
     },
-    [removeFromCart, runServer]
+    [items, removeFromCart, runServer, showGlobalToast]
   )
 
   // Empties the current cart only (this browser's guest cart, or the customer's account cart).
@@ -529,6 +536,13 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       controller.abort()
     }
   }, [quoteKey, showGlobalToast, runServer])
+
+  // The products of the cart lines (names in both languages, type, images) are
+  // loaded by slug when they are not known yet; nothing else is downloaded.
+  const cartSlugsKey = [...new Set(items.map((item) => item.productSlug))].sort().join('\n')
+  useEffect(() => {
+    if (cartSlugsKey) void ensureStorefrontProducts(cartSlugsKey.split('\n'))
+  }, [cartSlugsKey])
 
   // Re-render when the admin blocks/unblocks a product (also across tabs).
   useSyncExternalStore(subscribeProductAvailability, getProductAvailabilityVersion)

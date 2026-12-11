@@ -31,6 +31,7 @@ import { BASE_REVENUE_CURRENCY, REVENUE_CURRENCIES } from '../utils/revenueCurre
 import type { RevenueCurrency } from '../utils/revenueCurrency'
 import { formatDate, num, toISODate } from '../utils/format'
 import type { DatePreset } from '../types/admin'
+import { ProductImage } from '../../shared/components/ProductImage/ProductImage'
 import './SalesReportsPage.css'
 
 
@@ -306,7 +307,7 @@ function OrderDetails({ order, currency }: { order: Order; currency: RevenueCurr
         <ul className="adm-order-items">
           {order.items.map((item, i) => (
             <li key={`${item.productSlug}-${item.size}-${i}`}>
-              <img src={item.productImage} alt="" className="adm-thumb" />
+              <ProductImage src={item.productImage} alt="" className="adm-thumb" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
               <div style={{ minWidth: 0 }}>
                 <div className="adm-cell-primary">{item.productName}</div>
                 <div className="adm-cell-secondary">

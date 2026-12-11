@@ -6,12 +6,12 @@ import { isProductBlocked } from '../../shared/services/productAvailability'
 import { getBadgeById } from '../../shared/services/badgeService'
 import { validateEmail, validatePhoneNumber } from '../../shared/utils/authValidation'
 import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered, trackOptionFor } from '../../shared/services/productOptions'
-import type { JerseyVersion } from '../../user/constants/jerseyOptions'
-import { DEMO_COUPONS, calculateCartTotals } from '../../user/constants/cart'
+import type { JerseyVersion } from '../../shared/constants/jerseyOptions'
+import { calculateCartTotals } from '../../shared/services/cartTotals'
 import { feeInBase, getShippingState, shippingFromSettings } from '../../shared/services/shippingService'
-import type { CartTotals, CouponDefinition } from '../../user/constants/cart'
+import type { CartTotals, CouponDefinition } from '../../shared/services/cartTotals'
 import { ApiError, apiRequest } from '../../shared/api/client'
-import { fromApiOrder, type ApiCustomerOrder } from '../../user/services/orderService'
+import { fromApiOrder, type ApiCustomerOrder } from '../../shared/services/orderMapping'
 import { addSavedOrder } from './orderAdminService'
 
 /**
@@ -22,8 +22,11 @@ import { addSavedOrder } from './orderAdminService'
  * - jersey options: JERSEY_OPTION_PRICES (same values as the product page);
  * - badges: the Admin › Badges records applicable to the jersey (visibleBadgesFor /
  *   visibleSponsorsFor), priced by their record price;
- * - totals: calculateCartTotals (same shipping / coupon rule as the cart), shown
+ * - totals: calculateCartTotals (same shipping rule as the cart), shown
  *   instantly while the admin edits;
+ * - coupon: the code is sent with the order; the server checks it (exists,
+ *   active, dates, usage limits, minimum) and calculates its discount. The
+ *   browser never decides whether a code is valid or what it is worth;
  * - saving: POST /api/admin/orders. The browser sends only the choices; the
  *   server re-prices every line (product, version, Shorts, Track, badges),
  *   shipping and coupon from MongoDB and saves the order there. The saved
@@ -166,9 +169,8 @@ export function priceLine(line: ManualOrderLine): PricedLine | null {
 
 /* ── Totals (existing cart rule) ── */
 
-export function findCoupon(code: string): CouponDefinition | null {
-  return DEMO_COUPONS[code.trim().toUpperCase()] ?? null
-}
+/** Longest coupon code the order API accepts (it trims and upper-cases the code). */
+export const MAX_COUPON_CODE_LENGTH = 40
 
 /**
  * Shipping for the delivery country (by name) from Admin › Settings › Shipping
@@ -278,11 +280,6 @@ export function validateManualPhone(code: string, phone: string): string | undef
   return `${short ? 'Incomplete' : 'Too many digits for a'} ${country.name} (${country.dialCode}) number: it needs ${digitRule(country.phoneDigits)}, you entered ${digits.length}.`
 }
 
-/** Saved form, e.g. "+974 55123456". */
-export function formatManualPhone(code: string, phone: string): string {
-  return `${phoneCountryFor(code)?.dialCode ?? ''} ${phoneDigits(phone)}`.trim()
-}
-
 export interface ManualOrderInput {
   customer: ManualOrderCustomer
   lines: ManualOrderLine[]
@@ -309,7 +306,8 @@ export function validateManualOrder(input: ManualOrderInput): ManualOrderErrors 
   if (!c.postalCode.trim()) e.postalCode = 'Enter the postal code.'
   else if (!/^[A-Za-z0-9 -]{2,12}$/.test(c.postalCode.trim())) e.postalCode = 'Use 2–12 letters, numbers, spaces or dashes.'
   if (!input.payment) e.payment = 'Choose the payment method.'
-  if (input.couponCode.trim() && !findCoupon(input.couponCode)) e.couponCode = 'This coupon code doesn’t exist.'
+  // Whether the code exists and applies is checked by the server when the order is saved.
+  if (input.couponCode.trim().length > MAX_COUPON_CODE_LENGTH) e.couponCode = `Coupon codes are at most ${MAX_COUPON_CODE_LENGTH} characters.`
   if (input.lines.length === 0) e.products = 'Add at least one product.'
   const lineErrors: Record<string, string> = {}
   for (const line of input.lines) {

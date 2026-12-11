@@ -118,15 +118,6 @@
   gap: 20px;
 }
 
-.adm-section-title {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--adm-text-3);
-  margin: 8px 0 12px;
-}
-
 /* ───────────────────────── Buttons ───────────────────────── */
 
 .adm-btn {
@@ -388,45 +379,6 @@
   border-color: var(--adm-danger-ink);
 }
 
-/* ───────────────────────── Notice banner ───────────────────────── */
-
-.adm-notice {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 12px 16px;
-  border: 1px solid #ecdcb4;
-  background: #fffbf2;
-  border-radius: var(--adm-radius);
-  color: #5f4300;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.adm-notice svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.adm-notice strong {
-  font-weight: 600;
-}
-
-.adm-notice code,
-.adm-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  background: rgba(17, 17, 17, 0.05);
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-
-.adm-notice--info {
-  border-color: #cfe0f5;
-  background: #f5f9fe;
-  color: #1c4a85;
-}
-
 /* ───────────────────────── Toolbar / filters ───────────────────────── */
 
 .adm-toolbar {
@@ -538,11 +490,6 @@
   border: 1px solid var(--adm-border);
   object-fit: cover;
   flex-shrink: 0;
-}
-
-.adm-thumb--wide {
-  width: 120px;
-  height: 64px;
 }
 
 .adm-thumb--placeholder {

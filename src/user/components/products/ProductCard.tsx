@@ -1,6 +1,6 @@
-import React, { useState, useRef, useMemo } from 'react'
+import React, { useRef, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, Image as ImageIcon, Plus, Trash2 } from 'lucide-react'
+import { Heart, Plus, Trash2 } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import { useCart } from '../../context/CartContext'
 import { useWishlist } from '../../context/WishlistContext'
@@ -8,6 +8,7 @@ import { getLocalizedProduct } from '../../services/productService'
 import { formatPrice } from '../../../shared/utils/formatters'
 import type { Product } from '../../../shared/types/product'
 import { visibleBadgesFor } from '../../../shared/services/badgeService'
+import { ProductImage } from '../../../shared/components/ProductImage/ProductImage'
 import './ProductCard.css'
 
 export interface ProductCardProps {
@@ -30,7 +31,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const { isInWishlist, toggleWishlist } = useWishlist()
   const quickAddBtnRef = useRef<HTMLButtonElement | null>(null)
   const fullWidthAddBtnRef = useRef<HTMLButtonElement | null>(null)
-  const [imgError, setImgError] = useState(false)
 
   const isWishlisted = isInWishlist(product.slug)
 
@@ -126,16 +126,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     return null
   })()
 
-  const isShoe = product.productType === 'shoe' || (product as any)._type === 'shoeProduct'
-  const fallbackImage = isShoe ? '/images/products/shoes/shoes1.png' : '/images/hero-jerseys-1.png'
-  const displayImage = product.images?.[0] || fallbackImage
-
-  const [prevImage, setPrevImage] = useState(displayImage)
-  if (prevImage !== displayImage) {
-    setPrevImage(displayImage)
-    setImgError(false)
-  }
-
   return (
     <article className={`product-card ${isRemoving ? 'product-card-removing' : ''}`} aria-label={localizedProduct.name}>
       <div className="product-card-image-wrapper">
@@ -145,24 +135,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           aria-label={t('productCard.viewProduct', { name: localizedProduct.name })}
           onClick={onNavigate}
         >
-          {imgError ? (
-            /* Neutral placeholder – same box, same bg, small icon */
-            <span className="product-card-placeholder" aria-hidden="true">
-              <ImageIcon size={40} strokeWidth={1} />
-            </span>
-          ) : (
-            <img
-              src={displayImage}
-              alt={localizedProduct.name}
-              className="product-card-image"
-              /* Prevent layout shift */
-              width={800}
-              height={800}
-              loading="lazy"
-              decoding="async"
-              onError={() => setImgError(true)}
-            />
-          )}
+          {/* The product's own photo; no image or a broken one shows the neutral placeholder (same box, small icon). */}
+          <ProductImage
+            src={product.images?.[0]}
+            alt={localizedProduct.name}
+            className="product-card-image"
+            placeholderClassName="product-card-placeholder"
+            iconSize={40}
+            /* Prevent layout shift */
+            width={800}
+            height={800}
+            loading="lazy"
+            decoding="async"
+          />
         </Link>
 
         {/* Overlay badge – top-left, inside image */}

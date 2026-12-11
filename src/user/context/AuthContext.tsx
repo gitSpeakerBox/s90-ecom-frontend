@@ -46,6 +46,8 @@ export interface AuthContextType {
   status: AuthStatus
   /** Ends the session on the server. Never rejects: a failure is reported with a toast and the user stays signed in. */
   logout: () => Promise<void>
+  /** Re-reads the signed-in user from the server (GET /api/auth/me), e.g. after the profile was updated. */
+  refreshUser: () => Promise<void>
   loginWithEmail: (email: string, password: string) => Promise<User>
   loginWithPhone: (dialCode: string, phone: string, otp: string) => Promise<User>
   sendPhoneOtp: (dialCode: string, phone: string) => Promise<void>
@@ -319,6 +321,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         user,
         status,
         logout,
+        refreshUser: restore,
         loginWithEmail,
         loginWithPhone,
         sendPhoneOtp,

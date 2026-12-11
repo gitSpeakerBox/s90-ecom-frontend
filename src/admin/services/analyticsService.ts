@@ -1,8 +1,6 @@
 import type { Order, OrderStatus } from '../../shared/types/order'
 import { getProductBySlug } from '../../shared/data/products'
 import type {
-  CategorySalesRow,
-  DailySalesRow,
   DateRange,
   Granularity,
   ProductSalesRow,
@@ -14,8 +12,8 @@ import { formatMonth, formatShortDate, parseISODate, toISODate } from '../utils/
 import { ORDER_STATUSES } from '../utils/status'
 
 /**
- * Every figure here is calculated from the demo orders in
- * src/shared/data/orders.ts — not from real transactions.
+ * Every figure here is calculated from the orders loaded from the backend
+ * (LOADED_ORDERS in src/shared/data/orders.ts).
  * Revenue = order total (subtotal + shipping). Product/category revenue is
  * line price × quantity (shipping is not allocated to lines).
  */
@@ -113,35 +111,4 @@ export function productSales(orders: Order[]): ProductSalesRow[] {
     }
   }
   return Array.from(rows.values()).sort((a, b) => b.revenue - a.revenue || b.units - a.units)
-}
-
-export function categorySales(orders: Order[]): CategorySalesRow[] {
-  const rows = new Map<string, CategorySalesRow>()
-  let total = 0
-  for (const p of productSales(orders)) {
-    let row = rows.get(p.category)
-    if (!row) {
-      row = { category: p.category, type: p.type, units: 0, revenue: 0, share: 0 }
-      rows.set(p.category, row)
-    }
-    row.units += p.units
-    row.revenue += p.revenue
-    total += p.revenue
-  }
-  return Array.from(rows.values())
-    .map((r) => ({ ...r, share: total ? r.revenue / total : 0 }))
-    .sort((a, b) => b.revenue - a.revenue)
-}
-
-/** One row per calendar date that has orders, newest first. */
-export function dailySales(orders: Order[]): DailySalesRow[] {
-  const rows = new Map<string, DailySalesRow>()
-  for (const o of orders) {
-    const row = rows.get(o.date) ?? { date: o.date, orders: 0, units: 0, revenue: 0 }
-    row.orders += 1
-    row.units += o.items.reduce((u, i) => u + i.quantity, 0)
-    row.revenue += o.total
-    rows.set(o.date, row)
-  }
-  return Array.from(rows.values()).sort((a, b) => (a.date < b.date ? 1 : -1))
 }

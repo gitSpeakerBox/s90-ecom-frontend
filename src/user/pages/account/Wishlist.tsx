@@ -5,8 +5,8 @@ import { useLocale } from '../../context/LocaleContext'
 import { useWishlist } from '../../context/WishlistContext'
 import { ProductCard } from '../../components/products/ProductCard'
 import { Pagination } from '../../components/products/Pagination'
-import { getCatalogVersion, isCatalogLoaded, subscribeCatalog } from '../../../shared/data/products'
-import { findProductBySlug, getStorefrontCatalogError } from '../../services/productService'
+import { getCatalogVersion, subscribeCatalog } from '../../../shared/data/products'
+import { findProductBySlug } from '../../services/productService'
 import type { Product } from '../../../shared/types/product'
 import '../../components/products/ProductGrid.css'
 import './Wishlist.css'
@@ -15,7 +15,7 @@ const ITEMS_PER_PAGE = 12
 
 export const Wishlist: React.FC = () => {
   const { t } = useLocale()
-  const { items: wishlistSlugs, removeFromWishlist, removeEntry } = useWishlist()
+  const { items: wishlistSlugs, removeFromWishlist, isLoading, loadFailed, retryLoad } = useWishlist()
   const [searchParams, setSearchParams] = useSearchParams()
 
   // Track items fading/collapsing (200ms)
@@ -23,23 +23,14 @@ export const Wishlist: React.FC = () => {
   const [fadingProducts, setFadingProducts] = useState<Map<string, Product>>(new Map())
 
   const catalogVersion = useSyncExternalStore(subscribeCatalog, getCatalogVersion)
-  const catalogLoaded = isCatalogLoaded()
 
-  // Resolve products by slug. Purge entries only after the catalog finishes loading cleanly.
+  // Resolve products by slug (loaded by the wishlist context; entries of deleted products are removed there).
   const resolvedProducts = useMemo(() => {
     void catalogVersion
     return wishlistSlugs
       .map((slug) => findProductBySlug(slug))
       .filter((p): p is Product => Boolean(p))
   }, [wishlistSlugs, catalogVersion])
-
-  useEffect(() => {
-    if (!catalogLoaded || getStorefrontCatalogError()) return
-    const invalidSlugs = wishlistSlugs.filter((slug) => !findProductBySlug(slug))
-    if (invalidSlugs.length > 0) {
-      invalidSlugs.forEach((slug) => removeEntry(slug))
-    }
-  }, [wishlistSlugs, removeEntry, catalogLoaded, catalogVersion])
 
   // Products to render: active products + any currently fading out over 200ms
   const displayProducts = useMemo(() => {
@@ -144,7 +135,26 @@ export const Wishlist: React.FC = () => {
         {/* 1px divider under heading row */}
         <hr className="wishlist-divider" />
 
-        {isEmpty ? (
+        {isEmpty && isLoading ? (
+          <div className="wishlist-empty-state" role="status">
+            <p className="wishlist-empty-desc">
+              {t('wishlist.loading', { defaultValue: 'Loading your wishlist…' })}
+            </p>
+          </div>
+        ) : isEmpty && loadFailed ? (
+          <div className="wishlist-empty-state" role="alert">
+            <p className="wishlist-empty-desc">
+              {t('wishlist.loadError', {
+                defaultValue: "We couldn't load your wishlist. Please check your connection and try again.",
+              })}
+            </p>
+            <div className="wishlist-empty-actions">
+              <button type="button" className="wishlist-empty-btn" onClick={retryLoad}>
+                {t('wishlist.retry', { defaultValue: 'Try again' })}
+              </button>
+            </div>
+          </div>
+        ) : isEmpty ? (
           /* Empty state */
           <div className="wishlist-empty-state" role="status">
             <div className="wishlist-empty-icon-wrap" aria-hidden="true">

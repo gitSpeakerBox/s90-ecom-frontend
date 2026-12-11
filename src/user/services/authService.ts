@@ -16,13 +16,15 @@
  * password of an existing account to connect — the token is kept in memory
  * only until the customer completes that step (completeFirebaseSignIn).
  *
- * Password recovery is not enabled on the server yet: those methods still
- * reject with `auth/backend-unavailable`.
+ * Password recovery is not enabled on the server yet (no reset endpoints):
+ * those methods reject with `auth/password-reset-unavailable` and never
+ * report a reset as sent.
  */
 
 import { ApiError, apiRequest, setCsrfToken } from '../../shared/api/client'
 import i18n from '../i18n'
 import { confirmPhoneCode, FirebaseAuthFailure, googleIdToken, hasPendingPhoneCode, sendPhoneCode } from './firebaseAuth'
+import type { SignInMethod } from '../../shared/types/auth'
 
 export interface AuthUser {
   id: string
@@ -35,8 +37,8 @@ export interface AuthUser {
   photoURL?: string
 }
 
-/** Ways an account can sign in. */
-export type SignInMethod = 'email' | 'phone' | 'google'
+/** Ways an account can sign in (shared with Admin › Users). */
+export type { SignInMethod }
 
 export class AuthError extends Error {
   code: string
@@ -51,14 +53,14 @@ export class AuthError extends Error {
   }
 }
 
-const UNAVAILABLE_MESSAGE =
-  'Customer accounts are not available yet. Sign-in will be enabled once the S90 SPORT server is connected.'
+const PASSWORD_RESET_UNAVAILABLE_MESSAGE =
+  'Password reset is not available online yet. Please contact S90 SPORT customer service to recover your account.'
 
-/** Methods the server does not offer yet (phone OTP, Google, password recovery). */
-function backendUnavailable(): never {
+/** Password recovery: the server has no reset endpoints yet, so every step fails honestly. */
+function passwordResetUnavailable(): never {
   throw new AuthError(
-    'auth/backend-unavailable',
-    i18n.t('auth.errors.api.methodUnavailable', { defaultValue: UNAVAILABLE_MESSAGE })
+    'auth/password-reset-unavailable',
+    i18n.t('auth.errors.api.passwordResetUnavailable', { defaultValue: PASSWORD_RESET_UNAVAILABLE_MESSAGE })
   )
 }
 
@@ -398,14 +400,14 @@ export const authService = {
   /** Request password reset instructions by email. */
   async sendPasswordResetEmail(email: string): Promise<{ success: boolean; message: string }> {
     void email
-    return backendUnavailable()
+    return passwordResetUnavailable()
   },
 
   /** Request a password reset code by phone. */
   async sendPasswordResetPhoneOtp(dialCode: string, phone: string): Promise<OtpRequestResult> {
     void dialCode
     void phone
-    return backendUnavailable()
+    return passwordResetUnavailable()
   },
 
   /** Verify a password reset code (step 2). */
@@ -413,7 +415,7 @@ export const authService = {
     void dialCode
     void phone
     void otp
-    return backendUnavailable()
+    return passwordResetUnavailable()
   },
 
   /** Set a new password with a verified phone code (step 3). */
@@ -427,6 +429,6 @@ export const authService = {
     void phone
     void otp
     void newPassword
-    return backendUnavailable()
+    return passwordResetUnavailable()
   },
 }

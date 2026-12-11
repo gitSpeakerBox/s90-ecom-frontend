@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CircleAlert, Globe, LoaderCircle, Mail, ShieldAlert, Smartphone, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { SignInMethod } from '../../user/services/authService'
+import type { SignInMethod } from '../../shared/types/auth'
 import { errorMessage } from '../../shared/api/client'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'

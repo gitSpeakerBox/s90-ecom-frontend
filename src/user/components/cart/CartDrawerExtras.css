@@ -1,0 +1,49 @@
+/* Cart drawer footer: delivery estimate (above the free-shipping bar) */
+.cart-drawer-delivery {
+  margin-block-start: 12px;
+  margin-inline: 20px;
+}
+
+/* The checkout card keeps its own look; spacing comes from the footer. */
+.cart-drawer-delivery .checkout-delivery-card {
+  margin-bottom: 0;
+}
+
+/* Cart drawer footer: WhatsApp contact (below the checkout button) */
+.cart-drawer-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 6px;
+  margin: 0;
+  padding-inline: 20px;
+  padding-block: 0 calc(14px + env(safe-area-inset-bottom, 0px));
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.4;
+  color: #6b7280;
+  box-sizing: border-box;
+}
+
+.cart-drawer-contact__icon {
+  flex-shrink: 0;
+  color: #1fa855; /* WhatsApp green, muted */
+}
+
+.cart-drawer-contact__link {
+  font-weight: 600;
+  color: var(--color-text-main, #111111);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cart-drawer-contact__link:hover {
+  color: #1fa855;
+}
+
+.cart-drawer-contact__link:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 2px;
+  border-radius: 2px;
+}

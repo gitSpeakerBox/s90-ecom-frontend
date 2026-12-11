@@ -174,6 +174,11 @@
   text-align: start;
 }
 
+/* Brand + one link column (a section without links is hidden); tablet and mobile rules below still apply. */
+.footer-row-main--two-col {
+  grid-template-columns: 1.6fr 1fr;
+}
+
 .footer-col-brand {
   display: flex;
   flex-direction: column;

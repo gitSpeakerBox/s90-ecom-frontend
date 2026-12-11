@@ -73,10 +73,7 @@ html[lang="ar"] .hero-title,
 html[lang="ar"] .category-hero-title,
 html[lang="ar"] .product-header-title,
 html[lang="ar"] .sub-banner-label,
-html[lang="ar"] .user-dropdown-name,
-html[lang="ar"] .catalog-placeholder-title,
-html[lang="ar"] .not-found-title,
-html[lang="ar"] .product-detail-title {
+html[lang="ar"] .not-found-title {
   font-family: var(--font-arabic-headline);
   letter-spacing: 0 !important;
   line-height: 1.35;
@@ -90,10 +87,8 @@ html[lang="ar"] *::after {
 }
 
 /* Mirror directional icons and arrows in RTL */
-[dir="rtl"] .arrow-icon,
 [dir="rtl"] .btn-arrow,
-[dir="rtl"] .breadcrumb-separator,
-[dir="rtl"] .catalog-return-link svg {
+[dir="rtl"] .breadcrumb-separator {
   transform: scaleX(-1);
   display: inline-block;
 }

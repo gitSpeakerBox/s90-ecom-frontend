@@ -1,0 +1,98 @@
+import type { JerseyProduct, Product } from '../../../../shared/types/product'
+import { visibleBadgesFor } from '../../../../shared/services/badgeService'
+import type { ProductKind } from '../../../components/products/options/productSelection.model'
+
+/**
+ * Product page model: types and pure functions (no React, no requests).
+ * Product data comes from the storefront API (productService); the rules here
+ * only derive what the page shows. The option choices, their price and the
+ * cart line are shared with Quick Add (components/products/options).
+ */
+
+/** Result of loading one product by slug. */
+export interface ProductFetchResult {
+  slug: string
+  nonce: number
+  status: 'loaded' | 'not-found' | 'error'
+  product: Product | null
+  errorText: string | null
+}
+
+/** Related products, tied to the product they were loaded for. */
+export interface RelatedProductsState {
+  productKey: string
+  items: Product[]
+}
+
+/** Collapsible information rows (shared by the desktop and mobile layouts). */
+export type ProductSectionKey = 'description' | 'sizing' | 'care' | 'shipping' | 'reviews' | 'returns'
+
+export const COLLAPSED_SECTIONS: Record<ProductSectionKey, boolean> = {
+  description: false,
+  sizing: false,
+  care: false,
+  shipping: false,
+  reviews: false,
+  returns: false,
+}
+
+/** Listing page for the breadcrumb and "View all". */
+export function catalogPathFor(isJersey: boolean): '/jerseys' | '/shoes' {
+  return isJersey ? '/jerseys' : '/shoes'
+}
+
+/** Key identifying a product for its related-products request. */
+export function relatedKeyFor(product: Product | undefined): string {
+  return product ? `${product.productType}:${product.slug}` : ''
+}
+
+/**
+ * Gallery: the product's own images only. Without any, the main image shows
+ * the neutral placeholder (ProductImage); other products' photos are never borrowed.
+ */
+export function galleryImagesOf(product: Product | null): string[] {
+  return (product?.images ?? []).filter(Boolean)
+}
+
+/** Index after moving `step` images, wrapping around (unchanged when 0 or 1 image). */
+export function wrapImageIndex(index: number, step: 1 | -1, count: number): number {
+  if (count <= 1) return index
+  return (index + step + count) % count
+}
+
+/**
+ * This jersey's own comparison photos only. Without one, the neutral
+ * placeholder is shown: another club's photo is never used in its place.
+ */
+export function comparisonImagesOf(jersey: JerseyProduct | null): { stadium: string; authentic: string } {
+  return {
+    stadium: jersey?.comparisonImages?.stadiumImage || '',
+    authentic: jersey?.comparisonImages?.authenticImage || '',
+  }
+}
+
+/**
+ * Label above the title: the first ACTIVE text badge (Admin › Badges), its Admin
+ * label first, else the badge name. Image badges are patches the customer can
+ * add (Select Badges), not labels.
+ */
+export function topBadgeLabel(product: Product | undefined, language: string, kind: ProductKind): string {
+  const badge = product ? visibleBadgesFor(product).find((b) => !b.image) : undefined
+  if (badge) {
+    return (badge.label[language === 'ar' ? 'ar' : 'en'] || badge.name).toUpperCase()
+  }
+  if (kind.isJersey && kind.jerseyProduct?.category) {
+    return kind.jerseyProduct.category.toUpperCase()
+  }
+  return 'SERIES'
+}
+
+/** Subtitle under the title: the season (jerseys) or the upper material (shoes). */
+export function productSubtitle(product: Product | null, kind: ProductKind): string {
+  if (!product) return ''
+  if (kind.isJersey) {
+    const match = product.name.match(/\d{4}\/\d{2,4}|\d{4}/)
+    return match ? `Season ${match[0]}` : (kind.jerseyProduct?.team || 'Official Kit')
+  }
+  return kind.shoeProduct?.construction?.upperMaterial || 'Handcrafted Collection'
+}

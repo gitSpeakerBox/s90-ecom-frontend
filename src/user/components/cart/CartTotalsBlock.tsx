@@ -19,10 +19,10 @@ import { convertCurrency, currencyDecimals } from '../../../shared/services/curr
 import { countryDisplayName } from '../../../shared/services/countryService'
 import { feeInBase, feeInCurrency, freeShippingMinQuantity, useDeliveryDays, useShipping, useShippingSettings } from '../../../shared/services/shippingService'
 import {
-  DEMO_COUPONS,
   calculateCartTotals,
   type CouponDefinition,
-} from '../../constants/cart'
+} from '../../../shared/services/cartTotals'
+import { applyCouponCode, couponCodeErrorMessage, orderLineChoices } from '../../services/checkoutCouponService'
 import visaLogo from '../../assets/payment/visa.svg'
 import mastercardLogo from '../../assets/payment/mastercard.svg'
 import applePayLogo from '../../assets/payment/apple-pay.svg'
@@ -33,7 +33,7 @@ import { AcceptedPaymentLogos, DeliveryEstimateCard } from './CheckoutSummaryExt
 import { findProductBySlug } from '../../services/productService'
 import './CartTotalsBlock.css'
 
-export { DEMO_COUPONS, type CouponDefinition } from '../../constants/cart'
+export { type CouponDefinition } from '../../../shared/services/cartTotals'
 
 export interface CartTotalsBlockProps {
   variant?: 'page' | 'drawer'
@@ -93,6 +93,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   const [internalAppliedCoupon, setInternalAppliedCoupon] = useState<CouponDefinition | null>(null)
   const [couponError, setCouponError] = useState<string | null>(null)
   const [couponSuccess, setCouponSuccess] = useState<string | null>(null)
+  const [couponChecking, setCouponChecking] = useState(false)
 
   const appliedCoupon = controlledCoupon !== undefined ? controlledCoupon : internalAppliedCoupon
 
@@ -183,10 +184,12 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
     })
   }, [subtotal, discountAmount, shippingCost, finalTotalWithDiscount, isFreeShipping, displayTotal, shippingAvailable, onTotalsChange])
 
-  // Coupon submission handler
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  // Coupon submission handler: the code is checked by the server against this
+  // cart (POST /api/checkout/coupons/apply), which also calculates the discount.
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault()
-    const trimmed = couponInput.trim().toUpperCase()
+    if (couponChecking) return
+    const trimmed = couponInput.trim()
 
     if (!trimmed) {
       setCouponError(
@@ -198,8 +201,17 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
       return
     }
 
-    const matched = DEMO_COUPONS[trimmed]
-    if (matched) {
+    setCouponChecking(true)
+    try {
+      const option = await applyCouponCode(orderLineChoices(items), trimmed)
+      const matched: CouponDefinition = {
+        code: option.code ?? trimmed.toUpperCase(),
+        id: option.id,
+        name: option.name,
+        discountPercent: 0,
+        // The server's discount for this cart; never calculated here.
+        discountAmount: option.discount,
+      }
       if (onCouponChange) {
         onCouponChange(matched)
       } else {
@@ -213,13 +225,12 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
         })
       )
       setCouponInput('')
-    } else {
-      setCouponError(
-        t('checkout.couponInvalid', {
-          defaultValue: 'Invalid or expired coupon code',
-        })
-      )
+    } catch (err) {
+      // Unknown, expired, not eligible, already used, or the request failed.
+      setCouponError(couponCodeErrorMessage(err, t))
       setCouponSuccess(null)
+    } finally {
+      setCouponChecking(false)
     }
   }
 
@@ -439,7 +450,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
               <div className="checkout-coupon-applied-info">
                 <span className="checkout-coupon-badge">{appliedCoupon.code}</span>
                 <span className="checkout-coupon-discount-text">
-                  {`-${appliedCoupon.discountPercent}%`}
+                  {`-${formatPrice(discountAmount, language, currency)}`}
                 </span>
               </div>
               <button
@@ -480,7 +491,8 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
                 <button
                   type="submit"
                   className="checkout-coupon-apply-btn"
-                  disabled={!couponInput.trim()}
+                  disabled={!couponInput.trim() || couponChecking}
+                  aria-busy={couponChecking || undefined}
                 >
                   {t('checkout.apply', { defaultValue: 'APPLY' })}
                 </button>

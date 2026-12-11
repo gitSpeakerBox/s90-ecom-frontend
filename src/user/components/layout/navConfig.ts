@@ -2,7 +2,7 @@ import { detectSectionFromPath } from '../../context/SectionContext'
 import type { CatalogSection } from '../../context/SectionContext'
 
 export interface NavItem {
-  id: 'jerseys' | 'shoes' | 'collections' | 'trackOrder'
+  id: 'jerseys' | 'shoes' | 'collections' | 'myOrders'
   path: string
 }
 
@@ -10,12 +10,12 @@ export interface NavItem {
  * Returns the navigation links for the desktop navbar and mobile drawer.
  *
  * Rules:
- * - On "/" and Track Order/Orders pages (/track-order, /orders, /track-order/:id):
- *   ONLY JERSEYS, SHOES, TRACK ORDER (no collections link).
+ * - On "/" and My Orders pages (/track-order, /orders, /track-order/:id):
+ *   ONLY JERSEYS, SHOES, MY ORDERS (no collections link).
  * - On /jerseys and /shoes (and product detail pages belonging to a jersey or shoe):
- *   JERSEYS, SHOES, COLLECTIONS, TRACK ORDER.
+ *   JERSEYS, SHOES, COLLECTIONS, MY ORDERS.
  * - On any other page with no known section (cart, wishlist, login, etc.):
- *   ONLY JERSEYS, SHOES, TRACK ORDER.
+ *   ONLY JERSEYS, SHOES, MY ORDERS.
  */
 export function getNavLinks(pathname: string, productSection?: CatalogSection | null): NavItem[] {
   const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/'
@@ -31,7 +31,7 @@ export function getNavLinks(pathname: string, productSection?: CatalogSection | 
     return [
       { id: 'jerseys', path: '/jerseys' },
       { id: 'shoes', path: '/shoes' },
-      { id: 'trackOrder', path: '/track-order' },
+      { id: 'myOrders', path: '/track-order' },
     ]
   }
 
@@ -42,7 +42,7 @@ export function getNavLinks(pathname: string, productSection?: CatalogSection | 
       { id: 'jerseys', path: '/jerseys' },
       { id: 'shoes', path: '/shoes' },
       { id: 'collections', path: '/jerseys?collection=all' },
-      { id: 'trackOrder', path: '/track-order' },
+      { id: 'myOrders', path: '/track-order' },
     ]
   }
 
@@ -51,7 +51,7 @@ export function getNavLinks(pathname: string, productSection?: CatalogSection | 
       { id: 'jerseys', path: '/jerseys' },
       { id: 'shoes', path: '/shoes' },
       { id: 'collections', path: '/shoes?collection=all' },
-      { id: 'trackOrder', path: '/track-order' },
+      { id: 'myOrders', path: '/track-order' },
     ]
   }
 
@@ -59,6 +59,6 @@ export function getNavLinks(pathname: string, productSection?: CatalogSection | 
   return [
     { id: 'jerseys', path: '/jerseys' },
     { id: 'shoes', path: '/shoes' },
-    { id: 'trackOrder', path: '/track-order' },
+    { id: 'myOrders', path: '/track-order' },
   ]
 }

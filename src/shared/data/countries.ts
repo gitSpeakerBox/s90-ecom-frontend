@@ -166,19 +166,6 @@ export const COUNTRIES: Country[] = [
   },
 ]
 
-export const COUNTRY_CURRENCY_MAP: Record<string, string> = {
-  'Saudi Arabia': 'SAR',
-  Qatar: 'QAR',
-  Bahrain: 'BHD',
-  Oman: 'OMR',
-  'UAE (Dubai)': 'AED',
-  Germany: 'EUR',
-  France: 'EUR',
-  USA: 'USD',
-  UK: 'GBP',
-  India: 'INR',
-}
-
 export const DEFAULT_COUNTRY = COUNTRIES[1] // Qatar
 
 /**

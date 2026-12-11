@@ -7,6 +7,7 @@ import { useCart, cartLineKey } from '../../context/CartContext'
 import { useCartDrawer } from '../../context/CartDrawerContext'
 import { CartItem } from './CartItem'
 import { CartTotalsBlock } from './CartTotalsBlock'
+import { CartDrawerContact, CartDrawerDeliveryEstimate } from './CartDrawerExtras'
 import './CartDrawer.css'
 
 export interface CartEmptyStateProps {
@@ -239,20 +240,24 @@ export const CartDrawer: React.FC = () => {
                   variant="compact"
                   detailed
                   onNavigate={handleClose}
+                  onCartEmptied={handleClose}
                 />
               ))}
             </div>
           )}
         </div>
 
-        {/* Sticky footer: white, 1px top border */}
+        {/* Sticky footer: white, 1px top border.
+            Order: delivery estimate, free-shipping progress, totals and checkout, WhatsApp contact. */}
         <div className="cart-drawer-footer">
+          {items.length > 0 && <CartDrawerDeliveryEstimate />}
           <CartTotalsBlock
             variant="drawer"
             checkoutButtonText={t('cart.checkout', { defaultValue: 'CHECKOUT' })}
             onCheckoutClick={handleCheckout}
             onNavigate={handleClose}
           />
+          {items.length > 0 && <CartDrawerContact />}
         </div>
       </aside>
     </div>,

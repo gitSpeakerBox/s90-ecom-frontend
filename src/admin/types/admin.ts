@@ -59,18 +59,3 @@ export interface ProductSalesRow {
   revenue: number
   orders: number
 }
-
-export interface CategorySalesRow {
-  category: string
-  type: 'jerseys' | 'shoes'
-  units: number
-  revenue: number
-  share: number
-}
-
-export interface DailySalesRow {
-  date: string
-  orders: number
-  units: number
-  revenue: number
-}

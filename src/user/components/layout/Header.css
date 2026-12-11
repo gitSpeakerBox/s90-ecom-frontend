@@ -613,13 +613,6 @@ html[lang="ar"] .search-no-results-hint,
   color: var(--color-text-muted, #6B6B6B);
 }
 
-.user-dropdown-name {
-  font-family: var(--font-headline);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-main);
-}
-
 .user-dropdown-login-btn {
   display: flex;
   align-items: center;
@@ -723,24 +716,6 @@ html[lang="ar"] .user-dropdown-item,
     max-height: calc(100dvh - 150px);
     margin-top: 10px;
     padding-top: 6px;
-  }
-
-  .search-result-item {
-    gap: 12px;
-    padding: 6px 8px;
-  }
-
-  .search-result-image-box {
-    width: 48px;
-    height: 48px;
-  }
-
-  .search-result-name {
-    font-size: 13px;
-  }
-
-  .search-result-price {
-    font-size: 12.5px;
   }
 
   .mobile-nav-container {
@@ -1207,17 +1182,6 @@ html[lang="ar"] .collections-megabar-link,
   gap: 6px;
 }
 
-.mobile-accordion-heading {
-  font-family: var(--font-nav, var(--font-body));
-  font-size: 11.5px;
-  font-weight: var(--fw-semibold, 600);
-  letter-spacing: var(--tracking-eyebrow, 0.14em);
-  text-transform: uppercase;
-  color: var(--color-text-muted, #6b6b6b);
-  text-align: start;
-  margin-bottom: 2px;
-}
-
 .mobile-accordion-list {
   list-style: none;
   margin: 0;
@@ -1251,16 +1215,10 @@ html[lang="ar"] .collections-megabar-link,
 }
 
 /* Arabic Collections & Accordion Typography */
-html[lang="ar"] .collections-group-heading,
-[lang="ar"] .collections-group-heading,
 html[lang="ar"] .collections-link,
 [lang="ar"] .collections-link,
-html[lang="ar"] .collections-view-all-link,
-[lang="ar"] .collections-view-all-link,
 html[lang="ar"] .collections-megabar-link,
 [lang="ar"] .collections-megabar-link,
-html[lang="ar"] .mobile-accordion-heading,
-[lang="ar"] .mobile-accordion-heading,
 html[lang="ar"] .mobile-accordion-link,
 [lang="ar"] .mobile-accordion-link,
 html[lang="ar"] .mobile-accordion-view-all,

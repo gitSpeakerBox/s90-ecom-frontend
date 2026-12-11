@@ -6,6 +6,7 @@ import type { Product } from '../../shared/types/product'
 import {
   fetchStorefrontProducts,
   getCatalogProducts,
+  loadFilterOptionProducts,
   type PaginatedResult,
   type ProductFilterOptions,
 } from '../services/productService'
@@ -245,6 +246,16 @@ export function useStorefrontListing({
 
   const isCurrentReady = fetchState !== null && fetchState.requestKey === requestKey
   const isLoading = enabled && !isCurrentReady
+
+  // Filter options and counts need every product of this type; they are loaded
+  // after the page's own products are shown, once per session.
+  const isPageShown = isCurrentReady && fetchState.status === 'loaded'
+  useEffect(() => {
+    if (!enabled || !productType || !isPageShown) return
+    void loadFilterOptionProducts(productType).catch(() => {
+      // The drawer then offers the options of the products already loaded.
+    })
+  }, [enabled, productType, isPageShown])
   const error =
     enabled && isCurrentReady && fetchState.status === 'error' ? fetchState.errorMessage : null
 

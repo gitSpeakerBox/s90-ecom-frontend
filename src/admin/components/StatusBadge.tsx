@@ -7,7 +7,6 @@ import {
   Ban,
   CircleCheck,
   Clock,
-  Eye,
   EyeOff,
   Package,
   Truck,
@@ -105,18 +104,6 @@ export function ProductStatusBadge({
   return (
     <Badge tone="success" icon={CircleCheck}>
       Active
-    </Badge>
-  )
-}
-
-export function VisibilityBadge({ visible, hiddenLabel = 'Hidden' }: { visible: boolean; hiddenLabel?: string }) {
-  return visible ? (
-    <Badge tone="success" icon={Eye}>
-      Visible
-    </Badge>
-  ) : (
-    <Badge tone="neutral" icon={EyeOff}>
-      {hiddenLabel}
     </Badge>
   )
 }

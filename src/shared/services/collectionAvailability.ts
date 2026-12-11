@@ -32,14 +32,6 @@ export function isCollectionActive(slug: string): boolean {
   return !inactiveSlugs.has(slug)
 }
 
-/** Records a status the backend confirmed. */
-export function setCollectionActive(slug: string, active: boolean): void {
-  if (active === !inactiveSlugs.has(slug)) return
-  if (active) inactiveSlugs.delete(slug)
-  else inactiveSlugs.add(slug)
-  notify()
-}
-
 /** Replaces every status with the backend's (after categories are loaded). Always notifies: the list itself changed. */
 export function replaceCollectionStatuses(inactive: string[]): void {
   inactiveSlugs = new Set(inactive)

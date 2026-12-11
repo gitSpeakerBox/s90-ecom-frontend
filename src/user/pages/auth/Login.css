@@ -1,8 +1,2 @@
 /* Login Page Specific Styles */
 @import './AuthCommon.css';
-
-.login-method-switch {
-  display: flex;
-  justify-content: center;
-  margin-top: 12px;
-}

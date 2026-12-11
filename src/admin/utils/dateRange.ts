@@ -1,4 +1,4 @@
-import type { DatePreset, DateRange, Granularity } from '../types/admin'
+import type { DatePreset, DateRange } from '../types/admin'
 import { parseISODate } from './format'
 
 export const DASHBOARD_PRESETS: { value: DatePreset; label: string }[] = [
@@ -67,12 +67,6 @@ export function resolvePreset(
 export function isInRange(iso: string, range: DateRange): boolean {
   const d = parseISODate(iso)
   return d >= range.start && d <= range.end
-}
-
-/** Daily buckets for ranges up to ~3 months, monthly buckets beyond that. */
-export function granularityFor(range: DateRange): Granularity {
-  const days = Math.round((range.end.getTime() - range.start.getTime()) / 86_400_000)
-  return days > 92 ? 'month' : 'day'
 }
 
 export function describeRange(range: DateRange): string {

@@ -3,8 +3,8 @@ import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
-import type { SubBannerItem } from '../../types/landing'
-import { collectionForPath } from '../../data/collections'
+import type { SubBannerItem } from '../../../shared/types/landing'
+import { collectionForPath } from '../../../shared/data/collections'
 import './SubBannerRow.css'
 
 export type { SubBannerItem }

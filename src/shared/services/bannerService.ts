@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { apiRequest } from '../api/client'
-import i18n from '../../user/i18n'
+import i18n from '../i18n'
 import {
   jerseysPageHeroSlides,
   landingData,
@@ -8,9 +8,9 @@ import {
   landingShoesHeroSlides,
   shoesPageHeroSlides,
   type LandingHeroSlideItem,
-} from '../../user/data/landing'
-import { NEUTRAL_CARD_BG, jerseyCollectionCards, shoesCollectionCards, type CollectionBannerCard } from '../../user/data/collectionBanners'
-import type { BannerTile } from '../../user/types/landing'
+} from '../data/landing'
+import { NEUTRAL_CARD_BG, jerseyCollectionCards, shoesCollectionCards, type CollectionBannerCard } from '../data/collectionBanners'
+import type { BannerTile } from '../types/landing'
 import { categoryTitleKey } from './categoryService'
 
 /**

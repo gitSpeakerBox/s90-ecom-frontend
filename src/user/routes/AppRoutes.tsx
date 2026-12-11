@@ -4,8 +4,9 @@ import { Landing } from '../pages/home/Landing'
 import { JerseysHome } from '../pages/home/JerseysHome'
 import { ShoesHome } from '../pages/home/ShoesHome'
 import { CollectionListing } from '../pages/catalog/CollectionListing'
-import { ProductDetailPlaceholder } from '../pages/catalog/ProductDetailPlaceholder'
-import { Orders } from '../pages/account/Orders'
+import { ProductPage } from '../pages/catalog/ProductPage/ProductPage'
+import { Orders } from '../pages/account/Orders/Orders'
+import { Profile } from '../pages/account/Profile/Profile'
 import { Login } from '../pages/auth/Login'
 import { Signup } from '../pages/auth/Signup'
 import { ForgotPassword } from '../pages/auth/ForgotPassword'
@@ -43,7 +44,7 @@ export const AppRoutes = () => {
         <Route path="shoes" element={<ShoesHome />} />
         <Route path="collection/:slug" element={<CollectionListing />} />
         <Route path="collections/:slug" element={<CollectionListing />} />
-        <Route path="product/:slug" element={<ProductDetailPlaceholder />} />
+        <Route path="product/:slug" element={<ProductPage />} />
         {/* Protected Track Order & Orders Routes */}
         <Route
           path="track-order"
@@ -74,6 +75,22 @@ export const AppRoutes = () => {
           element={
             <ProtectedRoute>
               <Orders />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="profile"
+          element={
+            <ProtectedRoute>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="profile/:section"
+          element={
+            <ProtectedRoute>
+              <Profile />
             </ProtectedRoute>
           }
         />

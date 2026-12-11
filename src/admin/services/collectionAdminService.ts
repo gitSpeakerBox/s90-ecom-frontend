@@ -1,5 +1,5 @@
-import { ALL_COLLECTION_CONFIGS } from '../../user/data/collections'
-import type { CollectionConfig } from '../../user/data/collections'
+import { ALL_COLLECTION_CONFIGS } from '../../shared/data/collections'
+import type { CollectionConfig } from '../../shared/data/collections'
 import { allProducts } from '../../shared/data/products'
 import { apiRequest } from '../../shared/api/client'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'

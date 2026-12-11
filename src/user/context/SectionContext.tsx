@@ -3,7 +3,7 @@ import React, { createContext, useContext, useMemo, useSyncExternalStore } from 
 import { useLocation } from 'react-router-dom'
 import { getCatalogVersion, subscribeCatalog } from '../../shared/data/products'
 import { findProductBySlug } from '../services/productService'
-import { getCollectionBySlug } from '../data/collections'
+import { getCollectionBySlug } from '../../shared/data/collections'
 
 export type CatalogSection = 'jerseys' | 'shoes'
 

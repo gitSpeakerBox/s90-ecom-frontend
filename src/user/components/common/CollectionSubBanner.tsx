@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
-import type { CollectionBannerCard } from '../../data/collectionBanners'
-import { collectionForPath } from '../../data/collections'
+import type { CollectionBannerCard } from '../../../shared/data/collectionBanners'
+import { collectionForPath } from '../../../shared/data/collections'
 import './CollectionSubBanner.css'
 
 export interface CollectionSubBannerProps {
@@ -796,20 +796,14 @@ export const CollectionSubBanner: React.FC<CollectionSubBannerProps> = ({
             draggable={false}
           />
 
-          {/* Gradient only at the bottom (transparent to rgba(0,0,0,0.65), 55% of card height) */}
+          {/* Soft shade behind the text only (lower part of the card) */}
           <div className="collection-card-gradient" aria-hidden="true" />
 
-          {/* Card Content Overlay */}
+          {/* Category name (the whole card is the link) */}
           <div className="collection-card-content">
             <div className="collection-card-info">
               <h3 className="collection-card-title">{translatedTitle}</h3>
-              <span className="collection-card-cta">
-                {t('collectionSubBanner.shopNow', { defaultValue: 'Shop now' })}
-              </span>
-            </div>
-
-            <div className="collection-card-arrow-btn" aria-hidden="true">
-              <ArrowUpRight size={16} className="collection-card-arrow-icon" />
+              <span className="collection-card-rule" aria-hidden="true" />
             </div>
           </div>
         </Link>

@@ -1,0 +1,242 @@
+/* Profile sidebar: identity block, section links and Sign out.
+   Desktop: a sticky column. ≤900px: a compact identity row and a
+   horizontally scrolling section bar above the content. */
+
+.profile-sidebar {
+  position: sticky;
+  top: calc(var(--height-header, 64px) + 24px);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 16px 16px;
+  border: 1px solid var(--color-border-hairline, #e5e5e5);
+  border-radius: 8px;
+  background-color: #ffffff;
+  min-width: 0;
+}
+
+.profile-sidebar__identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-inline: 8px;
+  min-width: 0;
+}
+
+.profile-sidebar__avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: #111111;
+  color: #ffffff;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.profile-sidebar__who {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-sidebar__name {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-main, #111111);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-sidebar__email {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--color-text-muted, #6b6b6b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+
+[dir="rtl"] .profile-sidebar__email {
+  text-align: end;
+}
+
+.profile-sidebar__nav {
+  border-top: 1px solid var(--color-border-hairline, #e5e5e5);
+  padding-top: 12px;
+}
+
+.profile-sidebar__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-sidebar__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  color: #444444;
+  text-decoration: none;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+  box-sizing: border-box;
+}
+
+.profile-sidebar__link:hover {
+  background-color: #f5f5f5;
+  color: #111111;
+}
+
+.profile-sidebar__link:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 1px;
+}
+
+.profile-sidebar__link.is-active {
+  background-color: #f2f2f2;
+  color: #111111;
+  font-weight: 600;
+}
+
+/* Active marker on the start edge */
+.profile-sidebar__link.is-active::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  border-radius: 2px;
+  background-color: #111111;
+}
+
+.profile-sidebar__icon {
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+[dir="rtl"] .profile-sidebar__icon--flip {
+  transform: scaleX(-1);
+}
+
+.profile-sidebar__signout-item {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-hairline, #e5e5e5);
+}
+
+.profile-sidebar__signout {
+  color: #8a2a2a;
+}
+
+.profile-sidebar__signout:hover {
+  background-color: #fbf3f3;
+  color: #7a1f1f;
+}
+
+.profile-sidebar__signout:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ── Tablet and mobile: identity row + scrolling section bar ── */
+@media (max-width: 900px) {
+  .profile-sidebar {
+    position: static;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .profile-sidebar__identity {
+    padding-inline: 0;
+  }
+
+  .profile-sidebar__avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 15px;
+  }
+
+  .profile-sidebar__nav {
+    padding-top: 12px;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .profile-sidebar__nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .profile-sidebar__list {
+    flex-direction: row;
+    gap: 8px;
+    width: max-content;
+  }
+
+  .profile-sidebar__link {
+    width: auto;
+    padding: 9px 14px;
+    gap: 8px;
+    border: 1px solid var(--color-border-hairline, #e5e5e5);
+    border-radius: 999px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .profile-sidebar__link.is-active {
+    background-color: #111111;
+    border-color: #111111;
+    color: #ffffff;
+  }
+
+  .profile-sidebar__link.is-active::before {
+    display: none;
+  }
+
+  .profile-sidebar__signout-item {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  .profile-sidebar__signout {
+    border-color: #ecd6d6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-sidebar__link {
+    transition: none;
+  }
+}

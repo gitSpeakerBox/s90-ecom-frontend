@@ -13,13 +13,6 @@
   flex-shrink: 0;
 }
 
-/* Users */
-.adm-staff-empty {
-  border: 1px dashed var(--adm-border-strong);
-  border-radius: var(--adm-radius);
-  margin: 16px;
-}
-
 /* Admin › Users listing. All selectors are .adm-* scoped. */
 
 .adm-users-table .adm-table th:nth-child(1),

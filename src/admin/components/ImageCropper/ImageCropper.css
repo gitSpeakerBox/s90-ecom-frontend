@@ -1,0 +1,158 @@
+/* ── Image crop editor (Admin › Hero Banners) ── */
+
+.adm-cropper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface-2);
+}
+
+/* The crop: what the banner image will contain */
+.adm-cropper__frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--adm-radius-sm);
+  background: #111111;
+  cursor: grab;
+  touch-action: none; /* dragging moves the image, not the page */
+  user-select: none;
+}
+
+.adm-cropper__frame:active {
+  cursor: grabbing;
+}
+
+.adm-cropper__frame.is-empty {
+  cursor: default;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adm-cropper__frame:focus-visible {
+  outline: 2px solid var(--adm-focus);
+  outline-offset: 2px;
+}
+
+.adm-cropper__img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.adm-cropper__status {
+  padding: 16px;
+  font-size: 13px;
+  color: #d8d8d8;
+  text-align: center;
+}
+
+/* Centred area phones show (dashed) */
+.adm-cropper__guide {
+  position: absolute;
+  border: 1.5px dashed rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.adm-cropper__guide-label {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-cropper__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-cropper__zoom {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--adm-ink);
+}
+
+.adm-cropper__meta {
+  min-width: 96px;
+  font-size: 12px;
+  color: var(--adm-text-3);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-cropper__warning {
+  margin: 0;
+  color: var(--adm-orange-ink);
+}
+
+/* Live previews: desktop hero and phone hero, with the storefront's dark text gradient */
+.adm-cropper__previews {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.adm-cropper__preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.adm-cropper__preview-box {
+  position: relative;
+  height: 120px;
+  overflow: hidden;
+  border-radius: var(--adm-radius-sm);
+  background: #111111;
+}
+
+.adm-cropper__preview figcaption {
+  font-size: 12px;
+  color: var(--adm-text-3);
+}
+
+.adm-cropper__overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Same gradients as the storefront hero (HeroSlider.css) */
+.adm-cropper__overlay--desktop {
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 19%),
+    linear-gradient(to right, rgba(10, 10, 10, 0.82) 0%, rgba(10, 10, 10, 0.62) 38%, rgba(10, 10, 10, 0.22) 65%, rgba(10, 10, 10, 0) 100%);
+}
+
+.adm-cropper__overlay--mobile {
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 22%),
+    linear-gradient(to right, rgba(10, 10, 10, 0.88) 0%, rgba(10, 10, 10, 0.72) 45%, rgba(10, 10, 10, 0.3) 70%, rgba(10, 10, 10, 0) 100%);
+}
+
+.adm-cropper__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-cropper__spacer {
+  flex: 1;
+}

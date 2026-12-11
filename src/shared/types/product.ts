@@ -1,6 +1,6 @@
 /**
  * Product domain types and interfaces for the S90 Ecommerce platform.
- * Designed for static dummy data and structured for future Sanity CMS integration.
+ * Products are loaded from the backend (MongoDB) and mapped by shared/api/productMapper.
  */
 
 export type ProductType = 'jersey' | 'shoe';
@@ -181,7 +181,8 @@ export interface JerseyProduct extends BaseProduct {
   /** Size type of the jersey; products saved before size types existed are men's. */
   sizeType?: JerseySizeType;
   variants: JerseyVariant[];
-  fit: 'Slim Fit' | 'Regular Fit' | 'Athletic Fit' | 'Relaxed Vintage Fit';
+  /** Fit as saved in Admin › Products (free text); unset when none was entered. */
+  fit?: string;
   material: string;
   customization?: JerseyCustomizationOptions;
   /** Backend name & number surcharge in QAR when enabled. */
@@ -209,25 +210,12 @@ export interface ShoeProduct extends BaseProduct {
   availableSizes: ShoeSize[];
   variants: ShoeVariant[];
   construction: ShoeConstructionDetails;
-  fit: 'True to size' | 'Runs small' | 'Runs large';
+  /** Fit as saved in Admin › Products (free text); unset when none was entered. */
+  fit?: string;
 }
 
 /**
  * Discriminated union of all available product models.
  */
 export type Product = JerseyProduct | ShoeProduct;
-
-/**
- * Type guard for jersey products.
- */
-export function isJerseyProduct(product: Product): product is JerseyProduct {
-  return product.productType === 'jersey';
-}
-
-/**
- * Type guard for shoe products.
- */
-export function isShoeProduct(product: Product): product is ShoeProduct {
-  return product.productType === 'shoe';
-}
 

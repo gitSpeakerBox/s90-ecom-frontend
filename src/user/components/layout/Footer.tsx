@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useLocale } from '../../context/LocaleContext'
 import { Logo } from '../../../shared/components/Logo/Logo'
+import { WhatsAppIcon } from '../common/WhatsAppIcon'
 import { subscribeToNewsletter } from '../../services/newsletterService'
 import {
   FOOTER_SOCIAL_LINKS,
@@ -30,25 +31,6 @@ const InstagramIcon = ({ size = 18, className = '' }: { size?: number; className
     <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
     <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
     <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-  </svg>
-)
-
-const WhatsAppIcon = ({ size = 18, className = '' }: { size?: number; className?: string }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-    focusable="false"
-  >
-    <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
-    <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
   </svg>
 )
 
@@ -153,6 +135,9 @@ export const Footer = () => {
     )
   }
 
+  // Columns with at least one link (a section without links is not shown).
+  const navSections = [FOOTER_COLLECTIONS, FOOTER_SERVICE].filter((section) => section.links.length > 0)
+
   return (
     <footer
       className="site-footer-container"
@@ -244,7 +229,7 @@ export const Footer = () => {
         <hr className="footer-divider" />
 
         {/* ROW 2: 3 Columns (Brand, Collections, Service) */}
-        <div className="footer-row-main">
+        <div className={`footer-row-main${navSections.length < 2 ? ' footer-row-main--two-col' : ''}`}>
           {/* Column 1 */}
           <div className="footer-col-brand">
             <Logo className="footer-logo" />
@@ -257,41 +242,25 @@ export const Footer = () => {
             </p>
           </div>
 
-          {/* Column 2 */}
-          <div className="footer-col-nav">
-            <h2 className="footer-heading">
-              {FOOTER_COLLECTIONS.titleKey
-                ? t(FOOTER_COLLECTIONS.titleKey, {
-                    defaultValue: FOOTER_COLLECTIONS.title,
-                  })
-                : FOOTER_COLLECTIONS.title}
-            </h2>
-            <ul className="footer-link-list">
-              {FOOTER_COLLECTIONS.links.map((link) => (
-                <li key={link.id} className="footer-link-item">
-                  {renderFooterLink(link)}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Column 3 */}
-          <div className="footer-col-nav">
-            <h2 className="footer-heading">
-              {FOOTER_SERVICE.titleKey
-                ? t(FOOTER_SERVICE.titleKey, {
-                    defaultValue: FOOTER_SERVICE.title,
-                  })
-                : FOOTER_SERVICE.title}
-            </h2>
-            <ul className="footer-link-list">
-              {FOOTER_SERVICE.links.map((link) => (
-                <li key={link.id} className="footer-link-item">
-                  {renderFooterLink(link)}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {/* Columns 2–3: Collections, Service (each only when it has links) */}
+          {navSections.map((section) => (
+            <div key={section.title} className="footer-col-nav">
+              <h2 className="footer-heading">
+                {section.titleKey
+                  ? t(section.titleKey, {
+                      defaultValue: section.title,
+                    })
+                  : section.title}
+              </h2>
+              <ul className="footer-link-list">
+                {section.links.map((link) => (
+                  <li key={link.id} className="footer-link-item">
+                    {renderFooterLink(link)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
         <hr className="footer-divider" />
@@ -305,6 +274,7 @@ export const Footer = () => {
                 })
               : FOOTER_BOTTOM_DATA.copyright}
           </p>
+          {FOOTER_BOTTOM_DATA.legalLinks.length > 0 && (
           <ul className="footer-bottom-legal">
             {FOOTER_BOTTOM_DATA.legalLinks.map((link) => (
               <li key={link.id} className="footer-bottom-legal-item">
@@ -320,6 +290,7 @@ export const Footer = () => {
               </li>
             ))}
           </ul>
+          )}
         </div>
       </div>
     </footer>

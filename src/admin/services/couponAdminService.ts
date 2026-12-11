@@ -1,6 +1,6 @@
 import { apiRequest } from '../../shared/api/client'
 import { formatPrice } from '../../shared/utils/formatters'
-import { ALL_COLLECTION_CONFIGS } from '../../user/data/collections'
+import { ALL_COLLECTION_CONFIGS } from '../../shared/data/collections'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
 import { collectionName } from './collectionAdminService'
 

@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { apiRequest } from '../api/client'
 import { convertCurrency } from './currencyService'
-import { formatPrice } from '../utils/formatters'
 import { BASE_CURRENCY } from '../constants/currency'
 
 /**
@@ -154,10 +153,6 @@ export function feeInCurrency(info: ShippingInfo, displayCurrency: string): numb
 export function feeInBase(info: ShippingInfo): number {
   if (info.status !== 'ok') return 0
   return info.currency === BASE_CURRENCY ? info.fee : Math.round(convertCurrency(info.fee, BASE_CURRENCY, info.currency) * 100) / 100
-}
-
-export function formatShippingFee(info: ShippingInfo, language: string, displayCurrency: string): string {
-  return formatPrice(feeInCurrency(info, displayCurrency), language, displayCurrency, { alreadyConverted: true })
 }
 
 interface QuoteLine {

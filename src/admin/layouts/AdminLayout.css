@@ -18,21 +18,6 @@
   padding: 28px 32px 48px;
 }
 
-.adm-demo-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px dashed #c9a24a;
-  background: #fffaf0;
-  color: #7a5200;
-  font-size: 12px;
-  font-weight: 550;
-  white-space: nowrap;
-}
-
 /* ───────────── Toast ───────────── */
 
 .adm-toast {
@@ -481,9 +466,6 @@
 }
 
 @media (max-width: 640px) {
-  .adm-topbar .adm-demo-pill {
-    display: none;
-  }
 
   .adm-topbar__store span {
     display: none;

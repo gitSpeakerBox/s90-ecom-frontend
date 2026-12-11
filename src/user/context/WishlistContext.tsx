@@ -8,8 +8,15 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { findProductBySlug, productSlugExists } from '../services/productService'
-import { isCatalogLoaded } from '../../shared/data/products'
+import {
+  ensureStorefrontProducts,
+  findProductBySlug,
+  getProductLookupVersion,
+  isStorefrontProductLookupFailed,
+  isStorefrontProductMissing,
+  isStorefrontProductPending,
+  subscribeProductLookups,
+} from '../services/productService'
 import {
   getProductAvailabilityVersion,
   subscribeProductAvailability,
@@ -25,6 +32,12 @@ export interface WishlistContextType {
   toggleWishlist: (slug: string) => void
   clearWishlist: () => void
   removeEntry: (slug: string) => void
+  /** True while saved entries are still being loaded from the server. */
+  isLoading: boolean
+  /** True when some saved entries could not be loaded (offline / server error). */
+  loadFailed: boolean
+  /** Requests the entries that could not be loaded again. */
+  retryLoad: () => void
 }
 
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined)
@@ -50,9 +63,8 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
                 return ''
               })
               .filter(Boolean)
-            // Before the catalog loads from the backend, keep saved slugs;
-            // once loaded, remove entries whose product no longer exists.
-            return isCatalogLoaded() ? slugs.filter((slug) => productSlugExists(slug)) : slugs
+            // Entries whose product no longer exists are removed once the server confirms it.
+            return slugs
           }
         }
       }
@@ -128,9 +140,33 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
     setItems([])
   }, [])
 
+  // Load the saved products by slug (only those not known yet). Entries the
+  // server answers 404 for (deleted, blocked or draft) are removed; entries
+  // that failed to load (offline) are kept and requested again on retry.
+  const [retryNonce, setRetryNonce] = useState(0)
+  const itemsKey = items.join('\n')
+  useEffect(() => {
+    if (!itemsKey) return
+    let cancelled = false
+    void ensureStorefrontProducts(itemsKey.split('\n')).then(() => {
+      if (cancelled) return
+      setItems((prev) => {
+        const kept = prev.filter((slug) => !isStorefrontProductMissing(slug))
+        return kept.length === prev.length ? prev : kept
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [itemsKey, retryNonce])
+  const retryLoad = useCallback(() => setRetryNonce((n) => n + 1), [])
+
   // Hide entries for products the admin has blocked (re-renders on change).
   useSyncExternalStore(subscribeProductAvailability, getProductAvailabilityVersion)
+  useSyncExternalStore(subscribeProductLookups, getProductLookupVersion)
   const visibleItems = items.filter((slug) => Boolean(findProductBySlug(slug)))
+  const isLoading = items.some((slug) => isStorefrontProductPending(slug))
+  const loadFailed = items.some((slug) => isStorefrontProductLookupFailed(slug))
 
   return (
     <WishlistContext.Provider
@@ -143,6 +179,9 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
         toggleWishlist,
         clearWishlist,
         removeEntry,
+        isLoading,
+        loadFailed,
+        retryLoad,
       }}
     >
       {children}

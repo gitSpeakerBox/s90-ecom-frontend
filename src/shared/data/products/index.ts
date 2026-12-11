@@ -5,8 +5,6 @@ import type {
   JerseyProduct,
   ShoeProduct,
   ProductType,
-  JerseyCategory,
-  ShoeCategory,
 } from '../../types/product';
 
 export { jerseyProducts } from './jerseys';
@@ -51,13 +49,6 @@ export function getProductById(id: string): Product | undefined {
 }
 
 /**
- * Retrieve all featured products for hero sections, carousels, or homepage highlights.
- */
-export function getFeaturedProducts(): Product[] {
-  return allProducts.filter((p) => p.isFeatured || p.featured);
-}
-
-/**
  * Filter products by high-level category type ('jersey' | 'shoe').
  */
 export function getProductsByType(type: 'jersey'): JerseyProduct[];
@@ -66,37 +57,6 @@ export function getProductsByType(type: ProductType): Product[] {
   if (type === 'jersey') return allJerseys;
   if (type === 'shoe') return allShoes;
   return [];
-}
-
-/**
- * Filter products by specific jersey or shoe category string.
- */
-export function getProductsByCategory(category: JerseyCategory | ShoeCategory): Product[] {
-  return allProducts.filter(
-    (p) => p.category === category || (p.categories as string[])?.includes(category)
-  );
-}
-
-/**
- * Registers a product created at runtime (e.g. from the Admin Dashboard) into
- * the same in-memory catalog arrays and lookup maps the storefront reads, so it
- * becomes browsable and searchable for the rest of the session. Not persisted.
- */
-export function registerProduct(product: Product): void {
-  if (productMapBySlug.has(product.slug) || productMapById.has(product.id)) {
-    throw new Error(`A product with slug "${product.slug}" or id "${product.id}" already exists.`);
-  }
-  if (product.productType === 'jersey') {
-    allJerseys.push(product);
-  } else {
-    allShoes.push(product);
-  }
-  allProducts.push(product);
-  productMapBySlug.set(product.slug, product);
-  productMapById.set(product.id, product);
-  if (product._id && product._id !== product.id) {
-    productMapById.set(product._id, product);
-  }
 }
 
 type CatalogListener = () => void;
@@ -156,18 +116,6 @@ export function replaceCatalog(products: Product[], options: { loaded?: boolean 
     catalogLoaded = options.loaded;
   }
   notifyCatalog();
-}
-
-/**
- * Moves a product between the jersey and shoe arrays after its type changes
- * in the Admin. The object itself (ID, slug, lookups) stays the same.
- */
-export function moveProductToType(product: Product, type: ProductType): void {
-  const from: Product[] = type === 'jersey' ? allShoes : allJerseys;
-  const to: Product[] = type === 'jersey' ? allJerseys : allShoes;
-  const i = from.indexOf(product);
-  if (i >= 0) from.splice(i, 1);
-  if (!to.includes(product)) to.push(product);
 }
 
 function replaceInArray(list: Product[], existing: Product | undefined, next: Product): void {

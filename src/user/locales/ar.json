@@ -1,6 +1,5 @@
 {
   "topBar": {
-    "shippingAnnouncement": "شحن مجاني لكافة الطلبات التي تتجاوز 250 ر.ق",
     "languageSelection": "اختيار اللغة",
     "countrySelectorAria": "اختيار الدولة: حالياً {{country}}",
     "selectCountry": "اختر دولتك",
@@ -29,7 +28,6 @@
     "customerAccountMenu": "قائمة حساب العميل",
     "accountOptions": "خيارات الحساب",
     "helloGuest": "مرحباً، زائرنا الكريم",
-    "helloUser": "مرحباً، {{name}}",
     "login": "تسجيل الدخول",
     "myOrders": "طلباتي",
     "signOut": "تسجيل الخروج",
@@ -51,56 +49,27 @@
     "language": "اللغة",
     "shipTo": "الشحن إلى",
     "mainNavAria": "التنقل الرئيسي",
-    "mobileNavAria": "قائمة التنقل للهاتف"
+    "mobileNavAria": "قائمة التنقل للهاتف",
+    "profile": "الملف الشخصي"
   },
   "nav": {
     "jerseys": "القمصان",
     "shoes": "الأحذية",
     "collections": "المجموعات",
-    "trackOrder": "تتبع الطلب"
+    "myOrders": "طلباتي"
   },
   "hero": {
-    "jerseysEyebrow": "قمصان كرة القدم",
-    "jerseysTitle": "أكثر\nمن مجرد لعبة",
-    "jerseysDesc": "قمصان أصلية للأندية والمنتخبات الوطنية\nلعشاق كرة القدم الحقيقيين حول العالم.",
-    "jerseysCta": "تسوق القمصان ←",
-    "jerseysTagline": "العالم يلعب معاً",
-    "jerseysAlt": "قميص ريال مدريد الرسمي لكرة القدم",
-    "jerseysSlide2Eyebrow": "أطقم الأندية والمباريات",
-    "jerseysSlide2Title": "ارتدِ\nالشغف",
-    "jerseysSlide2Desc": "صُممت للأبطال. إصدارات المباريات الرسمية\nوأحدث أطقم الأندية للموسم الجديد.",
-    "jerseysSlide2Cta": "استكشف قمصان الأندية ←",
-    "jerseysSlide3Eyebrow": "كلاسيكيات وتراث",
-    "jerseysSlide3Title": "أساطير\nخالدة",
-    "jerseysSlide3Desc": "أطقم كلاسيكية أيقونية تخلد بطولات\nتاريخية لا تُنسى في عالم كرة القدم.",
-    "jerseysSlide3Cta": "تصفح القمصان الكلاسيكية ←",
-    "shoesEyebrow": "تشكيلة الأحذية",
-    "shoesTitle": "أناقة\nمع كل خطوة",
-    "shoesDesc": "نعال مبطنة هندسياً لحركة ديناميكية خفيفة،\nوأناقة تلقائية تدوم طوال اليوم.",
-    "shoesCta": "تسوق الأحذية ←",
-    "shoesTagline": "أحذية فاخرة تواكب نمط الحياة العصري.",
-    "shoesAlt": "حذاء سنيكرز جلدي أبيض أنيق",
-    "shoesSlide2Eyebrow": "فخامة حرفية",
-    "shoesSlide2Title": "صُنعت\nللتميز",
-    "shoesSlide2Desc": "أحذية جلدية رسمية وأحذية لوفر مصنعة يدوياً\nتمنحك راحة فائقة وحضوراً لا يضاهى.",
-    "shoesSlide2Cta": "استكشف الأحذية الرسمية واللوفر ←",
-    "shoesSlide3Eyebrow": "أزياء الشارع العصرية",
-    "shoesSlide3Title": "أداء\nفي كل حركة",
-    "shoesSlide3Cta": "تسوق السنيكرز ←",
-    "shopAllJerseys": "تسوق جميع القمصان ←",
-    "shopAllShoes": "تسوق جميع الأحذية ←",
     "shopNow": "تسوق الآن ←",
     "slideControlsAria": "التحكم في الشرائح",
-    "previousSlide": "الشريحة السابقة",
-    "nextSlide": "الشريحة التالية",
     "goToSlide": "الانتقال إلى الشريحة {{slide}}"
   },
   "landing": {
     "jerseysSection": "تشكيلة قمصان كرة القدم",
     "shoesSection": "تشكيلة الأحذية الفاخرة",
-    "featuredHighlights": "أبرز المختارات المميزة",
     "ourJerseysCollections": "تشكيلات القمصان لدينا",
-    "ourShoesCollections": "تشكيلات الأحذية لدينا"
+    "ourShoesCollections": "تشكيلات الأحذية لدينا",
+    "latestJerseys": "أحدث القمصان",
+    "latestShoes": "أحدث الأحذية"
   },
   "subBanners": {
     "club": "أندية",
@@ -121,7 +90,8 @@
     "classic": "كلاسيك",
     "jerseysCategoryAria": "فئات قمصان كرة القدم",
     "shoesCategoryAria": "فئات الأحذية",
-    "categoryCollections": "مجموعات الفئات"
+    "categoryCollections": "مجموعات الفئات",
+    "pagination": "التنقل بين البانرات"
   },
   "about": {
     "label": "عن S90 SPORT",
@@ -134,22 +104,11 @@
   },
   "footer": {
     "siteFooterAria": "تذييل الموقع",
-    "footerNavAria": "روابط التذييل",
-    "socialMediaAria": "روابط التواصل الاجتماعي",
-    "about": "من نحن",
-    "contactUs": "اتصل بنا",
-    "shipping": "الشحن والتوصيل",
-    "returns": "سياسة الإرجاع",
-    "faqs": "الأسئلة الشائعة",
-    "privacyPolicy": "سياسة الخصوصية",
-    "termsOfService": "شروط الخدمة",
     "privacyPolicyUpper": "سياسة الخصوصية",
     "termsConditionsUpper": "الشروط والأحكام",
     "newsletterTitle": "اشترك في نشرتنا البريدية",
-    "newsletterDesc": "اشترك لتصلك أحدث الإصدارات الحصرية والعروض الترويجية الخاصة بالأعضاء.",
     "newsletterPlaceholder": "أدخل بريدك الإلكتروني هنا",
     "newsletterButton": "اشتراك",
-    "newsletterSuccess": "شكراً لاشتراكك في نشرتنا البريدية!",
     "newsletterErrorEmpty": "يرجى إدخال بريدك الإلكتروني.",
     "newsletterErrorInvalid": "يرجى إدخال عنوان بريد إلكتروني صالح.",
     "newsletterUnavailable": "الاشتراك في النشرة البريدية غير متاح حالياً. يرجى المحاولة لاحقاً.",
@@ -265,7 +224,8 @@
       "urban": "عصري",
       "minimalist": "مينيمال",
       "Track Order": "تتبع الطلب"
-    }
+    },
+    "sort": "الترتيب حسب"
   },
   "productCard": {
     "badge": {
@@ -277,8 +237,7 @@
     },
     "addToWishlist": "إضافة إلى المفضلة",
     "removeFromWishlist": "إزالة من المفضلة",
-    "viewProduct": "عرض {{name}}",
-    "addToCart": "إضافة إلى السلة"
+    "viewProduct": "عرض {{name}}"
   },
   "quickAdd": {
     "addToCart": "إضافة إلى السلة",
@@ -287,31 +246,26 @@
     "selectSize": "اختر المقاس",
     "sizeGuide": "دليل المقاسات",
     "pleaseSelectSize": "يرجى اختيار المقاس",
-    "toastAdded": "تمت الإضافة إلى السلة",
-    "viewCart": "عرض السلة",
     "close": "إغلاق",
     "outOfStock": "غير متوفر"
   },
   "cart": {
-    "title": "عربة التسوق",
     "drawerTitle": "عربة التسوق",
-    "itemCount_one": "({{count}})",
-    "itemCount_other": "({{count}})",
+    "contactQuestion": "هل لديك أي استفسار؟",
+    "contactLink": "تواصل معنا",
+    "contactWhatsappLabel": "تواصل معنا عبر واتساب (يفتح في نافذة جديدة)",
     "emptyTitle": "عربة التسوق فارغة",
     "shopJerseys": "تسوق القمصان",
     "shopShoes": "تسوق الأحذية",
-    "sizeUk": "UK : {{size}}",
     "sizeJersey": "المقاس : {{size}}",
     "decreaseQuantity": "تقليل الكمية",
     "increaseQuantity": "زيادة الكمية",
     "quantity": "الكمية",
-    "remove": "حذف",
     "removeItem": "حذف المنتج",
     "removeConfirmTitle": "إزالة العنصر؟",
     "removeConfirmMessage": "هل أنت متأكد من أنك تريد إزالة هذا العنصر من سلة التسوق الخاصة بك؟",
     "cancel": "إلغاء",
     "confirmRemove": "نعم، إزالة",
-    "freeShippingProgress": "أضف {{amount}} إضافية للحصول على شحن مجاني",
     "freeShippingUnlocked": "لقد حصلت على شحن مجاني",
     "inclusiveOfTaxes": "شامل جميع الضرائب",
     "subtotal": "المجموع الفرعي",
@@ -338,7 +292,6 @@
     "valueTrack": "بدلة رياضية",
     "total": "الإجمالي",
     "checkout": "إتمام الطلب",
-    "viewCart": "عرض العربة",
     "toggleBreakdown": "عرض تفاصيل السعر",
     "valueStadium": "طراز الملعب",
     "quantityShort": "الكمية"
@@ -353,11 +306,7 @@
     "estimatedDeliveryExact_many": "{{date}} ({{count}} يومًا)",
     "estimatedDeliveryExact_other": "{{date}} ({{count}} يوم)",
     "title": "إتمام الطلب",
-    "orderSummary": "ملخص الطلب ({{count}})",
-    "orderSummary_one": "ملخص الطلب ({{count}})",
-    "orderSummary_other": "ملخص الطلب ({{count}})",
     "orderSummaryHeading": "ملخص الطلب",
-    "orderItems": "عناصر الطلب ({{count}})",
     "orderItems_one": "عنصر الطلب ({{count}})",
     "orderItems_other": "عناصر الطلب ({{count}})",
     "promoCode": "كود الخصم",
@@ -365,19 +314,12 @@
     "apply": "تطبيق",
     "remove": "إزالة",
     "couponApplied": "تم تطبيق الكود \"{{code}}\"",
-    "couponInvalid": "كود الخصم غير صالح أو منتهي الصلاحية",
     "couponEmpty": "يرجى إدخال كود الخصم",
     "couponDiscount": "الخصم ({{code}})",
-    "taxes": "الضرائب التقديرية",
-    "taxesIncluded": "مشمولة",
-    "taxesNote": "شامل جميع الضرائب والرسوم",
     "secureCheckout": "دفع آمن 100%",
     "sslEncrypted": "تشفير SSL آمن 256-بت",
-    "settledIn": "يتم الدفع بـ {{currency}} (تقريباً {{amount}})",
     "freeShippingBadge": "شحن سريع ومجاني",
-    "freeShippingUnlockedBadge": "تم فتح الشحن المجاني",
     "placeOrder": "تأكيد الطلب",
-    "continueShopping": "متابعة التسوق",
     "step1Title": "معلومات الاتصال",
     "step2Title": "معلومات التوصيل",
     "step3Title": "الدفع",
@@ -403,7 +345,6 @@
     "encryptionGuarantee": "معاملتك ومعلوماتك الشخصية محمية بتشفير متقدم وفق أعلى معايير الأمان.",
     "orderSuccessTitle": "تم تأكيد طلبك بنجاح!",
     "orderSuccessMessage": "شكراً لطلبك. لقد استلمناه وسنبقيك على اطلاع عبر البريد الإلكتروني.",
-    "orderUnavailable": "الطلب عبر الإنترنت غير متاح حالياً. تم الاحتفاظ بسلة التسوق الخاصة بك.",
     "orderIdLabel": "رقم الطلب",
     "processingPayment": "جاري معالجة الدفع الآمن...",
     "showOrderSummary": "عرض ملخص الطلب",
@@ -452,7 +393,9 @@
       "title": "التوصيل المتوقع",
       "durationRange": "التوصيل خلال {{min}}–{{max}} أيام",
       "durationExact": "التوصيل خلال {{count}} أيام"
-    }
+    },
+    "acceptedPaymentMethods": "طرق الدفع المقبولة",
+    "countryRequired": "الدولة مطلوبة"
   },
   "pagination": {
     "ariaLabel": "تنقل الصفحات",
@@ -463,45 +406,29 @@
   "common": {
     "breadcrumb": "مسار التنقل",
     "bestSellers": "الأكثر مبيعاً",
-    "product": "منتج",
     "products": "منتجات",
-    "filters": "تصفية",
-    "clearAll": "مسح الكل",
-    "noProductsMatch": "لا توجد منتجات تطابق اختياراتك.",
-    "startShopping": "ابدأ التسوق",
     "continueShopping": "متابعة التسوق",
-    "exploreCatalog": "استكشف التشكيلة",
     "exploreJerseys": "استكشف القمصان",
-    "backToHome": "← العودة إلى الرئيسية",
     "returnToHome": "العودة إلى الصفحة الرئيسية",
     "pageNotFound": "الصفحة غير موجودة",
     "pageNotFoundDesc": "الصفحة التي تبحث عنها غير موجودة أو تم نقلها إلى عنوان آخر.",
     "error404": "خطأ 404",
-    "shoppingBag": "حقيبة التسوق",
-    "shoppingBagEmpty": "حقيبة التسوق فارغة حالياً. استكشف قمصان كرة القدم وأحذيتنا المميزة لتبدأ التسوق.",
-    "yourWishlist": "قائمة أمنياتك",
-    "wishlistEmpty": "احتفظ بقمصانك المفضلة وأحذيتك المختارة في مكان واحد منسق.",
-    "trackYourOrder": "تتبع طلبك",
-    "trackOrderDesc": "أدخل رقم التتبع أو معرف الطلب للاطلاع على حالة شحن طردك مباشرة.",
-    "customerCare": "خدمة العملاء",
-    "checkout": "الدفع",
-    "savedItems": "العناصر المحفوظة",
     "authentication": "المصادقة",
     "welcomeBack": "أهلاً بك مجدداً، {{name}}",
-    "signInTo": "تسجيل الدخول إلى S90 SPORT",
     "currentlySignedIn": "أنت مسجل الدخول حالياً في حساب العميل الخاص بك.",
-    "signInPrompt": "تابع سجل طلباتك، وأدر قائمة أمنياتك، واستمتع بتجربة دفع فائقة السرعة.",
-    "enterYourName": "أدخل اسمك (مثال: أحمد)",
     "home": "الرئيسية",
-    "taxIncluded": "شامل الضريبة. التوصيل مجاني.",
-    "selectSize": "اختر المقاس:",
     "addToBag": "أضف إلى الحقيبة ←",
     "freeShippingPerk": "شحن سريع ومجاني لكافة أنحاء قطر",
     "authenticGuaranteed": "أصلي 100% ومضمون",
     "exchangePerk": "استبدال مجاني خلال 14 يوماً",
-    "backToCatalog": "العودة إلى تشكيلة {{catalog}}",
     "productNotFound": "المنتج غير موجود",
-    "productNotFoundDesc": "المنتج الذي تبحث عنه غير متوفر في دليل منتجاتنا."
+    "productNotFoundDesc": "المنتج الذي تبحث عنه غير متوفر في دليل منتجاتنا.",
+    "loadingProducts": "جاري تحميل المنتجات...",
+    "loadingProduct": "جاري تحميل المنتج...",
+    "searching": "جاري البحث...",
+    "searchError": "تعذر البحث في المنتجات",
+    "retry": "إعادة المحاولة",
+    "errorLoadingProduct": "تعذر تحميل المنتج"
   },
   "collections": {
     "headings": {
@@ -510,22 +437,7 @@
     },
     "viewAll": "عرض الكل",
     "viewAllJerseys": "عرض جميع القمصان",
-    "viewAllShoes": "عرض جميع الأحذية",
-    "jerseys": {
-      "club": "قمصان الأندية",
-      "national": "قمصان المنتخبات",
-      "retro": "قمصان كلاسيكية",
-      "kids": "قمصان الأطفال",
-      "newSeason": "الموسم الجديد",
-      "specialEditions": "إصدارات خاصة"
-    },
-    "shoes": {
-      "casual": "أحذية كاجوال",
-      "formal": "أحذية رسمية",
-      "sneakers": "سنيكرز",
-      "loafers": "لوفر",
-      "newArrivals": "وصل حديثاً"
-    }
+    "viewAllShoes": "عرض جميع الأحذية"
   },
   "orders": {
     "loadErrorTitle": "تعذر تحميل طلباتك",
@@ -539,14 +451,12 @@
       "jerseys": "القمصان",
       "shoes": "الأحذية"
     },
-    "orderNumber": "طلب رقم",
     "placedOn": "بتاريخ",
     "total": "الإجمالي",
     "subtotal": "المجموع الفرعي",
     "shipping": "الشحن",
     "freeShipping": "مجاني",
     "viewDetails": "عرض التفاصيل",
-    "backToOrders": "العودة إلى جميع الطلبات",
     "back": "رجوع",
     "detailsTitle": "تفاصيل الطلب",
     "shippingAddress": "عنوان الشحن",
@@ -560,7 +470,6 @@
     "statusFilterAria": "تصفية الطلبات حسب حالة التوصيل",
     "size": "المقاس",
     "quantity": "الكمية",
-    "price": "السعر",
     "progressTrackerAria": "مخطط متابعة تقدم الطلب",
     "status": {
       "all": "الكل",
@@ -571,8 +480,7 @@
       "delivered": "تم التوصيل"
     },
     "timeline": {
-      "title": "الخط الزمني للطلب",
-      "step": "الخطوة {{step}} من 5: {{status}}"
+      "title": "الخط الزمني للطلب"
     },
     "empty": {
       "title": "لم يتم العثور على طلبات",
@@ -607,6 +515,9 @@
   },
   "wishlist": {
     "title": "قائمتي المفضلة",
+    "loading": "جارٍ تحميل قائمتك المفضلة…",
+    "loadError": "تعذّر تحميل قائمتك المفضلة. يرجى التحقق من اتصالك والمحاولة مرة أخرى.",
+    "retry": "حاول مرة أخرى",
     "itemCount_zero": "لا توجد عناصر",
     "itemCount_one": "عنصر واحد",
     "itemCount_two": "عنصران",
@@ -614,9 +525,6 @@
     "itemCount_many": "{{count}} عنصراً",
     "itemCount_other": "{{count}} عنصر",
     "removeFromWishlist": "إزالة من قائمة الرغبات",
-    "removedToast": "تمت الإزالة من قائمة الرغبات",
-    "undo": "تراجع",
-    "undoAria": "التراجع عن إزالة العنصر من قائمة الرغبات",
     "addToCart": "أضف إلى السلة",
     "outOfStock": "نفدت الكمية",
     "emptyTitle": "قائمة رغباتك فارغة",
@@ -625,8 +533,8 @@
     "shopShoes": "تسوق الأحذية"
   },
   "toast": {
-    "cartAdded": "تمت إضافة المنتج إلى السلة بنجاح.",
     "cartRemoved": "تمت إزالة المنتج من السلة.",
+    "quantityUpdated": "تم تحديث الكمية.",
     "cartItemChanged": "لم يعد أحد المنتجات في حقيبتك متاحًا بالخيارات المحددة، لذا تمت إزالته.",
     "wishlistAdded": "تمت إضافة المنتج إلى المفضلة بنجاح.",
     "wishlistRemoved": "تمت إزالة المنتج من المفضلة.",
@@ -636,84 +544,7 @@
     "heading": "استكشف مجموعاتنا",
     "jerseysHeading": "تسوق حسب الأندية",
     "shoesHeading": "تسوق حسب الموديل",
-    "viewCollection": "استكشف المجموعة: {{title}}",
-    "shopNow": "تسوق الآن",
-    "jerseys": {
-      "club": {
-        "title": "قمصان الأندية",
-        "titleLine1": "قمصان",
-        "titleLine2": "الأندية",
-        "desc": "تسوق أطقم الأندية"
-      },
-      "national": {
-        "title": "قمصان المنتخبات",
-        "titleLine1": "قمصان",
-        "titleLine2": "المنتخبات",
-        "desc": "تسوق أطقم المنتخبات"
-      },
-      "retro": {
-        "title": "كلاسيكية وتراثية",
-        "titleLine1": "كلاسيكية",
-        "titleLine2": "وتراثية",
-        "desc": "استكشف أطقم أسطورية"
-      },
-      "special": {
-        "title": "مجموعات خاصة",
-        "titleLine1": "مجموعات",
-        "titleLine2": "خاصة",
-        "desc": "أطقم بإصدارات محدودة"
-      },
-      "kids": {
-        "title": "قمصان الأطفال",
-        "titleLine1": "قمصان",
-        "titleLine2": "الأطفال",
-        "desc": "أطقم الصغار والناشئين"
-      },
-      "training": {
-        "title": "قمصان التدريب",
-        "titleLine1": "قمصان",
-        "titleLine2": "التدريب",
-        "desc": "ملابس الأداء الرياضي"
-      }
-    },
-    "shoes": {
-      "sneakers": {
-        "title": "سنيكرز كاجوال",
-        "titleLine1": "سنيكرز",
-        "titleLine2": "كاجوال",
-        "desc": "تسوق السنيكرز اليومية"
-      },
-      "formal": {
-        "title": "أحذية رسمية",
-        "titleLine1": "أحذية",
-        "titleLine2": "رسمية",
-        "desc": "تسوق الأحذية الرسمية"
-      },
-      "loafers": {
-        "title": "لوفر فاخر",
-        "titleLine1": "لوفر",
-        "titleLine2": "فاخر",
-        "desc": "تسوق أحذية اللوفر"
-      },
-      "casual": {
-        "title": "أحذية كاجوال",
-        "titleLine1": "أحذية",
-        "titleLine2": "كاجوال",
-        "desc": "راحة وأناقة يومية"
-      },
-      "leather": {
-        "title": "كلاسيكيات الجلد",
-        "titleLine1": "كلاسيكيات",
-        "titleLine2": "الجلد",
-        "desc": "أحذية جلدية أصلية فاخرة"
-      },
-      "newArrivals": {
-        "title": "وصل حديثاً",
-        "titleLine1": "وصل",
-        "titleLine2": "حديثاً",
-        "desc": "أحدث التشكيلات الحصرية"
-      }
-    }
+    "viewCollection": "استكشف المجموعة: {{title}}"
   },
   "productDetail": {
     "deliveryEstimate": {
@@ -728,7 +559,6 @@
       "note": "تقدير التوصيل بناءً على الدولة التي اخترتها.",
       "unavailable": "تقدير التوصيل غير متوفر بعد للدولة التي اخترتها."
     },
-    "clickToZoom": "اضغط للتكبير",
     "description": "الوصف",
     "sizingGuide": "دليل المقاسات",
     "sizingChart": "جدول المقاسات",
@@ -795,32 +625,13 @@
     "reviewCount_few": "{{count}} مراجعات",
     "reviewCount_many": "{{count}} مراجعة",
     "reviewCount_other": "{{count}} مراجعة",
-    "reviewsSummary": "تقييم 4.9 من 5 استناداً إلى أكثر من 140 تقييم موثق من العملاء. جودة تصنيع فائقة وقماش مسامي ومقاس مطابق للأصلي.",
     "comparison": {
       "title": "اختر نوع قميصك",
       "subtitle": "نفس التصميم. تجربتان مختلفتان.",
       "stadiumLabel": "نسخة المشجعين (ستاديوم)",
       "authenticLabel": "نسخة اللاعبين (أوثنتيك)",
-      "stadiumBadge": "نسخة المشجعين",
-      "authenticBadge": "النسخة الرسمية للمباريات",
-      "clickToZoom": "اضغط على الصورة للتكبير",
       "stadiumSummary": "تتميز بقماش أسمك قليلاً وقصة مريحة بقصة عادية، مما يجعلها مناسبة للبس اليومي وأيام المباريات. الخيار المثالي للمشجعين اللي يفضلون الستايل الكلاسيكي لتيشيرتات كرة القدم مع الراحة في اللبس.",
-      "authenticSummary": "تتميز بنفس تصميم التيشيرت اللي يلبسونه اللاعبين داخل الملعب، مع قماش رياضي خفيف وقصة رياضية أقرب للجسم. مصممة لتمنحك مظهراً انسيابياً وحرية أكبر في الحركة.",
-      "fitTitle": "المقاس والقصّة",
-      "stadiumFit": "قصّة قياسية مريحة مصممة لارتداء يومي غير مقيد وسهولة الحركة والارتداء كطبقات.",
-      "authenticFit": "قصّة رياضية ضيقة ومحددة للجسم مخصصة للأداء الاحترافي للرياضيين لتقليل الاحتكاك ومقاومة الهواء.",
-      "fabricTitle": "النسيج والتهوية",
-      "stadiumFabric": "بوليستر متين مزدوج الحياكة عالي الجودة مع تقنية امتصاص العرق للحفاظ على الجفاف والراحة.",
-      "authenticFabric": "نسيج شبكي خفيف للغاية بفتحات تهوية ليزرية دقيقة لتدفق هواء أقصى وتبريد فوري أثناء اللعب.",
-      "crestTitle": "شعار النادي والعلامة التجارية",
-      "stadiumCrest": "شعار النادي وعلامات الشركات محاكة ومطرزة بخيوط كلاسيكية متينة لتحمل الاستخدام والغسيل المتكرر.",
-      "authenticCrest": "شعار سيليكوني أو TPU خفيف الوزن مضغوط حرارياً بدون خياطة لتفادي أي ثقل أو احتكاك مباشر بالجلد.",
-      "constructionTitle": "التشطيب والتفاصيل الدقيقة",
-      "stadiumConstruction": "حواف مخيطة تقليدية ودرزات مريحة معززة لتحمل الغسيل الآلي اليومي والاستخدام الطويل.",
-      "authenticConstruction": "درزات مسطحة ملحومة حرارياً، حافة سفلية منحنية ممتدة للخلف، وعلامة الأصالة الرسمية المرقمة على الحافة.",
-      "intendedUseTitle": "الاستخدام الأمثل",
-      "stadiumIntendedUse": "مثالي للمشجعين في المدرجات، والمناسبات اليومية، وأزياء الشارع الرياضية المريحة.",
-      "authenticIntendedUse": "مخصص للمباريات التنافسية، والتمارين المكثفة، وعشاق اقتناء الأطقم الرياضية بمواصفات الملعب الدقيقة."
+      "authenticSummary": "تتميز بنفس تصميم التيشيرت اللي يلبسونه اللاعبين داخل الملعب، مع قماش رياضي خفيف وقصة رياضية أقرب للجسم. مصممة لتمنحك مظهراً انسيابياً وحرية أكبر في الحركة."
     },
     "badgePicker": {
       "selected": "محددة",
@@ -870,8 +681,6 @@
     "loginLink": "تسجيل الدخول",
     "verifyBtn": "تحقق",
     "otpVerified": "تم التحقق بنجاح! يرجى تعيين كلمة المرور الجديدة.",
-    "registerNow": "إنشاء حساب جديد",
-    "loginNow": "تسجيل الدخول",
     "verifying": "جاري التحقق...",
     "signingIn": "جاري تسجيل الدخول...",
     "creatingAccount": "جاري إنشاء الحساب...",
@@ -893,6 +702,7 @@
         "CSRF_TOKEN_INVALID": "تعذر التحقق من جلستك. يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى.",
         "ORIGIN_NOT_ALLOWED": "تم حظر هذا الطلب لأسباب أمنية. يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى.",
         "methodUnavailable": "طريقة تسجيل الدخول هذه غير متاحة بعد. يرجى استخدام البريد الإلكتروني وكلمة المرور.",
+        "passwordResetUnavailable": "إعادة تعيين كلمة المرور غير متاحة عبر الإنترنت حاليًا. يرجى التواصل مع خدمة عملاء S90 SPORT لاستعادة حسابك.",
         "unknown": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
         "FIREBASE_TOKEN_INVALID": "تعذّر التحقق من تسجيل الدخول. يرجى المحاولة مرة أخرى.",
         "FIREBASE_NOT_CONFIGURED": "تسجيل الدخول عبر Google ورقم الهاتف غير متاح حاليًا. يرجى تسجيل الدخول بالبريد الإلكتروني.",
@@ -982,13 +792,107 @@
     "onAllJerseys": "على جميع القمصان",
     "onAllShoes": "على جميع الأحذية",
     "onCategory": "على {{category}}",
-    "discountLabel": "خصم {{value}}",
     "onAllJerseysAndShoes": "على جميع القمصان والأحذية",
     "minOrder": "الحد الأدنى للطلب {{amount}}",
     "anyOrder": "على أي طلب",
     "sectionLabel": "عروض القسائم",
     "announce": {
       "off": "خصم {{value}}"
+    }
+  },
+  "profile": {
+    "title": "حسابي",
+    "loading": "جارٍ تحميل حسابك…",
+    "loadError": "تعذّر تحميل حسابك.",
+    "retry": "إعادة المحاولة",
+    "notAvailable": "غير متوفر",
+    "notAdded": "غير مُضاف",
+    "saving": "جارٍ الحفظ…",
+    "cancel": "إلغاء",
+    "nav": {
+      "label": "الحساب",
+      "overview": "نظرة عامة على الحساب",
+      "personal": "المعلومات الشخصية",
+      "security": "الأمان",
+      "support": "المساعدة والدعم"
+    },
+    "fields": {
+      "fullName": "الاسم الكامل",
+      "firstName": "الاسم الأول",
+      "lastName": "اسم العائلة",
+      "email": "البريد الإلكتروني",
+      "phone": "رقم الهاتف",
+      "dialCode": "رمز الدولة",
+      "memberSince": "تاريخ إنشاء الحساب"
+    },
+    "overview": {
+      "description": "تفاصيل حسابك في لمحة.",
+      "memberSince": "عضو منذ {{date}}",
+      "memberSinceUnknown": "عضو منذ: غير متوفر",
+      "editProfile": "تعديل الملف الشخصي",
+      "detailsTitle": "تفاصيل الحساب",
+      "verified": "تم التحقق",
+      "notVerified": "لم يتم التحقق",
+      "securityHint": "كلمة المرور وتسجيل الدخول",
+      "supportHint": "واتساب والبريد الإلكتروني"
+    },
+    "personal": {
+      "description": "حافظ على تحديث اسمك وبيانات التواصل الخاصة بك.",
+      "emailHint": "لتغيير بريدك الإلكتروني، تواصل مع خدمة العملاء.",
+      "phoneHint": "يجب التحقق من رقم الهاتف الجديد مرة أخرى.",
+      "save": "حفظ التغييرات",
+      "saved": "تم حفظ بياناتك.",
+      "noChanges": "لا توجد تغييرات لحفظها."
+    },
+    "security": {
+      "description": "تحكّم في طريقة تسجيل الدخول إلى حسابك.",
+      "methodsTitle": "طرق تسجيل الدخول",
+      "methods": {
+        "email": "البريد الإلكتروني وكلمة المرور",
+        "google": "Google",
+        "phone": "رمز التحقق عبر الهاتف"
+      },
+      "passwordTitle": "تغيير كلمة المرور",
+      "current": "كلمة المرور الحالية",
+      "new": "كلمة المرور الجديدة",
+      "confirm": "تأكيد كلمة المرور الجديدة",
+      "rules": "8 أحرف على الأقل، وتتضمن حرفاً ورقماً.",
+      "submit": "تحديث كلمة المرور",
+      "changed": "تم تغيير كلمة المرور.",
+      "forgot": "نسيت كلمة المرور الحالية؟",
+      "showPassword": "إظهار كلمة المرور",
+      "hidePassword": "إخفاء كلمة المرور",
+      "googleOnly": "تسجّل الدخول باستخدام Google، لذلك لا توجد كلمة مرور لحساب S90 SPORT لتغييرها. يمكنك إدارة كلمة المرور من حسابك في Google.",
+      "phoneOnly": "تسجّل الدخول برمز تحقق يُرسل إلى هاتفك، لذلك لا توجد كلمة مرور لتغييرها.",
+      "errors": {
+        "currentRequired": "أدخل كلمة المرور الحالية",
+        "currentInvalid": "كلمة المرور الحالية غير صحيحة",
+        "sameAsCurrent": "اختر كلمة مرور مختلفة عن كلمة المرور الحالية",
+        "tooLong": "يجب ألا تتجاوز كلمة المرور 128 حرفاً"
+      }
+    },
+    "support": {
+      "description": "لديك سؤال عن طلب أو عن حسابك؟ فريقنا جاهز لمساعدتك.",
+      "whatsapp": "واتساب",
+      "whatsappHint": "تحدّث مع فريقنا",
+      "whatsappAria": "تواصل معنا عبر واتساب (يُفتح في علامة تبويب جديدة)",
+      "email": "البريد الإلكتروني",
+      "emailHint": "راسل فريق الدعم"
+    },
+    "unavailable": {
+      "details": "بعض تفاصيل الحساب (تاريخ الإنشاء وحالة التحقق) غير متوفرة حالياً.",
+      "edit": "تعديل بياناتك عبر الموقع غير متاح حالياً.",
+      "password": "تغيير كلمة المرور عبر الموقع غير متاح حالياً."
+    },
+    "errors": {
+      "nameTooLong": "يجب ألا يتجاوز 80 حرفاً"
+    }
+  },
+  "catalog": {
+    "filterGroup": {
+      "size": "اختر المقاس",
+      "fit": "القَصّة",
+      "material": "الخامة"
     }
   }
 }

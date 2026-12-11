@@ -1,5 +1,5 @@
 import type { Product } from '../types/product'
-import { JERSEY_OPTION_PRICES, type JerseyAddOn, type JerseyVersion } from '../../user/constants/jerseyOptions'
+import { JERSEY_OPTION_PRICES, type JerseyAddOn } from '../constants/jerseyOptions'
 
 /**
  * Per-product purchase options set in Admin › Products (stored in MongoDB),
@@ -66,16 +66,6 @@ export function authenticOptionFor(product: Product): { price: number } | null {
   return product.authenticEnabled ? { price: product.authenticPrice ?? 0 } : null
 }
 
-/**
- * The version selected by default: Stadium when offered, else Authentic when
- * offered, else none (a jersey without version options sells at its price).
- */
-export function defaultVersionFor(product: Product): JerseyVersion | null {
-  if (product.productType !== 'jersey') return null
-  if (stadiumOffered(product)) return 'stadium'
-  return authenticOptionFor(product) ? 'authentic' : null
-}
-
 /** Name & number price saved for the product (Admin › Products). */
 export function nameNumberPriceFor(product: Product): number {
   if (product.productType !== 'jersey') return 0
@@ -83,38 +73,4 @@ export function nameNumberPriceFor(product: Product): number {
   // price only applies to products without the setting (not from the API).
   if (product.nameNumberPrice !== undefined) return product.nameNumberPrice
   return JERSEY_OPTION_PRICES.personalisation
-}
-
-/** What the customer chose for one jersey (no prices: they are derived from the product). */
-export interface JerseySelection {
-  version?: JerseyVersion
-  addOn?: JerseyAddOn
-  /** True when a name or number is printed. */
-  personalised?: boolean
-}
-
-/**
- * Price of one item with the chosen options, from the product's stored settings.
- * Returns null when a chosen option is not offered (any more).
- */
-export function itemPriceFor(product: Product, selection: JerseySelection, extraBadgesTotal = 0): number | null {
-  let price = product.price
-  if (product.productType !== 'jersey') return selection.version || selection.addOn || selection.personalised ? null : price
-  const version = selection.version ?? defaultVersionFor(product)
-  if (version === 'stadium' && !stadiumOffered(product)) return null
-  if (version === 'authentic') {
-    const authentic = authenticOptionFor(product)
-    if (!authentic) return null
-    price += authentic.price
-  }
-  if (selection.addOn) {
-    const addOn = addOnOptionsFor(product).find((o) => o.id === selection.addOn)
-    if (!addOn) return null
-    price += addOn.price
-  }
-  if (selection.personalised) {
-    if (!allowsNameNumber(product)) return null
-    price += nameNumberPriceFor(product)
-  }
-  return Math.round((price + extraBadgesTotal) * 100) / 100
 }

@@ -7,6 +7,7 @@ import { useCart, type CartItem as CartItemType } from '../../context/CartContex
 import { findProductBySlug, getLocalizedProduct } from '../../services/productService'
 import { formatPrice } from '../../../shared/utils/formatters'
 import { badgeDisplayName, selectableBadgesFor } from '../../../shared/services/badgeService'
+import { ProductImage } from '../../../shared/components/ProductImage/ProductImage'
 import './CartItem.css'
 
 interface RemoveItemModalProps {
@@ -108,6 +109,8 @@ const RemoveItemModal: React.FC<RemoveItemModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        // Escape cancels this confirmation only, not the cart drawer behind it.
+        e.stopPropagation()
         handleClose()
         return
       }
@@ -134,9 +137,10 @@ const RemoveItemModal: React.FC<RemoveItemModalProps> = ({
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
+    // Capture phase: runs before the cart drawer's own Escape handler.
+    window.addEventListener('keydown', handleKeyDown, true)
     return () => {
-      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [isActive, handleClose])
 
@@ -191,13 +195,12 @@ const RemoveItemModal: React.FC<RemoveItemModalProps> = ({
 
         {item && item.name && (
           <div className="remove-item-preview">
-            {item.image && (
-              <img
-                src={item.image}
-                alt={item.name}
-                className="remove-item-thumb"
-              />
-            )}
+            <ProductImage
+              src={item.image}
+              alt={item.name}
+              className="remove-item-thumb"
+              iconSize={18}
+            />
             <div className="remove-item-preview-details">
               <span className="remove-item-preview-name">{item.name}</span>
               <div className="remove-item-preview-meta">
@@ -240,6 +243,8 @@ export interface CartItemProps {
   /** `summary`: checkout Order Summary line (all choices on one line, small quantity stepper). */
   variant?: 'page' | 'compact' | 'summary'
   onNavigate?: () => void
+  /** Called after the customer removed the cart's last line (the cart drawer closes). */
+  onCartEmptied?: () => void
   /** Cart drawer: size and each chosen option on its own labelled row. */
   detailed?: boolean
 }
@@ -288,10 +293,11 @@ export const CartItem: React.FC<CartItemProps> = ({
   item,
   variant = 'page',
   onNavigate,
+  onCartEmptied,
   detailed = false,
 }) => {
   const { t, language, currency } = useLocale()
-  const { updateQuantity, removeFromCart } = useCart()
+  const { items: cartLines, updateQuantity, removeFromCart } = useCart()
 
   const rawProduct = findProductBySlug(item.productSlug)
   const localizedProduct = rawProduct ? getLocalizedProduct(rawProduct, language) : null
@@ -301,10 +307,8 @@ export const CartItem: React.FC<CartItemProps> = ({
     (rawProduct as { _type?: string } | undefined)?._type === 'shoeProduct' ||
     (typeof item.size === 'number' && item.size >= 35)
 
-  const fallbackImage = isShoe
-    ? '/images/products/shoes/shoes1.png'
-    : '/images/hero-jerseys-1.png'
-  const displayImage = item.image || rawProduct?.images?.[0] || fallbackImage
+  // The line's own image, else its product's; none shows the neutral placeholder.
+  const displayImage = item.image || rawProduct?.images?.[0] || ''
 
   const displayName = localizedProduct?.name || item.name || item.productSlug
 
@@ -397,7 +401,9 @@ export const CartItem: React.FC<CartItemProps> = ({
 
   const handleConfirmRemove = () => {
     setIsRemoveModalOpen(false)
+    const wasLastLine = cartLines.length === 1
     removeFromCart(item.productSlug, item.size, item.options)
+    if (wasLastLine) onCartEmptied?.()
   }
 
   const formattedPrice = formatPrice(
@@ -421,7 +427,7 @@ export const CartItem: React.FC<CartItemProps> = ({
     return (
       <div className="cart-summary-line" role="listitem">
         <Link to={`/product/${item.productSlug}`} className="cart-summary-line__thumb" aria-label={displayName}>
-          <img src={displayImage} alt="" loading="lazy" />
+          <ProductImage src={displayImage} alt="" loading="lazy" iconSize={18} />
         </Link>
         <div className="cart-summary-line__info">
           <div className="cart-summary-line__head">
@@ -493,11 +499,12 @@ export const CartItem: React.FC<CartItemProps> = ({
         onClick={onNavigate}
         aria-label={displayName}
       >
-        <img
+        <ProductImage
           src={displayImage}
           alt={displayName}
           className="cart-item-thumb-img"
           loading="lazy"
+          iconSize={28}
         />
       </Link>
 

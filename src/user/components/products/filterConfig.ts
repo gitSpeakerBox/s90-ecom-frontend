@@ -31,21 +31,6 @@ export const SORT_OPTIONS: FilterOption[] = [
   { label: 'Price: High to Low', value: 'price-desc' },
 ]
 
-export const COLOR_SWATCH_MAP: Record<string, string> = {
-  white: '#ffffff',
-  black: '#111111',
-  navy: '#0f2942',
-  blue: '#2563eb',
-  red: '#dc2626',
-  pink: '#f472b6',
-  yellow: '#eab308',
-  gray: '#6b7280',
-  grey: '#6b7280',
-  brown: '#6f4e37',
-  tan: '#d2b48c',
-  beige: '#d9cdb8',
-}
-
 export const JERSEY_FILTER_CONFIG: FilterSectionConfig[] = [
   {
     id: 'team',

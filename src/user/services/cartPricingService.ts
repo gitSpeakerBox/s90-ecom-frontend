@@ -1,5 +1,5 @@
 import { apiRequest } from '../../shared/api/client'
-import type { JerseyAddOn, JerseyVersion } from '../constants/jerseyOptions'
+import type { JerseyAddOn, JerseyVersion } from '../../shared/constants/jerseyOptions'
 
 /**
  * Server-side cart pricing (`POST /api/checkout/quote`).

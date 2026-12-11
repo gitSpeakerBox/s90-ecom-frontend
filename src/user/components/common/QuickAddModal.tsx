@@ -7,7 +7,11 @@ import { useCartDrawer } from '../../context/CartDrawerContext'
 import { getLocalizedProduct } from '../../services/productService'
 import { formatPrice } from '../../../shared/utils/formatters'
 import type { Product } from '../../../shared/types/product'
-import { defaultVersionFor, itemPriceFor } from '../../../shared/services/productOptions'
+import { ProductImage } from '../../../shared/components/ProductImage/ProductImage'
+import { BadgeSelector } from '../products/BadgeSelector'
+import { buildCartPayload, productKindOf } from '../products/options/productSelection.model'
+import { useProductSelection } from '../products/options/useProductSelection'
+import { ProductAddOns, ProductPersonalisation, ProductStyleOptions } from '../products/options/ProductOptionControls'
 import './QuickAddModal.css'
 
 interface QuickAddModalDialogProps {
@@ -42,6 +46,17 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
 
   const localizedProduct = getLocalizedProduct(product, language)
 
+  // The options the Admin enabled for this jersey (version, badges, name & number,
+  // Shorts / Track), priced like the product page (shared selection and cart line).
+  const selection = useProductSelection(product)
+  const { style, badges, personalisation, addOns } = selection
+  // Version buttons only when Authentic is offered: a Stadium-only jersey has nothing to choose.
+  const showStyle = selection.isJersey && style.authenticAvailable
+  const showBadges = selection.isJersey && badges.selectable.length > 0
+  const showPersonalisation = selection.isJersey && personalisation.available
+  const showAddOns = selection.isJersey && addOns.options.length > 0
+  const hasOptions = showStyle || showBadges || showPersonalisation || showAddOns
+
   const sizesList = useMemo(() => {
     const rawSizes =
       product.availableSizes && product.availableSizes.length > 0
@@ -74,12 +89,8 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
 
   const hasSizes = sizesList.length > 0
 
-  const isShoe =
-    product.productType === 'shoe' || (product as any)._type === 'shoeProduct'
-  const fallbackImage = isShoe
-    ? '/images/products/shoes/shoes1.png'
-    : '/images/hero-jerseys-1.png'
-  const displayImage = product.images?.[0] || fallbackImage
+  // The product's own photo; none (or a broken one) shows the neutral placeholder.
+  const displayImage = product.images?.[0]
 
   const brandLine = (() => {
     if (product.productType === 'shoe') {
@@ -98,34 +109,43 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
     ? formatPrice(product.originalPrice, language, currency)
     : null
 
+  const shakeSubmit = () => {
+    setShake(true)
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current)
+    shakeTimerRef.current = setTimeout(() => {
+      setShake(false)
+    }, 400)
+  }
+
   const handleAddToCart = () => {
     if (hasSizes && !selectedSize) {
       setError(
         t('quickAdd.pleaseSelectSize', { defaultValue: 'Please select a size' })
       )
-      setShake(true)
-      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current)
-      shakeTimerRef.current = setTimeout(() => {
-        setShake(false)
-      }, 400)
+      shakeSubmit()
+      return
+    }
+
+    // Name & number ticked: a name or a number is required (notice shown in the box).
+    if (!selection.checkPersonalisation()) {
+      shakeSubmit()
       return
     }
 
     setIsSuccess(true)
     setError(null)
 
-    // Quick Add uses the default version (Stadium, or Authentic for a jersey sold only as Authentic), no add-ons.
-    const version = defaultVersionFor(product)
+    // Same cart line as the product page: the chosen options without prices
+    // (the server re-prices it), the option notes, and the displayed total.
     addToCart({
-      productSlug: product.slug,
-      ...(product.id ? { productId: product.id } : {}),
-      ...(version ? { selection: { version } } : {}),
-      ...(version === 'authentic' ? { options: ['Authentic Player Fit'] } : {}),
-      size: selectedSize ?? undefined,
-      quantity: 1,
-      price: itemPriceFor(product, version ? { version } : {}) ?? product.price,
-      name: localizedProduct.name,
-      image: displayImage,
+      ...buildCartPayload({
+        rawProduct: product,
+        product: localizedProduct,
+        kind: productKindOf(product),
+        selection: selection.selectionWithSize(selectedSize),
+        price: selection.totalPrice,
+        image: displayImage,
+      }),
       brandOrTeam: brandLine || undefined,
     })
 
@@ -160,11 +180,12 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
         {/* Product Header Row */}
         <div className="quick-add-product-row">
           <div className="quick-add-image-box">
-            <img
+            <ProductImage
               src={displayImage}
               alt={localizedProduct.name}
               className="quick-add-image"
               loading="eager"
+              iconSize={28}
             />
           </div>
           <div className="quick-add-info">
@@ -182,6 +203,25 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Jersey options the Admin enabled (none shown for other products) */}
+        {(showStyle || showBadges || showPersonalisation) && (
+          <div className="quick-add-options">
+            {showStyle && <ProductStyleOptions style={style} />}
+            {showBadges && (
+              <BadgeSelector
+                badges={badges.selectable}
+                selectedIds={badges.selectedIds}
+                onToggle={badges.toggle}
+                language={language}
+                currency={currency}
+                t={t}
+                allowPreview={false}
+              />
+            )}
+            {showPersonalisation && <ProductPersonalisation personalisation={personalisation} />}
+          </div>
+        )}
 
         {/* Sizes Section (hidden if product has no sizes) */}
         {hasSizes && (
@@ -254,6 +294,21 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
           >
             {error}
           </p>
+        )}
+
+        {/* Shorts / Track add-ons (one per item) */}
+        {showAddOns && (
+          <div className="quick-add-options">
+            <ProductAddOns addOns={addOns} />
+          </div>
+        )}
+
+        {/* Total with the chosen options (only when there are options to choose) */}
+        {hasOptions && (
+          <div className="quick-add-total-row">
+            <span className="quick-add-total-label">{t('productDetail.total')}</span>
+            <span className="quick-add-total-amount">{selection.formattedTotalPrice}</span>
+          </div>
         )}
 
         {/* 48px Full-width Dark Submit Button */}
@@ -408,6 +463,7 @@ export const QuickAddModal: React.FC = () => {
 
       {/* Modal Dialog Card */}
       <QuickAddModalDialog
+        key={quickAddProduct.id || quickAddProduct.slug}
         product={quickAddProduct}
         onClose={handleClose}
         modalRef={modalRef}

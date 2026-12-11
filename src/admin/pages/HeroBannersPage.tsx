@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { GalleryHorizontalEnd, ImagePlus, Pencil, Plus, Trash, Upload } from 'lucide-react'
+import { Crop, GalleryHorizontalEnd, ImagePlus, Pencil, Plus, Trash, Upload } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
 import { Dialog } from '../components/Dialog'
@@ -29,6 +29,9 @@ import {
   validateHeroBanner,
 } from '../services/bannerAdminService'
 import type { HeroBannerInput, HeroBannerView } from '../services/bannerAdminService'
+import { ImageCropper } from '../components/ImageCropper/ImageCropper'
+import type { CropResult } from '../components/ImageCropper/ImageCropper'
+import type { CropState } from '../components/ImageCropper/cropGeometry'
 import './HeroBannersPage.css'
 
 export function HeroBannersPage() {
@@ -200,14 +203,42 @@ export function HeroBannersPage() {
 const HERO_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const HERO_IMAGE_MAX_BYTES = 2 * 1024 * 1024
 
+/**
+ * Storefront hero box (HeroSlider): full width × clamp(560px, 80vh, 860px) on
+ * desktop, which is about 2.2 : 1 on common screens (1280×720 → 1280×576,
+ * 1366×768 → 1366×614, 1920×1080 → 1920×860). Banner images are cropped to
+ * that shape so desktop shows the chosen composition.
+ */
+const HERO_CROP_ASPECT = 11 / 5
+/** Phones (< 768px): full width × clamp(480px, 75svh, 640px), e.g. 390 × 633; the image is centred. */
+const HERO_PHONE_ASPECT = 390 / 633
+/** Cropped images are stored at most this wide (never enlarged). */
+const HERO_OUTPUT_WIDTH = 2200
+/** Below this crop width the image may look soft on large screens. */
+const HERO_LOW_RESOLUTION_WIDTH = 1600
+
+/** Image being cropped: a chosen file (object URL) or the saved Cloudinary image. */
+interface CropSource {
+  url: string
+  remote: boolean
+  initial: CropState | null
+}
+
 /** Add / Edit Hero Banner form: Banner Type (+ Home Placement), Categories, banner text (EN/AR), Banner Image. The headline is the category's name. */
 function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: () => void }) {
   const { commit } = useAdminData()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const previewUrl = useRef<string | null>(null)
+  /** The original of the applied crop (so "Adjust crop" starts from the full photo, not the crop). */
+  const original = useRef<CropSource | null>(null)
+  /** A newly chosen file waiting in the crop editor. */
+  const pendingUrl = useRef<string | null>(null)
+  const [cropping, setCropping] = useState<CropSource | null>(null)
   useEffect(() => () => {
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+    if (pendingUrl.current) URL.revokeObjectURL(pendingUrl.current)
+    if (original.current && !original.current.remote) URL.revokeObjectURL(original.current.url)
   }, [])
   const [values, setValues] = useState<HeroBannerInput>(() =>
     row ? heroBannerValues(row) : { type: '', homePlacement: '', text: '', textAr: '', category: '', image: '' }
@@ -237,17 +268,53 @@ function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: (
       setErrors((er) => ({ ...er, image: 'Image must be 2 MB or smaller.' }))
       return
     }
-    // Uploaded to Cloudinary by the backend when the form is saved.
-    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
-    previewUrl.current = URL.createObjectURL(file)
-    setValues((v) => ({ ...v, image: previewUrl.current ?? '', imageFile: file }))
+    // Cropped first (Apply Crop); the cropped file is uploaded to Cloudinary when the form is saved.
+    if (pendingUrl.current) URL.revokeObjectURL(pendingUrl.current)
+    pendingUrl.current = URL.createObjectURL(file)
+    setCropping({ url: pendingUrl.current, remote: false, initial: null })
     setErrors((er) => ({ ...er, image: undefined }))
+  }
+
+  /** Re-opens the editor: on the original of the last crop, else on the saved image. */
+  const adjustCrop = () => {
+    if (original.current) setCropping(original.current)
+    else if (/^https:\/\//i.test(values.image)) setCropping({ url: values.image, remote: true, initial: null })
+    setErrors((er) => ({ ...er, image: undefined }))
+  }
+
+  const applyCrop = (result: CropResult) => {
+    const source = cropping
+    if (!source) return
+    // The cropped file replaces the preview and is what gets uploaded.
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+    previewUrl.current = result.url
+    if (original.current && !original.current.remote && original.current.url !== source.url) {
+      URL.revokeObjectURL(original.current.url)
+    }
+    original.current = { url: source.url, remote: source.remote, initial: result.state }
+    if (pendingUrl.current === source.url) pendingUrl.current = null
+    setValues((v) => ({ ...v, image: result.url, imageFile: result.file }))
+    setErrors((er) => ({ ...er, image: undefined }))
+    setCropping(null)
+  }
+
+  /** Leaves the image as it was before the editor opened. */
+  const cancelCrop = () => {
+    if (pendingUrl.current && cropping?.url === pendingUrl.current) {
+      URL.revokeObjectURL(pendingUrl.current)
+      pendingUrl.current = null
+    }
+    setCropping(null)
   }
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (saving) return
     setSaveError(null)
+    if (cropping) {
+      setErrors((er) => ({ ...er, image: 'Apply or cancel the crop before saving.' }))
+      return
+    }
     const errs = validateHeroBanner(values)
     setErrors(errs)
     const firstInvalid = (['type', 'homePlacement', 'category', 'text', 'textAr', 'image'] as const).find((k) => errs[k])
@@ -411,27 +478,61 @@ function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: (
           <span className="adm-label" id="hero-image-label">
             Banner Image {required}
           </span>
-          <div className="adm-hero-image-preview">
-            {values.image ? (
-              <img src={values.image} alt="Selected banner image preview" />
-            ) : (
-              <ImagePlus size={24} aria-hidden="true" />
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <label className="adm-btn adm-btn--sm">
-              <Upload size={14} aria-hidden="true" /> {values.image ? 'Replace image' : 'Choose image'}
-              <input
-                type="file"
-                name="image"
-                accept={HERO_IMAGE_TYPES.join(',')}
-                onChange={onImage}
-                className="adm-sr-only"
-                aria-labelledby="hero-image-label"
+          {cropping ? (
+            <>
+              <ImageCropper
+                key={cropping.url}
+                src={cropping.url}
+                remote={cropping.remote}
+                initial={cropping.initial}
+                aspect={HERO_CROP_ASPECT}
+                outputMaxWidth={HERO_OUTPUT_WIDTH}
+                lowResolutionWidth={HERO_LOW_RESOLUTION_WIDTH}
+                maxBytes={HERO_IMAGE_MAX_BYTES}
+                fileBaseName="hero-banner"
+                guide={{ label: 'Phone view', aspect: HERO_PHONE_ASPECT }}
+                previews={[
+                  { label: 'Desktop', aspect: HERO_CROP_ASPECT, heroOverlay: 'desktop' },
+                  { label: 'Phone', aspect: HERO_PHONE_ASPECT, heroOverlay: 'mobile' },
+                ]}
+                onApply={applyCrop}
+                onCancel={cancelCrop}
               />
-            </label>
-            <span className="adm-hint">PNG, JPG or WebP, up to 2 MB. Stored in Cloudinary when you save.</span>
-          </div>
+              <span className="adm-hint">
+                Drag to position, zoom to frame the subject. The whole crop shows on desktop; phones show the dashed centre area.
+                The banner text sits on the dark side (left in English, right in Arabic).
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="adm-hero-image-preview">
+                {values.image ? (
+                  <img src={values.image} alt="Selected banner image preview" />
+                ) : (
+                  <ImagePlus size={24} aria-hidden="true" />
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <label className="adm-btn adm-btn--sm">
+                  <Upload size={14} aria-hidden="true" /> {values.image ? 'Replace image' : 'Choose image'}
+                  <input
+                    type="file"
+                    name="image"
+                    accept={HERO_IMAGE_TYPES.join(',')}
+                    onChange={onImage}
+                    className="adm-sr-only"
+                    aria-labelledby="hero-image-label"
+                  />
+                </label>
+                {values.image && (
+                  <button type="button" className="adm-btn adm-btn--sm" onClick={adjustCrop}>
+                    <Crop size={14} aria-hidden="true" /> Adjust crop
+                  </button>
+                )}
+                <span className="adm-hint">PNG, JPG or WebP, up to 2 MB. You crop it before saving; stored in Cloudinary when you save.</span>
+              </div>
+            </>
+          )}
           {fieldError('image')}
         </div>
       </div>

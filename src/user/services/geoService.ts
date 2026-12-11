@@ -113,10 +113,14 @@ async function detectViaIpApiCo(targetIp?: string): Promise<{ code: string; name
 }
 
 /**
- * Checks URL query parameters for test/simulation overrides:
- * e.g. ?country=QA or ?country=SA or ?ip=182.72.0.1
+ * Development only: URL parameters that simulate another country or IP,
+ * e.g. ?country=SA, ?ip=182.72.0.1 (aliases: country_code, geo_country,
+ * test_ip, mock_ip). Production builds ignore them (import.meta.env.DEV is
+ * false there, so this code is removed from the bundle): customers cannot
+ * change their detected country, or its currency, from the URL.
  */
 function getTestingOverride(): { countryCode?: string; testIp?: string } | null {
+  if (!import.meta.env.DEV) return null
   if (typeof window === 'undefined') return null
   try {
     const params = new URLSearchParams(window.location.search)
@@ -140,8 +144,8 @@ function getTestingOverride(): { countryCode?: string; testIp?: string } | null 
  * Never throws an error; returns null if detection fails or network is unavailable.
  */
 export async function detectUserCountry(testIp?: string): Promise<GeoDetectionResult> {
-  // Check for test override from URL parameters or explicit argument
-  const testOverride = getTestingOverride()
+  // Development only: test override from URL parameters (production builds drop this branch).
+  const testOverride = import.meta.env.DEV ? getTestingOverride() : null
   const effectiveIp = testIp || testOverride?.testIp
 
   if (testOverride?.countryCode && !effectiveIp) {

@@ -78,6 +78,11 @@
   cursor: zoom-in;
 }
 
+/* Image only (no preview), e.g. inside Quick Add */
+.badge-picker__thumb--static {
+  cursor: default;
+}
+
 [dir='rtl'] .badge-picker__thumb {
   padding: 7px 8px 7px 0;
   border-radius: 0 8px 8px 0;

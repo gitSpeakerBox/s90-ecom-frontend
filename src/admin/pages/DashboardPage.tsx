@@ -41,6 +41,7 @@ import type { RevenueCurrency } from '../utils/revenueCurrency'
 import type { DatePreset } from '../types/admin'
 import type { Order } from '../../shared/types/order'
 import { adminPath } from '../routes/navConfig'
+import { ProductImage } from '../../shared/components/ProductImage/ProductImage'
 import './DashboardPage.css'
 
 /** Number of orders shown in the Recent orders table (newest first). */
@@ -213,7 +214,7 @@ export function DashboardPage() {
                 value: p.revenue,
                 valueLabel: formatFromBase(p.revenue, currency, { compact: true }),
                 color: TYPE_COLORS[p.type],
-                leading: <img src={p.image} alt="" className="adm-thumb" style={{ width: 36, height: 36 }} />,
+                leading: <ProductImage src={p.image} alt="" className="adm-thumb" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} style={{ width: 36, height: 36 }} />,
               }))}
             />
           )}

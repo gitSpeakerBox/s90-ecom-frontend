@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from '../../shared/api/client'
-import type { SignInMethod } from '../../user/services/authService'
+import type { SignInMethod } from '../../shared/types/auth'
 
 /**
  * Admin › Users, backed by the Users API (the same MongoDB `users` collection

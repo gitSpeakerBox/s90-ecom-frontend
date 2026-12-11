@@ -377,6 +377,45 @@
   outline-offset: 2px;
 }
 
+/* ── Jersey options (the product page's option controls, compact spacing) ── */
+.quick-add-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The product page spaces these blocks with margins; the modal uses the gap above. */
+.quick-add-options > .option-section,
+.quick-add-options > .personalise-box,
+.quick-add-options > .add-shorts-box {
+  margin-bottom: 0;
+}
+
+.quick-add-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-hairline, #e5e5e5);
+}
+
+.quick-add-total-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-main, #111111);
+}
+
+.quick-add-total-amount {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-main, #111111);
+}
+
 /* ── Mobile Viewports (under 640px) ─────────────────────────────────────── */
 @media (max-width: 640px) {
   .quick-add-modal {
