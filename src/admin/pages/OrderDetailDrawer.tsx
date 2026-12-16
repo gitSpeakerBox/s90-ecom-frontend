@@ -11,6 +11,9 @@ import { formatDate, money, num } from '../utils/format'
 import { ProductImage } from '../../shared/components/ProductImage/ProductImage'
 import './OrderDetailDrawer.css'
 
+/** Product type of an order line (explicit per type). */
+const ORDER_CATEGORY_LABEL: Record<Order['items'][number]['category'], string> = { jerseys: 'Jersey', shoes: 'Shoes', clothes: 'Clothes' }
+
 interface Props {
   order: Order | null
   onClose: () => void
@@ -189,7 +192,7 @@ function OrderDetailBody({ order, editing }: { order: Order; editing: boolean })
               <div style={{ minWidth: 0 }}>
                 <div className="adm-cell-primary">{item.productName}</div>
                 <div className="adm-cell-secondary">
-                  Size {item.size} · Qty {item.quantity} · {item.category === 'jerseys' ? 'Jersey' : 'Shoes'}
+                  Size {item.size} · Qty {item.quantity} · {ORDER_CATEGORY_LABEL[item.category] ?? item.category}
                 </div>
                 {item.customization && <div className="adm-cell-secondary">{customizationText(item.customization)}</div>}
               </div>

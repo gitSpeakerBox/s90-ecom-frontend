@@ -88,3 +88,176 @@
 .adm-table tr.is-dimmed td:last-child > * {
   opacity: 1;
 }
+
+/* ───────────────── Cards (narrow boxes: phones, tablets, small laptops) ─────────────────
+   DataTable adds .is-cards when its own width is at or below `cardBelow`.
+   Every row becomes a card built from the same cells (data-card roles):
+     [media] [title ............] [badge]
+     field          field
+     field          field
+     full ..........................
+     ...................... [actions]
+   Values keep their column name as a small label; nothing scrolls sideways. */
+
+.adm-table-sortbar {
+  display: none;
+}
+
+.adm-table-wrap.is-cards {
+  overflow-x: visible;
+}
+
+.adm-table-wrap.is-cards .adm-table-sortbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--adm-border);
+  background: var(--adm-surface-2);
+}
+
+.adm-table-sortbar__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--adm-text-3);
+}
+
+.adm-table-sortbar__label > span {
+  flex-shrink: 0;
+}
+
+.adm-table-sortbar__select.adm-select {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+
+.adm-table-wrap.is-cards .adm-table,
+.adm-table-wrap.is-cards .adm-table tbody {
+  display: block;
+  width: 100%;
+  table-layout: auto;
+}
+
+/* The column names are shown on each value instead. */
+.adm-table-wrap.is-cards .adm-table thead {
+  display: none;
+}
+
+.adm-table-wrap.is-cards .adm-table tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-table-wrap.is-cards .adm-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.adm-table-wrap.is-cards .adm-table td,
+.adm-table-wrap.is-cards .adm-table td:first-child,
+.adm-table-wrap.is-cards .adm-table td:last-child {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  /* Two labelled values per line; they grow to share the line. */
+  flex: 1 1 calc(40% - 16px);
+  order: 4;
+}
+
+.adm-table-wrap.is-cards .adm-table td[data-card='media'] {
+  flex: 0 0 auto;
+  order: 1;
+}
+
+/* The heading takes most of the first line, so the values always start on the next one. */
+.adm-table-wrap.is-cards .adm-table td[data-card='title'] {
+  flex: 1 1 60%;
+  order: 2;
+  align-self: center;
+  font-size: 14px;
+}
+
+.adm-table-wrap.is-cards .adm-table td[data-card='badge'] {
+  flex: 0 0 auto;
+  order: 3;
+  align-self: center;
+  margin-inline-start: auto;
+}
+
+.adm-table-wrap.is-cards .adm-table td[data-card='full'] {
+  flex: 1 1 100%;
+  order: 5;
+}
+
+.adm-table-wrap.is-cards .adm-table td[data-card='actions'] {
+  flex: 1 1 100%;
+  order: 6;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid var(--adm-border);
+}
+
+.adm-table-wrap.is-cards .adm-table td[data-card='hidden'] {
+  display: none;
+}
+
+/* Empty / loading row: the whole card width. */
+.adm-table-wrap.is-cards .adm-table td[colspan] {
+  flex: 1 1 100%;
+  order: 0;
+}
+
+/* Small column name above each labelled value. */
+.adm-table-wrap.is-cards .adm-table td[data-card='field'][data-label]::before,
+.adm-table-wrap.is-cards .adm-table td[data-card='full'][data-label]::before {
+  content: attr(data-label);
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--adm-text-3);
+}
+
+/* Long single-line values (emails, IDs) may wrap inside a card. */
+.adm-table-wrap.is-cards .adm-table td .adm-truncate {
+  white-space: normal;
+}
+
+/* Touch-friendly row actions. */
+.adm-table-wrap.is-cards .adm-table td[data-card='actions'] .adm-icon-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.adm-table-wrap.is-cards .adm-table td[data-card='actions'] .adm-row-actions {
+  gap: 6px;
+}
+
+.adm-table-wrap.is-cards .adm-table tr.is-dimmed td > * {
+  opacity: 0.55;
+}
+
+.adm-table-wrap.is-cards .adm-table tr.is-dimmed td[data-card='actions'] > * {
+  opacity: 1;
+}

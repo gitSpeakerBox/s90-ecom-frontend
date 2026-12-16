@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Ban, CircleAlert, CircleCheck, ExternalLink, Eye, ImageOff, LoaderCircle, Package, Pencil, Plus, Star, Trash } from 'lucide-react'
-import type { Product } from '../../shared/types/product'
+import { PRODUCT_TYPES } from '../../shared/types/product'
+import type { Product, ProductType } from '../../shared/types/product'
 import { errorMessage } from '../../shared/api/client'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
@@ -55,14 +56,17 @@ export function ProductsPage() {
   const categoryOptions = useMemo(() => {
     const cats =
       type === 'all'
-        ? Array.from(new Set([...categoriesFor('jersey'), ...categoriesFor('shoe')])).sort()
-        : categoriesFor(type as 'jersey' | 'shoe')
+        ? Array.from(new Set(PRODUCT_TYPES.flatMap((t) => categoriesFor(t)))).sort()
+        : PRODUCT_TYPES.includes(type as ProductType)
+          ? categoriesFor(type as ProductType)
+          : []
     return [{ value: 'all', label: 'All categories' }, ...cats.map((c) => ({ value: c, label: c }))]
   }, [type])
 
   const columns: Column<Product>[] = [
     {
       key: 'name',
+      card: 'title',
       header: 'Product',
       render: (p) => (
         <div className="adm-cell-media">
@@ -122,6 +126,7 @@ export function ProductsPage() {
     },
     {
       key: 'status',
+      card: 'badge',
       header: 'Status',
       render: (p) => {
         const busy = busyIds.has(p.id)
@@ -318,6 +323,7 @@ export function ProductsPage() {
               { value: 'all', label: 'All types' },
               { value: 'jersey', label: 'Jerseys' },
               { value: 'shoe', label: 'Shoes' },
+              { value: 'clothes', label: 'Clothes' },
             ]}
           />
           <SelectFilter label="Category" value={category} onChange={setCategory} options={categoryOptions} />
@@ -541,14 +547,20 @@ function ProductDetailDrawer({
               </dd>
               <dt>Category</dt>
               <dd>{(product.categories as string[]).join(', ') || '—'}</dd>
-              <dt>{product.productType === 'jersey' ? 'Team' : 'Brand'}</dt>
+              <dt>{product.productType === 'jersey' ? 'Team' : 'Brand' /* shoes and clothes have a brand */}</dt>
               <dd>{product.brandOrTeam || '—'}</dd>
               <dt>Colour</dt>
               <dd>{product.color || '—'}</dd>
               <dt>Fit</dt>
               <dd>{product.fit || '—'}</dd>
               <dt>Material</dt>
-              <dd>{(product.productType === 'jersey' ? product.material : product.construction.upperMaterial) || '—'}</dd>
+              <dd>
+                {(product.productType === 'jersey'
+                  ? product.material
+                  : product.productType === 'shoe'
+                    ? product.construction.upperMaterial
+                    : product.material) || '—'}
+              </dd>
               <dt>Rating</dt>
               <dd className="adm-num">
                 {product.reviewCount ? `${product.rating.toFixed(2)} (${num(product.reviewCount)} reviews)` : 'No reviews'}

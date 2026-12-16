@@ -1,4 +1,6 @@
-import type { JerseyProduct, ShoeProduct, Product } from '../../../shared/types/product'
+import { CLOTHES_SIZES } from '../../../shared/types/product'
+import type { ClothesProduct, JerseyProduct, ShoeProduct, Product, ProductType } from '../../../shared/types/product'
+import type { ProductFacets } from '../../services/productService'
 
 export interface FilterOption {
   label: string
@@ -154,6 +156,116 @@ export const SHOE_FILTER_CONFIG: FilterSectionConfig[] = [
   },
 ]
 
+/**
+ * Clothes: sizes XXS–4XL (the jersey letter sizes), colours and brands. Colour and brand options (and
+ * the sizes actually offered) come from the products' own data — see
+ * catalogFilterSections; no colour, brand or season list is invented.
+ */
+export const CLOTHES_FILTER_CONFIG: FilterSectionConfig[] = [
+  {
+    id: 'size',
+    label: 'SIZE',
+    type: 'size-toggle',
+    options: CLOTHES_SIZES.map((size) => ({ label: size, value: size })),
+  },
+  {
+    id: 'color',
+    label: 'COLOR',
+    type: 'color-swatch',
+    options: [], // filled from the products' colour family (catalogFilterSections)
+  },
+  {
+    id: 'brand',
+    label: 'BRAND',
+    type: 'checkbox',
+    options: [], // filled from the loaded products (catalogFilterSections)
+  },
+  {
+    id: 'price',
+    label: 'PRICE',
+    type: 'price-range',
+    step: 5,
+  },
+  {
+    id: 'sort',
+    label: 'SORT BY',
+    type: 'sort-radio',
+    options: SORT_OPTIONS,
+  },
+]
+
+/** Filter sections per product type (explicit; no fallthrough between types). */
+export const FILTER_CONFIG_BY_TYPE: Record<ProductType, FilterSectionConfig[]> = {
+  jersey: JERSEY_FILTER_CONFIG,
+  shoe: SHOE_FILTER_CONFIG,
+  clothes: CLOTHES_FILTER_CONFIG,
+}
+
+/** Swatch colours already used by the Jerseys / Shoes filters, by colour name. */
+const KNOWN_SWATCHES: Record<string, string> = Object.fromEntries(
+  [...JERSEY_FILTER_CONFIG, ...SHOE_FILTER_CONFIG]
+    .filter((s) => s.type === 'color-swatch')
+    .flatMap((s) => s.options ?? [])
+    .filter((o) => o.hex)
+    .map((o) => [o.value.toLowerCase(), o.hex as string])
+)
+
+/** Swatch for a colour family: a product's own hex, a known swatch, or the CSS colour name. */
+function swatchFor(value: string, products: Product[]): string | undefined {
+  const own = products.find((p) => (p.colorFamily || '').toLowerCase() === value && p.colorHex)?.colorHex
+  if (own) return own
+  if (KNOWN_SWATCHES[value]) return KNOWN_SWATCHES[value]
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('color', value)) return value
+  return undefined
+}
+
+/**
+ * Price slider bounds. Jerseys and Shoes keep their fixed ranges; Clothes use
+ * the range of the products themselves (server facets when loaded), rounded
+ * outwards to the slider step.
+ */
+export function priceBoundsFor(
+  pageType: ProductType,
+  products: Product[],
+  facets: ProductFacets | null = null
+): { min: number; max: number } {
+  switch (pageType) {
+    case 'jersey':
+      return { min: 200, max: 400 }
+    case 'shoe':
+      return { min: 300, max: 800 }
+    case 'clothes': {
+      const fromFacets = facets?.type === 'clothes' ? facets.price : null
+      const prices = products.map((p) => p.price).filter((n) => Number.isFinite(n))
+      const min = fromFacets?.min ?? (prices.length ? Math.min(...prices) : 0)
+      const max = fromFacets?.max ?? (prices.length ? Math.max(...prices) : 0)
+      const lo = Math.max(0, Math.floor(min / 5) * 5)
+      const hi = Math.max(lo + 5, Math.ceil(max / 5) * 5)
+      return { min: lo, max: hi }
+    }
+  }
+}
+
+export function computeClothesOptionCounts(
+  products: ClothesProduct[],
+  sectionId: string,
+  optionValue: string
+): number {
+  const val = optionValue.toLowerCase()
+  switch (sectionId) {
+    case 'brand':
+      return products.filter((p) => (p.brand || p.brandOrTeam || '').toLowerCase().includes(val) || p.name.toLowerCase().includes(val)).length
+    case 'size': {
+      const sz = optionValue.toUpperCase()
+      return products.filter((p) => p.availableSizes.map((s) => String(s).toUpperCase()).includes(sz)).length
+    }
+    case 'color':
+      return products.filter((p) => (p.color || '').toLowerCase().includes(val) || (p.colorFamily || '').toLowerCase().includes(val)).length
+    default:
+      return 0
+  }
+}
+
 export function computeJerseyOptionCounts(
   products: JerseyProduct[],
   sectionId: string,
@@ -240,47 +352,73 @@ export function computeShoeOptionCounts(
 
 export function computeOptionCounts(
   products: Product[],
-  pageType: 'jersey' | 'shoe',
+  pageType: ProductType,
   sectionId: string,
-  optionValue: string
+  optionValue: string,
+  facets: ProductFacets | null = null
 ): number {
-  if (pageType === 'jersey') {
-    return computeJerseyOptionCounts(
-      products as JerseyProduct[],
-      sectionId,
-      optionValue
-    )
+  // Server-computed counts (same matching rules), when loaded.
+  const facetOptions = facets?.type === pageType ? facets.options[sectionId as keyof ProductFacets['options']] : undefined
+  if (facetOptions) return facetOptions.find((o) => o.value.toLowerCase() === optionValue.toLowerCase())?.count ?? 0
+  switch (pageType) {
+    case 'jersey':
+      return computeJerseyOptionCounts(products.filter((p): p is JerseyProduct => p.productType === 'jersey'), sectionId, optionValue)
+    case 'shoe':
+      return computeShoeOptionCounts(products.filter((p): p is ShoeProduct => p.productType === 'shoe'), sectionId, optionValue)
+    case 'clothes':
+      return computeClothesOptionCounts(products.filter((p): p is ClothesProduct => p.productType === 'clothes'), sectionId, optionValue)
+    default:
+      return 0
   }
-  return computeShoeOptionCounts(
-    products as ShoeProduct[],
-    sectionId,
-    optionValue
-  )
 }
 
 /**
- * Team (jerseys) and brand (shoes) options come from the products actually
- * loaded, not from a fixed list, so they always match the catalog. Checkbox
- * sections without any option are left out.
+ * Team (jerseys) and brand (shoes, clothes) options come from the catalog (the server's
+ * filter options when loaded, otherwise the products loaded), not from a fixed
+ * list, so they always match it. Clothes colours and sizes are limited to the
+ * values the products actually have. Sections without any option are left out.
  */
 export function catalogFilterSections(
   sections: FilterSectionConfig[],
   products: Product[],
-  pageType: 'jersey' | 'shoe'
+  pageType: ProductType,
+  facets: ProductFacets | null = null
 ): FilterSectionConfig[] {
+  const fromFacets = facets?.type === pageType ? facets : null
   const valuesOf = (pick: (p: Product) => string | undefined) =>
     Array.from(new Set(products.map(pick).map((v) => v?.trim()).filter((v): v is string => Boolean(v)))).sort((a, b) =>
       a.localeCompare(b)
     )
   return sections
     .map((section) => {
+      if (pageType === 'clothes' && section.id === 'color') {
+        const values = fromFacets
+          ? fromFacets.options.color.filter((o) => o.count > 0).map((o) => o.value.toLowerCase())
+          : valuesOf((p) => p.colorFamily?.toLowerCase())
+        return {
+          ...section,
+          options: Array.from(new Set(values)).map((v) => {
+            const hex = swatchFor(v, products)
+            return { label: v.charAt(0).toUpperCase() + v.slice(1), value: v, ...(hex ? { hex } : {}) }
+          }),
+        }
+      }
+      if (pageType === 'clothes' && section.id === 'size') {
+        const offered = fromFacets
+          ? new Set(fromFacets.options.size.filter((o) => o.count > 0).map((o) => o.value.toUpperCase()))
+          : new Set(products.flatMap((p) => p.availableSizes.map((s) => String(s).toUpperCase())))
+        return { ...section, options: (section.options ?? []).filter((o) => offered.has(o.value.toUpperCase())) }
+      }
+      if (fromFacets && ((pageType === 'jersey' && section.id === 'team') || ((pageType === 'shoe' || pageType === 'clothes') && section.id === 'brand'))) {
+        return { ...section, options: fromFacets.options[section.id as 'team' | 'brand'].map((o) => ({ label: o.value, value: o.value })) }
+      }
       if (pageType === 'jersey' && section.id === 'team') {
         return { ...section, options: valuesOf((p) => (p.productType === 'jersey' ? p.team || p.brandOrTeam : undefined)).map((v) => ({ label: v, value: v })) }
       }
-      if (pageType === 'shoe' && section.id === 'brand') {
+      if ((pageType === 'shoe' || pageType === 'clothes') && section.id === 'brand') {
         return { ...section, options: valuesOf((p) => p.brand || p.brandOrTeam).map((v) => ({ label: v, value: v })) }
       }
       return section
     })
-    .filter((section) => section.type !== 'checkbox' || (section.options?.length ?? 0) > 0)
+    .filter((section) => !['checkbox', 'size-toggle', 'color-swatch'].includes(section.type) || (section.options?.length ?? 0) > 0)
 }

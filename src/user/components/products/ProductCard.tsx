@@ -103,9 +103,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const overlayBadge = getOverlayBadgeLabel()
 
-  // Line 1: brand (shoes) or team (jerseys) or brandOrTeam fallback
+  // Line 1: brand (shoes, clothes) or team (jerseys) or brandOrTeam fallback
   const brandLine = (() => {
-    if (product.productType === 'shoe') {
+    if (product.productType === 'shoe' || product.productType === 'clothes') {
       return localizedProduct.brand || localizedProduct.brandOrTeam || null
     }
     // Jersey: prefer team, fallback to brandOrTeam

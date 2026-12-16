@@ -1,5 +1,6 @@
 import { apiRequest } from '../../shared/api/client'
 import type { ApiBanner, HeroPlacement, SubPlacement } from '../../shared/services/bannerService'
+import type { ProductType } from '../../shared/types/product'
 import { ALL_COLLECTION_CONFIGS } from '../../shared/data/collections'
 import { collectionName, typeLabel } from './collectionAdminService'
 import { isCollectionActive } from '../../shared/services/collectionAvailability'
@@ -8,15 +9,23 @@ import { isCollectionActive } from '../../shared/services/collectionAvailability
  * Admin › Hero Banners and Sub Banners, backed by the Banner API
  * (`/api/admin/banners`, stored in MongoDB, images in Cloudinary).
  *
- * The form's Banner Type (+ Home Placement for Home banners) is saved as the
- * banner's `placement`, which the storefront uses to pick the section:
+ * Hero form: Banner Type (+ Product Type for Home banners) → `placement`.
+ * Sub form: Section → `placement` (one option per placement).
  *
- *   Hero  Home + Jerseys → home-jerseys   (Home page, jerseys slider)
- *   Hero  Home + Shoes   → home-shoes     (Home page, shoes slider)
- *   Hero  Jerseys        → jerseys-page   (/jerseys hero)
- *   Hero  Shoes          → shoes-page     (/shoes hero)
- *   Sub   Home + Jerseys → home-jerseys-strip, Home + Shoes → home-shoes-strip
- *   Sub   Jerseys        → jerseys-page-cards, Shoes → shoes-page-cards
+ *   Hero  Home + Jersey   → home-jerseys   (Home slider; opens /jerseys)
+ *   Hero  Home + Shoes    → home-shoes     (Home slider; opens /shoes)
+ *   Hero  Home + Clothes  → home-clothes   (Home slider; opens /clothes)
+ *   Hero  Jerseys         → jerseys-page   (/jerseys hero; opens its Jersey category)
+ *   Hero  Shoes           → shoes-page     (/shoes hero; opens its Shoes category)
+ *   Hero  Clothes         → clothes-page   (/clothes hero; opens its Clothes category)
+ *   Sub   Home Jerseys   → home-jerseys-strip   (Home page jerseys row; Jersey categories)
+ *   Sub   Home Shoes     → home-shoes-strip     (Home page shoes row; Shoes categories)
+ *   Sub   Home Clothes   → home-clothes-strip   (Home page clothes row; Clothes categories)
+ *   Sub   Jerseys page   → jerseys-page-cards, Shoes page → shoes-page-cards,
+ *         Clothes page   → clothes-page-cards   (/clothes cards; Clothes categories)
+ *
+ * Home hero banners have no category: the backend resolves their page from the
+ * product type (`href`). Destinations are never typed by hand.
  *
  * Every change is saved through the API first and the list is then reloaded;
  * nothing is kept only in the browser.
@@ -64,34 +73,75 @@ async function removeBanner(id: string): Promise<void> {
   await loadAdminBanners()
 }
 
-const bannerName = (b: ApiBanner) => b.category?.name.en || b.id
+const bannerName = (b: ApiBanner) => b.content?.title?.en || b.category?.name.en || b.link || b.id
 
 /* ───────────────────────────── Hero banners ───────────────────────────── */
 
 /** Storefront section a hero banner appears in. */
-export type HeroBannerType = 'Home' | 'Jerseys' | 'Shoes'
+export type HeroBannerType = 'Home' | 'Jerseys' | 'Shoes' | 'Clothes'
 
-export const HERO_BANNER_TYPES: HeroBannerType[] = ['Home', 'Jerseys', 'Shoes']
+export const HERO_BANNER_TYPES: HeroBannerType[] = ['Home', 'Jerseys', 'Shoes', 'Clothes']
 
-/** Section of the Home page a Home banner (hero or sub) appears in. */
-export type HomePlacement = 'Jerseys' | 'Shoes'
+/** Product Type of a Home hero banner (stored as the placement). */
+export type HomePlacement = 'Jerseys' | 'Shoes' | 'Clothes'
 
-export const HOME_PLACEMENTS: HomePlacement[] = ['Jerseys', 'Shoes']
+export const HOME_PLACEMENTS: HomePlacement[] = ['Jerseys', 'Shoes', 'Clothes']
 
-const HOME_PLACEMENT_ERROR = 'Choose the Home page section: Jerseys or Shoes.'
+/** Product Type option labels of a Home hero banner. */
+export const HOME_PRODUCT_TYPE_LABEL: Record<HomePlacement, string> = {
+  Jerseys: 'Jersey',
+  Shoes: 'Shoes',
+  Clothes: 'Clothes',
+}
+
+/** Page a Home hero banner opens (resolved by the backend from the product type, shown for reference). */
+export const HOME_PRODUCT_TYPE_PATH: Record<HomePlacement, string> = {
+  Jerseys: '/jerseys',
+  Shoes: '/shoes',
+  Clothes: '/clothes',
+}
+
+const HOME_PRODUCT_TYPE_ERROR = 'Choose the product type: Jersey, Shoes or Clothes.'
+
+const HOME_HERO_PLACEMENT: Record<HomePlacement, HeroPlacement> = {
+  Jerseys: 'home-jerseys',
+  Shoes: 'home-shoes',
+  Clothes: 'home-clothes',
+}
+
+/** Section hero banner → product type of the categories it may link to. */
+const SECTION_PRODUCT_TYPE: Record<Exclude<HeroBannerType, 'Home'>, ProductType> = {
+  Jerseys: 'jersey',
+  Shoes: 'shoe',
+  Clothes: 'clothes',
+}
+
+/** Saved Home placement → form selection (explicit; unknown placements are not guessed). */
+function homePlacementOf(placement: ApiBanner['placement']): HomePlacement | null {
+  for (const p of HOME_PLACEMENTS) {
+    if (HOME_HERO_PLACEMENT[p] === placement) return p
+  }
+  return null
+}
 
 /** Form selection → saved placement. */
 export function heroPlacementFor(type: HeroBannerType, homePlacement: HomePlacement | ''): HeroPlacement {
   if (type === 'Jerseys') return 'jerseys-page'
   if (type === 'Shoes') return 'shoes-page'
-  return homePlacement === 'Shoes' ? 'home-shoes' : 'home-jerseys'
+  if (type === 'Clothes') return 'clothes-page'
+  if (type === 'Home') {
+    if (!homePlacement) throw new Error(HOME_PRODUCT_TYPE_ERROR)
+    return HOME_HERO_PLACEMENT[homePlacement]
+  }
+  throw new Error('Choose Home, Jerseys, Shoes or Clothes.')
 }
 
 /** Saved placement → form selection. */
 function heroSelectionOf(placement: ApiBanner['placement']): { type: HeroBannerType; homePlacement: HomePlacement | null } {
   if (placement === 'jerseys-page') return { type: 'Jerseys', homePlacement: null }
   if (placement === 'shoes-page') return { type: 'Shoes', homePlacement: null }
-  return { type: 'Home', homePlacement: placement === 'home-shoes' ? 'Shoes' : 'Jerseys' }
+  if (placement === 'clothes-page') return { type: 'Clothes', homePlacement: null }
+  return { type: 'Home', homePlacement: homePlacementOf(placement) }
 }
 
 export interface HeroBannerView {
@@ -104,8 +154,15 @@ export interface HeroBannerView {
   homePlacement: HomePlacement | null
   active: boolean
   image: string
-  /** The linked category's name (English) — the banner's headline. */
+  /** Home banners: "Home · {product type}"; section banners: their category's name (English). */
   name: string
+  /** English caption, if any. */
+  caption: string
+}
+
+function heroName(b: ApiBanner, sel: { type: HeroBannerType; homePlacement: HomePlacement | null }): string {
+  if (sel.type === 'Home') return sel.homePlacement ? `Home · ${HOME_PRODUCT_TYPE_LABEL[sel.homePlacement]}` : 'Home'
+  return b.category?.name.en || bannerName(b)
 }
 
 export function listHeroBanners(): HeroBannerView[] {
@@ -122,7 +179,8 @@ export function listHeroBanners(): HeroBannerView[] {
         homePlacement: sel.homePlacement,
         active: b.isActive,
         image: b.image.url,
-        name: bannerName(b),
+        name: heroName(b, sel),
+        caption: b.content?.text?.en ?? '',
       }
     })
 }
@@ -135,16 +193,20 @@ export function deleteHeroBanner(row: HeroBannerView): Promise<void> {
   return removeBanner(row.id)
 }
 
-/** Fields of the Add / Edit Hero Banner form. */
+/**
+ * Fields of the Add / Edit Hero Banner form.
+ *   Home:                     Product Type + captions + image (no category; opens /jerseys, /shoes or /clothes)
+ *   Jerseys / Shoes / Clothes: Category of that type + captions + image (opens the category page)
+ */
 export interface HeroBannerInput {
   type: HeroBannerType | ''
-  /** Home page section; required (and only kept) when type is Home. */
+  /** Product Type of a Home banner; required (and only kept) when type is Home. */
   homePlacement: HomePlacement | ''
-  /** Supporting text shown under the headline (English). */
+  /** Caption shown on the slide (English). Optional. */
   text: string
-  /** Supporting text shown under the headline (Arabic). */
+  /** Caption shown on the slide (Arabic). Optional. */
   textAr: string
-  /** Category (slug) the banner links to; its name is the banner's headline. '' until chosen. */
+  /** Category (slug) the banner opens. Required for Jerseys / Shoes / Clothes; never sent for Home. */
   category: string
   /** Preview: the saved Cloudinary image or a local preview of `imageFile`. */
   image: string
@@ -155,13 +217,18 @@ export interface HeroBannerInput {
 export interface HeroCategoryOption {
   value: string
   label: string
-  type: 'Jerseys' | 'Shoes'
+  type: ReturnType<typeof typeLabel>
   active: boolean
 }
 
-/** Category options for the banner form: every category in Admin › Categories (from MongoDB). */
-export function heroCategoryOptions(): HeroCategoryOption[] {
-  return ALL_COLLECTION_CONFIGS.filter((c) => Boolean(c.id)).map((c) => ({
+/**
+ * Category options for the banner forms (categories from Admin › Categories, stored in MongoDB).
+ * With a section type, only that product type's categories; for Home (or no type), none / all as noted.
+ */
+export function heroCategoryOptions(type?: HeroBannerType | ''): HeroCategoryOption[] {
+  if (type === 'Home') return []
+  const productType = type ? SECTION_PRODUCT_TYPE[type] : null
+  return ALL_COLLECTION_CONFIGS.filter((c) => Boolean(c.id) && (!productType || c.type === productType)).map((c) => ({
     value: c.slug,
     label: collectionName(c, 'en'),
     type: typeLabel(c.type),
@@ -169,46 +236,58 @@ export function heroCategoryOptions(): HeroCategoryOption[] {
   }))
 }
 
+/** True when the category (slug) exists and belongs to the section's product type. */
+export function heroCategoryMatches(type: HeroBannerType | '', slug: string): boolean {
+  if (!type || type === 'Home' || !slug) return false
+  return ALL_COLLECTION_CONFIGS.some((c) => c.slug === slug && Boolean(c.id) && c.type === SECTION_PRODUCT_TYPE[type])
+}
+
 export const HERO_TEXT_MAX = 160
 const ARABIC_LETTERS = /\p{Script=Arabic}/u
 
-/** Form values for an existing banner. */
+/** Form values for an existing banner (stored captions, product type / category and image). */
 export function heroBannerValues(row: HeroBannerView): HeroBannerInput {
   const slug = row.banner.category?.slug ?? ''
+  const c = row.banner.content ?? {}
   return {
     type: row.type,
-    homePlacement: row.homePlacement ?? '',
-    text: row.banner.content?.text?.en ?? '',
-    textAr: row.banner.content?.text?.ar ?? '',
-    // Previously selected category, if it still exists.
-    category: ALL_COLLECTION_CONFIGS.some((c) => c.slug === slug) ? slug : '',
+    homePlacement: row.type === 'Home' ? (row.homePlacement ?? '') : '',
+    text: c.text?.en ?? '',
+    textAr: c.text?.ar ?? '',
+    // Section banners: the saved category if it still exists and matches the section.
+    category: heroCategoryMatches(row.type, slug) ? slug : '',
     image: row.image,
   }
 }
 
 export function validateHeroBanner(input: HeroBannerInput): Partial<Record<keyof HeroBannerInput, string>> {
   const errors: Partial<Record<keyof HeroBannerInput, string>> = {}
-  if (!input.type || !HERO_BANNER_TYPES.includes(input.type)) errors.type = 'Choose Home, Jerseys or Shoes.'
-  else if (input.type === 'Home' && !HOME_PLACEMENTS.includes(input.homePlacement as HomePlacement)) errors.homePlacement = HOME_PLACEMENT_ERROR
-  // Banner text is optional in both languages; checked only when entered.
-  const text = input.text.trim()
-  const textAr = input.textAr.trim()
-  if (text.length > HERO_TEXT_MAX) errors.text = `Use ${HERO_TEXT_MAX} characters or fewer.`
-  if (textAr.length > HERO_TEXT_MAX) errors.textAr = `Use ${HERO_TEXT_MAX} characters or fewer.`
-  else if (textAr && !ARABIC_LETTERS.test(textAr)) errors.textAr = 'Use Arabic characters for the Arabic banner text.'
-  if (!input.category) errors.category = 'Choose the category this banner links to.'
-  else if (!ALL_COLLECTION_CONFIGS.some((c) => c.slug === input.category && c.id)) errors.category = 'Choose a category from the list.'
+  if (!input.type || !HERO_BANNER_TYPES.includes(input.type)) errors.type = 'Choose Home, Jerseys, Shoes or Clothes.'
+  else if (input.type === 'Home') {
+    if (!HOME_PLACEMENTS.includes(input.homePlacement as HomePlacement)) errors.homePlacement = HOME_PRODUCT_TYPE_ERROR
+  } else if (!input.category) errors.category = `Choose the ${input.type} category this banner opens.`
+  else if (!heroCategoryMatches(input.type, input.category)) errors.category = `Choose a ${input.type} category from the list.`
+  // Captions are optional in both languages; checked only when entered.
+  const en = input.text.trim()
+  const ar = input.textAr.trim()
+  if (en.length > HERO_TEXT_MAX) errors.text = `Use ${HERO_TEXT_MAX} characters or fewer.`
+  if (ar.length > HERO_TEXT_MAX) errors.textAr = `Use ${HERO_TEXT_MAX} characters or fewer.`
+  else if (ar && !ARABIC_LETTERS.test(ar)) errors.textAr = 'Use Arabic characters for the Arabic caption.'
   if (!input.image && !input.imageFile) errors.image = 'Add a banner image.'
   return errors
 }
 
 function heroFields(input: HeroBannerInput): Record<string, unknown> {
-  const text = { ...(input.text.trim() ? { en: input.text.trim() } : {}), ...(input.textAr.trim() ? { ar: input.textAr.trim() } : {}) }
+  const type = input.type as HeroBannerType
+  const en = input.text.trim()
+  const ar = input.textAr.trim()
+  const text = { ...(en ? { en } : {}), ...(ar ? { ar } : {}) }
   return {
     kind: 'hero',
-    placement: heroPlacementFor(input.type as HeroBannerType, input.homePlacement),
-    categoryId: categoryIdOf(input.category),
-    // Replaces the stored content: cleared text is removed.
+    placement: heroPlacementFor(type, input.homePlacement),
+    // Home banners have no category (their page comes from the product type); section banners require one.
+    categoryId: type === 'Home' ? null : categoryIdOf(input.category),
+    // Replaces the stored content: only the caption is edited here.
     content: Object.keys(text).length ? { text } : {},
   }
 }
@@ -218,41 +297,31 @@ export function createHeroBanner(input: HeroBannerInput): Promise<void> {
   return saveBanner(null, heroFields(input), input.imageFile)
 }
 
-/** Updates a banner; a new type or Home placement moves it to that section (its Active state is kept). */
+/** Updates a banner; a new section or product type moves it (its Active state and, unless replaced, its image are kept). */
 export function updateHeroBanner(row: HeroBannerView, input: HeroBannerInput): Promise<void> {
   return saveBanner(row.id, heroFields(input), input.imageFile)
 }
 
 /* ───────────────────────────── Sub banners ────────────────────────────── */
 
-/** Storefront section a sub banner appears in. */
-export type SubBannerType = 'home' | 'jerseys' | 'shoes'
-
-/** Type options of the Add / Edit form. */
-export const SUB_BANNER_TYPE_OPTIONS: { value: SubBannerType; label: string }[] = [
-  { value: 'home', label: 'Home' },
-  { value: 'jerseys', label: 'Jerseys' },
-  { value: 'shoes', label: 'Shoes' },
+/**
+ * Sections a sub banner can be shown in (one form choice = one saved placement),
+ * each with the product type of the categories it may link to.
+ */
+export const SUB_BANNER_SECTIONS: { placement: SubPlacement; label: string; productType: ProductType }[] = [
+  { placement: 'home-jerseys-strip', label: 'Home Jerseys', productType: 'jersey' },
+  { placement: 'home-shoes-strip', label: 'Home Shoes', productType: 'shoe' },
+  { placement: 'home-clothes-strip', label: 'Home Clothes', productType: 'clothes' },
+  { placement: 'jerseys-page-cards', label: 'Jerseys page', productType: 'jersey' },
+  { placement: 'shoes-page-cards', label: 'Shoes page', productType: 'shoe' },
+  { placement: 'clothes-page-cards', label: 'Clothes page', productType: 'clothes' },
 ]
 
-/** Type as shown in the listing table. */
-export const SUB_BANNER_TYPE_LABEL: Record<SubBannerType, string> = {
-  home: 'Home',
-  jerseys: 'Jersey Home',
-  shoes: 'Shoes Home',
-}
+const subSectionOf = (placement: ApiBanner['placement'] | '') => SUB_BANNER_SECTIONS.find((s) => s.placement === placement) ?? null
 
-/** Form selection → saved placement. */
-export function subPlacementFor(type: SubBannerType, homePlacement: HomePlacement | ''): SubPlacement {
-  if (type === 'jerseys') return 'jerseys-page-cards'
-  if (type === 'shoes') return 'shoes-page-cards'
-  return homePlacement === 'Shoes' ? 'home-shoes-strip' : 'home-jerseys-strip'
-}
-
-function subSelectionOf(placement: ApiBanner['placement']): { type: SubBannerType; homePlacement: HomePlacement | null } {
-  if (placement === 'jerseys-page-cards') return { type: 'jerseys', homePlacement: null }
-  if (placement === 'shoes-page-cards') return { type: 'shoes', homePlacement: null }
-  return { type: 'home', homePlacement: placement === 'home-shoes-strip' ? 'Shoes' : 'Jerseys' }
+/** Section label of a saved placement (the raw placement if it is not a known sub placement). */
+export function subSectionLabel(placement: ApiBanner['placement']): string {
+  return subSectionOf(placement)?.label ?? placement
 }
 
 export interface SubBannerView {
@@ -261,8 +330,8 @@ export interface SubBannerView {
   banner: ApiBanner
   /** Creation date (sorting: newest first). */
   record: { item: { createdAt?: string } }
-  type: SubBannerType
-  homePlacement: HomePlacement | null
+  /** Saved placement (the section). */
+  placement: ApiBanner['placement']
   /** Selected category's name (English) — the name customers see on the banner. */
   name: string
   image: string
@@ -272,20 +341,16 @@ export interface SubBannerView {
 export function listSubBanners(): SubBannerView[] {
   return adminBanners
     .filter((b) => b.kind === 'sub')
-    .map((b) => {
-      const sel = subSelectionOf(b.placement)
-      return {
-        key: b.id,
-        id: b.id,
-        banner: b,
-        record: { item: { createdAt: b.createdAt } },
-        type: sel.type,
-        homePlacement: sel.homePlacement,
-        name: bannerName(b),
-        image: b.image.url,
-        active: b.isActive,
-      }
-    })
+    .map((b) => ({
+      key: b.id,
+      id: b.id,
+      banner: b,
+      record: { item: { createdAt: b.createdAt } },
+      placement: b.placement,
+      name: bannerName(b),
+      image: b.image.url,
+      active: b.isActive,
+    }))
 }
 
 export function setSubBannerActive(row: SubBannerView, active: boolean): Promise<void> {
@@ -298,10 +363,9 @@ export function deleteSubBanner(row: SubBannerView): Promise<void> {
 
 /** Fields of the Add / Edit Sub Banner form. */
 export interface SubBannerInput {
-  type: SubBannerType | ''
-  /** Home page section; required (and only kept) when type is Home. */
-  homePlacement: HomePlacement | ''
-  /** Category (slug); '' until chosen. */
+  /** Section (saved placement); '' until chosen. */
+  placement: SubPlacement | ''
+  /** Category (slug) of the section's product type; '' until chosen. */
   category: string
   /** Preview: the saved Cloudinary image or a local preview of `imageFile`. */
   image: string
@@ -309,12 +373,30 @@ export interface SubBannerInput {
   imageFile?: File
 }
 
-/** Form values for an existing banner. */
+/** Category options of a section: only categories of its product type (none until a section is chosen). */
+export function subCategoryOptions(placement: SubBannerInput['placement']): HeroCategoryOption[] {
+  const section = subSectionOf(placement)
+  if (!section) return []
+  return ALL_COLLECTION_CONFIGS.filter((c) => Boolean(c.id) && c.type === section.productType).map((c) => ({
+    value: c.slug,
+    label: collectionName(c, 'en'),
+    type: typeLabel(c.type),
+    active: isCollectionActive(c.slug),
+  }))
+}
+
+/** True when the category (slug) exists and belongs to the section's product type. */
+export function subCategoryMatches(placement: SubBannerInput['placement'], slug: string): boolean {
+  const section = subSectionOf(placement)
+  return Boolean(section && slug && ALL_COLLECTION_CONFIGS.some((c) => c.slug === slug && Boolean(c.id) && c.type === section.productType))
+}
+
+/** Form values for an existing banner: its own placement and category (kept even if they no longer match, so nothing changes silently). */
 export function subBannerValues(row: SubBannerView): SubBannerInput {
   const slug = row.banner.category?.slug ?? ''
+  const section = subSectionOf(row.placement)
   return {
-    type: row.type,
-    homePlacement: row.homePlacement ?? '',
+    placement: section ? section.placement : '',
     category: ALL_COLLECTION_CONFIGS.some((c) => c.slug === slug) ? slug : '',
     image: row.image,
   }
@@ -322,18 +404,21 @@ export function subBannerValues(row: SubBannerView): SubBannerInput {
 
 export function validateSubBanner(input: SubBannerInput): Partial<Record<keyof SubBannerInput, string>> {
   const errors: Partial<Record<keyof SubBannerInput, string>> = {}
-  if (!SUB_BANNER_TYPE_OPTIONS.some((o) => o.value === input.type)) errors.type = 'Choose Home, Jerseys or Shoes.'
-  else if (input.type === 'home' && !HOME_PLACEMENTS.includes(input.homePlacement as HomePlacement)) errors.homePlacement = HOME_PLACEMENT_ERROR
+  const section = subSectionOf(input.placement)
+  if (!section) errors.placement = 'Choose the section: Home Jerseys, Home Shoes, Home Clothes, Jerseys page, Shoes page or Clothes page.'
   if (!input.category) errors.category = 'Choose the category this banner links to.'
-  else if (!ALL_COLLECTION_CONFIGS.some((c) => c.slug === input.category && c.id)) errors.category = 'Choose a category from the list.'
+  else if (section && !subCategoryMatches(input.placement, input.category)) {
+    errors.category = `Choose a ${typeLabel(section.productType)} category for ${section.label}.`
+  }
   if (!input.image && !input.imageFile) errors.image = 'Add a banner image.'
   return errors
 }
 
 function subFields(input: SubBannerInput): Record<string, unknown> {
+  if (!subSectionOf(input.placement)) throw new Error('Choose the section this banner appears in.')
   return {
     kind: 'sub',
-    placement: subPlacementFor(input.type as SubBannerType, input.homePlacement),
+    placement: input.placement,
     categoryId: categoryIdOf(input.category),
   }
 }
@@ -343,7 +428,7 @@ export function createSubBanner(input: SubBannerInput): Promise<void> {
   return saveBanner(null, subFields(input), input.imageFile)
 }
 
-/** Updates a banner; a new type or Home placement moves it to that section, keeping its Active state. */
+/** Updates a banner in its selected section, keeping its Active state (and its image unless replaced). */
 export function updateSubBanner(row: SubBannerView, input: SubBannerInput): Promise<void> {
   return saveBanner(row.id, subFields(input), input.imageFile)
 }

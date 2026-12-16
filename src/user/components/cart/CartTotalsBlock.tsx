@@ -31,6 +31,7 @@ import tamaraLogo from '../../assets/payment/tamara.svg'
 import { CartItem } from './CartItem'
 import { AcceptedPaymentLogos, DeliveryEstimateCard } from './CheckoutSummaryExtras'
 import { findProductBySlug } from '../../services/productService'
+import { PRODUCT_TYPE_META } from '../../../shared/data/productTypes'
 import './CartTotalsBlock.css'
 
 export { type CouponDefinition } from '../../../shared/services/cartTotals'
@@ -141,9 +142,10 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   const drawerRemaining = drawerQualifies ? 0 : remainingForFree
   const drawerProgressPct = drawerQualifies ? 100 : shippingProgressPct
   const showDrawerProgress = items.length > 0 && shipping.status !== 'loading'
-  // "Shop more" opens the shop of the item added last (jerseys or shoes).
+  // "Shop more" opens the shop of the item added last (jerseys, shoes or clothes).
   const lastItem = items[items.length - 1]
-  const shopMorePath = lastItem && findProductBySlug(lastItem.productSlug)?.productType === 'shoe' ? '/shoes' : '/jerseys'
+  const lastType = lastItem ? findProductBySlug(lastItem.productSlug)?.productType : undefined
+  const shopMorePath = lastType ? PRODUCT_TYPE_META[lastType].path : '/jerseys'
 
   // Amounts in the customer's currency. The shipping charge is added exactly as
   // saved when it is set in that currency, so no currencies are mixed.

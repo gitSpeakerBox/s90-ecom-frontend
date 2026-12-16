@@ -44,10 +44,6 @@
 
 /* ── Report table: always fits its container (no horizontal scrolling) ── */
 
-.adm-sales-table {
-  container: sales-table / inline-size;
-}
-
 .adm-sales-table .adm-table-wrap {
   overflow-x: visible;
 }
@@ -115,84 +111,8 @@
   height: 30px;
 }
 
-/* Narrow containers (tablet / mobile / small laptops with the sidebar):
-   each order becomes a labelled card — every column stays visible. */
-@container sales-table (max-width: 819px) {
-  .adm-sales-table .adm-table,
-  .adm-sales-table .adm-table tbody,
-  .adm-sales-table .adm-table td {
-    display: block;
-    width: auto;
-  }
-
-  .adm-sales-table .adm-table thead {
-    display: none;
-  }
-
-  .adm-sales-table .adm-table tbody tr:has(> td:nth-child(8)) {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 16px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--adm-border);
-  }
-
-  .adm-sales-table .adm-table tbody tr:has(> td:nth-child(8)) td {
-    padding: 0;
-    border: 0;
-    text-align: left;
-  }
-
-  .adm-sales-table .adm-table tbody tr:has(> td:nth-child(8)) td::before {
-    display: block;
-    margin-bottom: 2px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--adm-text-3);
-  }
-
-  .adm-sales-table .adm-table tbody tr td:nth-child(1) {
-    grid-column: 1 / -1;
-    padding-right: 40px;
-    font-size: 14px;
-  }
-
-  .adm-sales-table .adm-table tbody tr td:nth-child(1)::before { content: 'Customer Name'; }
-  .adm-sales-table .adm-table tbody tr td:nth-child(2)::before { content: 'Order ID'; }
-  .adm-sales-table .adm-table tbody tr td:nth-child(3)::before { content: 'Date'; }
-  .adm-sales-table .adm-table tbody tr td:nth-child(4)::before { content: 'Payment Method'; }
-  .adm-sales-table .adm-table tbody tr td:nth-child(5)::before { content: 'Discount'; }
-  .adm-sales-table .adm-table tbody tr td:nth-child(6)::before { content: 'Order Status'; }
-  .adm-sales-table .adm-table tbody tr td:nth-child(7)::before { content: 'Total Amount'; }
-
-  .adm-sales-table .adm-table tbody tr td:nth-child(4) {
-    grid-column: 1 / -1;
-  }
-
-  .adm-sales-table .adm-table tbody tr td:nth-child(8) {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-  }
-
-  .adm-sales-table .adm-table tbody tr:has(> td:nth-child(8)):last-child {
-    border-bottom: 0;
-  }
-}
-
-/* Medium cards (small laptops / tablets): four fields per line. */
-@container sales-table (min-width: 560px) and (max-width: 819px) {
-  .adm-sales-table .adm-table tbody tr:has(> td:nth-child(8)) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .adm-sales-table .adm-table tbody tr td:nth-child(4) {
-    grid-column: span 2;
-  }
-}
+/* Narrow boxes (tablet / mobile / small laptops with the sidebar): each order is a
+   labelled card, built by DataTable (cardBelow on the page; roles on the columns). */
 
 /* Order details modal */
 .adm-sales-detail__badges {

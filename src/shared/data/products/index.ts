@@ -4,6 +4,7 @@ import type {
   Product,
   JerseyProduct,
   ShoeProduct,
+  ClothesProduct,
   ProductType,
 } from '../../types/product';
 
@@ -13,6 +14,8 @@ export { shoeProducts } from './shoes';
 // Canonical category product arrays
 export const allJerseys: JerseyProduct[] = jerseyProducts;
 export const allShoes: ShoeProduct[] = shoeProducts;
+/** Clothes come from the backend only (no static records). */
+export const allClothes: ClothesProduct[] = [];
 
 /**
  * Combined and deduplicated canonical list of all static product records across categories.
@@ -20,7 +23,7 @@ export const allShoes: ShoeProduct[] = shoeProducts;
 const productMapBySlug = new Map<string, Product>();
 const productMapById = new Map<string, Product>();
 
-for (const p of [...allJerseys, ...allShoes]) {
+for (const p of [...allJerseys, ...allShoes, ...allClothes]) {
   if (p.slug && !productMapBySlug.has(p.slug)) {
     productMapBySlug.set(p.slug, p);
   }
@@ -49,14 +52,43 @@ export function getProductById(id: string): Product | undefined {
 }
 
 /**
- * Filter products by high-level category type ('jersey' | 'shoe').
+ * Filter products by high-level category type ('jersey' | 'shoe' | 'clothes').
  */
 export function getProductsByType(type: 'jersey'): JerseyProduct[];
 export function getProductsByType(type: 'shoe'): ShoeProduct[];
+export function getProductsByType(type: 'clothes'): ClothesProduct[];
+export function getProductsByType(type: ProductType): Product[];
 export function getProductsByType(type: ProductType): Product[] {
-  if (type === 'jersey') return allJerseys;
-  if (type === 'shoe') return allShoes;
-  return [];
+  return typedList(type);
+}
+
+/** The typed array holding products of one type (explicit per type; no fallthrough). */
+function typedList(type: ProductType): Product[] {
+  switch (type) {
+    case 'jersey':
+      return allJerseys;
+    case 'shoe':
+      return allShoes;
+    case 'clothes':
+      return allClothes;
+    default:
+      return [];
+  }
+}
+
+/** Adds a product to the typed array of its type. */
+function pushTyped(product: Product): void {
+  switch (product.productType) {
+    case 'jersey':
+      allJerseys.push(product);
+      break;
+    case 'shoe':
+      allShoes.push(product);
+      break;
+    case 'clothes':
+      allClothes.push(product);
+      break;
+  }
 }
 
 type CatalogListener = () => void;
@@ -98,13 +130,13 @@ export function setCatalogLoaded(loaded: boolean): void {
 export function replaceCatalog(products: Product[], options: { loaded?: boolean } = {}): void {
   allJerseys.length = 0;
   allShoes.length = 0;
+  allClothes.length = 0;
   allProducts.length = 0;
   productMapBySlug.clear();
   productMapById.clear();
   for (const product of products) {
     if (productMapBySlug.has(product.slug) || productMapById.has(product.id)) continue;
-    if (product.productType === 'jersey') allJerseys.push(product);
-    else allShoes.push(product);
+    pushTyped(product);
     allProducts.push(product);
     productMapBySlug.set(product.slug, product);
     productMapById.set(product.id, product);
@@ -145,12 +177,12 @@ export function upsertCatalogProducts(products: Product[]): void {
       (product._id ? productMapById.get(product._id) : undefined);
 
     if (existing && existing.productType !== product.productType) {
-      const oldArr: Product[] = existing.productType === 'jersey' ? allJerseys : allShoes;
+      const oldArr: Product[] = typedList(existing.productType);
       const oldIdx = oldArr.indexOf(existing);
       if (oldIdx >= 0) oldArr.splice(oldIdx, 1);
     }
 
-    const targetArr: Product[] = product.productType === 'jersey' ? allJerseys : allShoes;
+    const targetArr: Product[] = typedList(product.productType);
     replaceInArray(targetArr, existing, product);
     replaceInArray(allProducts, existing, product);
 

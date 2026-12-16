@@ -4,12 +4,14 @@ import i18n from '../i18n'
 import {
   ALL_COLLECTION_CONFIGS,
   COLLECTIONS_STATE,
+  CLOTHES_COLLECTIONS,
   JERSEY_COLLECTIONS,
   SHOE_COLLECTIONS,
   type CollectionConfig,
   type CollectionItem,
 } from '../data/collections'
 import { replaceCollectionStatuses } from './collectionAvailability'
+import { PRODUCT_TYPE_META } from '../data/productTypes'
 
 /**
  * Categories from MongoDB (`GET /api/categories`, Admin: `GET /api/admin/categories`).
@@ -43,11 +45,12 @@ function toConfig(c: ApiCategory): CollectionConfig {
     slug: c.slug,
     category: c.slug,
     type: c.type,
-    parentPath: c.type === 'jersey' ? '/jerseys' : '/shoes',
-    parentLabelKey: c.type === 'jersey' ? 'nav.jerseys' : 'nav.shoes',
+    parentPath: PRODUCT_TYPE_META[c.type].path,
+    parentLabelKey: PRODUCT_TYPE_META[c.type].navKey,
     titleKey: categoryTitleKey(c.slug),
     aliases: [],
     ...(c.image?.url ? { image: c.image.url } : {}),
+    ...(c.parentId ? { parentId: c.parentId } : {}),
     ...(c.createdAt ? { createdAt: c.createdAt } : {}),
     showInMenu: c.showInMenu,
     menuOrder: c.menuOrder,
@@ -71,6 +74,7 @@ export function applyCategories(list: ApiCategory[]): void {
       .map((c) => ({ id: c.slug, labelKey: c.titleKey, link: `/collection/${c.slug}`, category: c.category }))
   JERSEY_COLLECTIONS.splice(0, JERSEY_COLLECTIONS.length, ...menuItems('jersey'))
   SHOE_COLLECTIONS.splice(0, SHOE_COLLECTIONS.length, ...menuItems('shoe'))
+  CLOTHES_COLLECTIONS.splice(0, CLOTHES_COLLECTIONS.length, ...menuItems('clothes'))
 
   COLLECTIONS_STATE.loaded = true
   // Active / inactive comes from MongoDB; this also re-renders subscribed views.

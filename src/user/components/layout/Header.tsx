@@ -8,14 +8,12 @@ import {
   Search,
   User,
   ChevronDown,
-  Check,
 } from 'lucide-react'
 import { Logo } from '../../../shared/components/Logo/Logo'
 import { TopBar } from './TopBar'
 import { ProductCard } from '../products/ProductCard'
 import { useAuth } from '../../context/AuthContext'
 import { useLocale } from '../../context/LocaleContext'
-import { countryDisplayName } from '../../../shared/services/countryService'
 import { useSection } from '../../context/SectionContext'
 import { useCart } from '../../context/CartContext'
 import { useCartDrawer } from '../../context/CartDrawerContext'
@@ -28,6 +26,10 @@ import { useCollectionsVersion } from '../../../shared/services/collectionAvaila
 import { getNavLinks } from './navConfig'
 import type { NavItem } from './navConfig'
 import { CouponAnnouncementBar } from './CouponAnnouncementBar'
+import { MegaNavItem } from './header/MegaMenu'
+import { useMegaMenu } from './header/useMegaMenu'
+import { MobileCategoryNav } from './header/MobileCategoryNav'
+import { isNavSectionId, type NavSectionId } from './header/navCategories'
 import type { StorefrontCoupon } from '../../../shared/services/couponService'
 import './Header.css'
 
@@ -37,7 +39,7 @@ export interface HeaderProps {
   announcementCoupons?: StorefrontCoupon[]
 }
 
-const HERO_ROUTES = new Set(['/', '/jerseys', '/shoes'])
+const HERO_ROUTES = new Set(['/', '/jerseys', '/shoes', '/clothes'])
 
 export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: HeaderProps = {}) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -47,7 +49,8 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
   const [countryDropdownOpen, setCountryDropdownOpen] = useState(false)
   const [collectionsOpen, setCollectionsOpen] = useState(false)
   const [mobileCollectionsOpen, setMobileCollectionsOpen] = useState(false)
-  const [drawerCountryOpen, setDrawerCountryOpen] = useState(false)
+  // Desktop mega menu of JERSEYS / SHOES / CLOTHES (hover, focus, Escape).
+  const { openId: megaOpenId, open: openMegaMenu, scheduleClose: scheduleMegaClose, close: closeMegaMenu } = useMegaMenu()
   const [isScrolled, setIsScrolled] = useState(
     () => typeof window !== 'undefined' && window.scrollY > 60
   )
@@ -55,7 +58,8 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
   const { user, logout } = useAuth()
   // Collections menu: re-render when categories arrive from the backend.
   useCollectionsVersion()
-  const { language, setLanguage, country, setCountry, countries, t } = useLocale()
+  // Language and country are changed only in the top bar (TopBar), not in the mobile drawer.
+  const { language, t } = useLocale()
   const { activeSection } = useSection()
   const { cartCount, isCartBumped } = useCart()
   const { openCartDrawer } = useCartDrawer()
@@ -162,7 +166,8 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
     !mobileMenuOpen &&
     !userMenuOpen &&
     !searchOpen &&
-    !collectionsOpen
+    !collectionsOpen &&
+    megaOpenId === null
 
   // Close menus on route change
   const [prevPath, setPrevPath] = useState(location.pathname)
@@ -193,6 +198,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
         setSearchQuery('')
         setMobileMenuOpen(false)
         setCollectionsOpen(false)
+        closeMegaMenu()
       }
     }
 
@@ -224,7 +230,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
       window.removeEventListener('keydown', handleKeyDown)
       document.removeEventListener('mousedown', handleClickOutside)
     }
-  }, [])
+  }, [closeMegaMenu])
 
   // Lock body scroll when mobile menu is open
   useEffect(() => {
@@ -240,6 +246,12 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
 
   const closeMenu = () => setMobileMenuOpen(false)
 
+  const handleMegaOpen = (id: NavSectionId, immediate?: boolean) => {
+    setCollectionsOpen(false)
+    setUserMenuOpen(false)
+    openMegaMenu(id, immediate)
+  }
+
   // Collections hover handlers (150ms delay)
   const handleCollectionsMouseEnter = () => {
     if (closeTimerRef.current) {
@@ -249,6 +261,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
     openTimerRef.current = setTimeout(() => {
       setUserMenuOpen(false)
       setSearchOpen(false)
+      closeMegaMenu()
       setCollectionsOpen(true)
     }, 150)
   }
@@ -418,6 +431,9 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
         !location.search.includes('collection=all')
       )
     }
+    if (item.id === 'clothes') {
+      return location.pathname === '/clothes' && !location.search.includes('collection=all')
+    }
     if (item.id === 'collections') {
       return collectionsOpen
     }
@@ -448,7 +464,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
       <CouponAnnouncementBar coupons={announcementCoupons} />
       <header className={`site-header ${isTransparent ? 'is-transparent' : 'is-solid'}`}>
         <div className="header-left">
-          {/* Mobile hamburger toggle (far-left on mobile, before S90SPORT logo) */}
+          {/* Mobile hamburger toggle (far-left on mobile, before S90 Stores logo) */}
           <button
             type="button"
             className="header-icon-btn header-mobile-toggle"
@@ -540,6 +556,24 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
                             ))}
                           </ul>
                         )}
+
+                        {/* Clothes horizontal row */}
+                        {activeSection === 'clothes' && (
+                          <ul className="collections-megabar-list" role="none">
+                            {COLLECTIONS_DATA.clothes.items.filter((c) => isCollectionPathActive(c.link)).map((cItem) => (
+                              <li key={cItem.id} className="collections-megabar-item" role="none">
+                                <Link
+                                  to={cItem.link}
+                                  className="collections-megabar-link collections-link"
+                                  role="menuitem"
+                                  onClick={() => setCollectionsOpen(false)}
+                                >
+                                  {t(cItem.labelKey)}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     </div>
                   )}
@@ -548,6 +582,19 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
             }
 
             const active = isItemActive(item)
+            if (isNavSectionId(item.id)) {
+              return (
+                <MegaNavItem
+                  key={item.id}
+                  sectionId={item.id}
+                  active={active}
+                  isOpen={megaOpenId === item.id}
+                  onOpen={handleMegaOpen}
+                  onScheduleClose={scheduleMegaClose}
+                  onClose={closeMegaMenu}
+                />
+              )
+            }
             return (
               <NavLink
                 key={item.id}
@@ -841,7 +888,12 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
             </div>
 
             <ul className="mobile-nav-links">
+              {/* JERSEYS | SHOES | CLOTHES tabs with the selected type's backend categories. */}
+              <li className="mobile-cat-nav-item">
+                <MobileCategoryNav onNavigate={closeMenu} />
+              </li>
               {navLinks.map((item) => {
+                if (isNavSectionId(item.id)) return null
                 if (item.id === 'collections') {
                   return (
                     <li key="collections" className="mobile-nav-item mobile-accordion-item">
@@ -916,6 +968,34 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
                               </ul>
                             </div>
                           )}
+
+                          {/* Clothes group */}
+                          {activeSection === 'clothes' && (
+                            <div className="mobile-accordion-group">
+                              <ul className="mobile-accordion-list">
+                                {COLLECTIONS_DATA.clothes.items.filter((c) => isCollectionPathActive(c.link)).map((cItem) => (
+                                  <li key={cItem.id}>
+                                    <Link
+                                      to={cItem.link}
+                                      className="mobile-accordion-link"
+                                      onClick={closeMenu}
+                                    >
+                                      {t(cItem.labelKey)}
+                                    </Link>
+                                  </li>
+                                ))}
+                                <li>
+                                  <Link
+                                    to={COLLECTIONS_DATA.clothes.viewAllLink}
+                                    className="mobile-accordion-link mobile-accordion-view-all"
+                                    onClick={closeMenu}
+                                  >
+                                    {t(COLLECTIONS_DATA.clothes.viewAllKey)} →
+                                  </Link>
+                                </li>
+                              </ul>
+                            </div>
+                          )}
                         </div>
                       )}
                     </li>
@@ -937,74 +1017,6 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
               })}
             </ul>
 
-            {/* Mobile Footer: Top-bar language and country choices */}
-            <div className="mobile-nav-footer">
-              <div className="mobile-footer-section">
-                <span className="mobile-footer-label">{t('header.language')}</span>
-                <div className="mobile-lang-switch">
-                  <button
-                    type="button"
-                    className={`mobile-lang-btn ${language === 'en' ? 'active' : ''}`}
-                    onClick={() => setLanguage('en')}
-                  >
-                    {t('topBar.english')}
-                  </button>
-                  <span className="lang-divider">/</span>
-                  <button
-                    type="button"
-                    className={`mobile-lang-btn ${language === 'ar' ? 'active' : ''}`}
-                    onClick={() => setLanguage('ar')}
-                  >
-                    {t('topBar.arabic')}
-                  </button>
-                </div>
-              </div>
-
-              <div className="mobile-footer-section">
-                <span className="mobile-footer-label">{t('header.shipTo')}</span>
-                <button
-                  type="button"
-                  className="mobile-country-trigger"
-                  onClick={() => setDrawerCountryOpen((prev) => !prev)}
-                  aria-expanded={drawerCountryOpen}
-                >
-                  <span className={`fi fi-${country.flag} country-flag`} aria-hidden="true" />
-                  <span className="mobile-country-name">
-                    {countryDisplayName(country, language, t).toUpperCase()}
-                  </span>
-                  <ChevronDown
-                    size={13}
-                    className={`mobile-chevron ${drawerCountryOpen ? 'open' : ''}`}
-                  />
-                </button>
-
-                {drawerCountryOpen && (
-                  <div className="mobile-country-list">
-                    {countries.map((c) => (
-                      <button
-                        key={c.code}
-                        type="button"
-                        className={`mobile-country-option ${
-                          c.code === country.code ? 'selected' : ''
-                        }`}
-                        onClick={() => {
-                          setCountry(c)
-                          setDrawerCountryOpen(false)
-                        }}
-                      >
-                        <span className={`fi fi-${c.flag} country-flag`} aria-hidden="true" />
-                        <span>
-                          {countryDisplayName(c, language, t).toUpperCase()}
-                        </span>
-                        {c.code === country.code && (
-                          <Check size={14} className="mobile-country-check" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
           </aside>
         </div>
       )}

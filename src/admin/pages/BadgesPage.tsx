@@ -180,6 +180,7 @@ export function BadgesPage() {
   const columns: Column<BadgeDefinition>[] = [
     {
       key: 'name',
+      card: 'title',
       header: 'Name',
       render: (b) => {
         const ar = arabicName(b)

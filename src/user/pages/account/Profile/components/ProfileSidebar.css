@@ -1,6 +1,6 @@
 /* Profile sidebar: identity block, section links and Sign out.
-   Desktop: a sticky column. ≤900px: a compact identity row and a
-   horizontally scrolling section bar above the content. */
+   Desktop: a sticky column. ≤900px: a slide-in drawer from the start side
+   (left in English, right in Arabic), opened from the page title's menu button. */
 
 .profile-sidebar {
   position: sticky;
@@ -167,16 +167,74 @@
   cursor: default;
 }
 
-/* ── Tablet and mobile: identity row + scrolling section bar ── */
+/* Drawer close button: only shown in the drawer. */
+.profile-sidebar__close {
+  display: none;
+}
+
+/* ── Tablet and mobile: slide-in drawer ── */
 @media (max-width: 900px) {
   .profile-sidebar {
-    position: static;
-    gap: 14px;
-    padding: 16px;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: 0;
+    z-index: 1100;
+    width: min(320px, 85vw);
+    height: 100%;
+    height: 100dvh;
+    gap: 18px;
+    padding: 16px 16px 24px;
+    border: none;
+    border-inline-end: 1px solid var(--color-border-hairline, #e5e5e5);
+    border-radius: 0;
+    box-shadow: 0 0 32px rgba(0, 0, 0, 0.12);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    /* Closed: off-screen on the start side and out of the tab order. */
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.28s ease, visibility 0s linear 0.28s;
+  }
+
+  [dir="rtl"] .profile-sidebar {
+    transform: translateX(100%);
+  }
+
+  .profile-sidebar.is-open,
+  [dir="rtl"] .profile-sidebar.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.28s ease, visibility 0s linear 0s;
+  }
+
+  .profile-sidebar__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-end;
+    width: 40px;
+    height: 40px;
+    margin: -4px -4px 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-text-main, #111111);
+    cursor: pointer;
+  }
+
+  .profile-sidebar__close:hover {
+    background-color: #f5f5f5;
+  }
+
+  .profile-sidebar__close:focus-visible {
+    outline: 2px solid #111111;
+    outline-offset: 1px;
   }
 
   .profile-sidebar__identity {
-    padding-inline: 0;
+    padding-inline: 4px;
   }
 
   .profile-sidebar__avatar {
@@ -185,58 +243,17 @@
     font-size: 15px;
   }
 
-  .profile-sidebar__nav {
-    padding-top: 12px;
-    margin-inline: -16px;
-    padding-inline: 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .profile-sidebar__nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .profile-sidebar__list {
-    flex-direction: row;
-    gap: 8px;
-    width: max-content;
-  }
-
+  /* Larger touch targets in the drawer. */
   .profile-sidebar__link {
-    width: auto;
-    padding: 9px 14px;
-    gap: 8px;
-    border: 1px solid var(--color-border-hairline, #e5e5e5);
-    border-radius: 999px;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  .profile-sidebar__link.is-active {
-    background-color: #111111;
-    border-color: #111111;
-    color: #ffffff;
-  }
-
-  .profile-sidebar__link.is-active::before {
-    display: none;
-  }
-
-  .profile-sidebar__signout-item {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-  }
-
-  .profile-sidebar__signout {
-    border-color: #ecd6d6;
+    padding: 13px 12px;
+    font-size: 15px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .profile-sidebar__link {
+  .profile-sidebar__link,
+  .profile-sidebar,
+  .profile-sidebar.is-open {
     transition: none;
   }
 }

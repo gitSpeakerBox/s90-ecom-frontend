@@ -1,0 +1,5 @@
+/* The brand name keeps its capitalization ("S90 Stores") inside uppercase labels. */
+.brand-name {
+  text-transform: none;
+  unicode-bidi: isolate;
+}

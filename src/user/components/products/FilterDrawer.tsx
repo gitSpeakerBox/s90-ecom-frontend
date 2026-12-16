@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { SlidersHorizontal, X, ChevronDown, Check } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
-import type { Product } from '../../../shared/types/product'
-import type { ProductFilterOptions } from '../../services/productService'
+import type { Product, ProductType } from '../../../shared/types/product'
+import type { ProductFacets, ProductFilterOptions } from '../../services/productService'
 import {
-  JERSEY_FILTER_CONFIG,
-  SHOE_FILTER_CONFIG,
+  FILTER_CONFIG_BY_TYPE,
   catalogFilterSections,
   computeOptionCounts,
+  priceBoundsFor,
 } from './filterConfig'
 import type { FilterSectionConfig } from './filterConfig'
 import './FilterDrawer.css'
@@ -15,8 +15,10 @@ import './FilterDrawer.css'
 export interface FilterDrawerProps {
   isOpen: boolean
   onClose: () => void
-  pageType: 'jersey' | 'shoe'
+  pageType: ProductType
   products: Product[]
+  /** Server-computed options and counts; without them, the options of `products` are used. */
+  facets?: ProductFacets | null
   activeFilters: ProductFilterOptions
   sort: string
   onApply: (filters: ProductFilterOptions, sort: string) => void
@@ -52,6 +54,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   onClose,
   pageType,
   products,
+  facets = null,
   activeFilters,
   sort,
   onApply,
@@ -59,14 +62,16 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
 }) => {
   const { t, currency } = useLocale()
   const sections: FilterSectionConfig[] = catalogFilterSections(
-    pageType === 'jersey' ? JERSEY_FILTER_CONFIG : SHOE_FILTER_CONFIG,
+    FILTER_CONFIG_BY_TYPE[pageType],
     products,
-    pageType
+    pageType,
+    facets
   )
 
-  // Price range bounds based on page type
-  const defaultMinPrice = pageType === 'jersey' ? 200 : 300
-  const defaultMaxPrice = pageType === 'jersey' ? 400 : 800
+  // Price range bounds based on page type (Clothes: from the products' prices)
+  const priceBounds = priceBoundsFor(pageType, products, facets)
+  const defaultMinPrice = priceBounds.min
+  const defaultMaxPrice = priceBounds.max
 
   // Temporary filter and sort state
   const [tempFilters, setTempFilters] = useState<ProductFilterOptions>(() => ({
@@ -339,7 +344,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                             products,
                             pageType,
                             section.id,
-                            opt.value
+                            opt.value,
+                            facets
                           )
 
                           let optionLabel = opt.label

@@ -1,4 +1,4 @@
-import type { JerseyProduct, Product, ShoeProduct } from '../../../../shared/types/product'
+import type { ClothesProduct, JerseyProduct, Product, ProductType, ShoeProduct } from '../../../../shared/types/product'
 import type { JerseyAddOn, JerseyVersion } from '../../../../shared/constants/jerseyOptions'
 import type { SelectableBadge } from '../../../../shared/services/badgeService'
 import type { AddToCartPayload } from '../../../context/CartContext'
@@ -12,17 +12,24 @@ import type { AddToCartPayload } from '../../../context/CartContext'
  */
 
 export interface ProductKind {
+  /** The product's type; null while no product is loaded. */
+  type: ProductType | null
   isJersey: boolean
+  isClothes: boolean
   jerseyProduct: JerseyProduct | null
   shoeProduct: ShoeProduct | null
+  clothesProduct: ClothesProduct | null
 }
 
+/** Each type is checked explicitly: Clothes are never treated as Jerseys or Shoes. */
 export function productKindOf(product: Product | null | undefined): ProductKind {
-  const isJersey = product?.productType === 'jersey'
   return {
-    isJersey,
-    jerseyProduct: isJersey && product ? (product as JerseyProduct) : null,
-    shoeProduct: !isJersey && product ? (product as ShoeProduct) : null,
+    type: product?.productType ?? null,
+    isJersey: product?.productType === 'jersey',
+    isClothes: product?.productType === 'clothes',
+    jerseyProduct: product?.productType === 'jersey' ? product : null,
+    shoeProduct: product?.productType === 'shoe' ? product : null,
+    clothesProduct: product?.productType === 'clothes' ? product : null,
   }
 }
 
@@ -142,7 +149,7 @@ export function buildCartPayload(args: {
     price,
     name: itemTitle,
     image,
-    brandOrTeam: isJersey ? kind.jerseyProduct?.team : kind.shoeProduct?.brand,
+    brandOrTeam: kind.jerseyProduct?.team ?? kind.shoeProduct?.brand ?? kind.clothesProduct?.brand,
     options: customNotes,
   }
 }

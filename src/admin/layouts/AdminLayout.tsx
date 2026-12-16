@@ -6,6 +6,7 @@ import { useAdminAuth } from '../context/AdminAuthContext'
 import { useAdminData } from '../context/AdminDataContext'
 import { useNewOrders } from '../hooks/useNewOrders'
 import { initials } from '../utils/format'
+import { BRAND_LOGO, BRAND_NAME } from '../../shared/constants/brand'
 import './AdminLayout.css'
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -34,9 +35,9 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <aside className={`adm-sidebar ${open ? 'is-open' : ''}`} aria-label="Admin navigation">
       <div className="adm-sidebar__brand">
-        <Link to={adminPath('')} className="adm-brand" aria-label="S90 SPORT Admin — Dashboard">
-          <span className="adm-brand__bold">S90</span>
-          <span className="adm-brand__light">SPORT</span>
+        <Link to={adminPath('')} className="adm-brand" aria-label={`${BRAND_NAME} Admin — Dashboard`}>
+          <span className="adm-brand__bold">{BRAND_LOGO.bold}</span>
+          <span className="adm-brand__light">{BRAND_LOGO.light}</span>
         </Link>
         <span className="adm-brand__tag">Admin</span>
         <button type="button" className="adm-icon-btn adm-sidebar__close" onClick={onClose} aria-label="Close menu">
@@ -120,13 +121,22 @@ export function AdminLayout() {
   const menuOpen = openedOn === location.pathname
   const setMenuOpen = (open: boolean) => setOpenedOn(open ? location.pathname : null)
 
+  // Open drawer: Escape closes it, and the page behind does not scroll.
   useEffect(() => {
     if (!menuOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpenedOn(null)
     }
+    const html = document.documentElement
+    const previous = { body: document.body.style.overflow, html: html.style.overflow }
+    document.body.style.overflow = 'hidden'
+    html.style.overflow = 'hidden'
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previous.body
+      html.style.overflow = previous.html
+      document.removeEventListener('keydown', onKey)
+    }
   }, [menuOpen])
 
   const current =

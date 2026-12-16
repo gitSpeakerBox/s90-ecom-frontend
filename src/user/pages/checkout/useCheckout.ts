@@ -103,6 +103,9 @@ export function useCheckout() {
   const [orderError, setOrderError] = useState<string | null>(null)
   // Synchronous guard: a second click before re-render never sends a second order.
   const orderInFlight = useRef(false)
+  // Idempotency key of the last order request: a retry of the same request reuses it,
+  // so the server answers the order already placed instead of placing a second one.
+  const orderAttempt = useRef<{ request: string; key: string } | null>(null)
   const [submittedOrder, setSubmittedOrder] = useState<SubmittedOrder | null>(null)
 
   // ── Validation ────────────────────────────────────────────────────────────
@@ -292,16 +295,18 @@ export function useCheckout() {
     try {
       // The backend prices, saves and numbers the order; the cart is only
       // emptied and the success screen only shown once it confirms.
-      const placed = await placeOrder(
-        buildOrderRequest({
-          contact: { email, phone, dialCode },
-          delivery: deliveryValues(),
-          countryCode: currentCountryObj.code,
-          items: orderLines,
-          coupon: coupon.orderCoupon,
-          currency,
-        })
-      )
+      const request = buildOrderRequest({
+        contact: { email, phone, dialCode },
+        delivery: deliveryValues(),
+        countryCode: currentCountryObj.code,
+        items: orderLines,
+        coupon: coupon.orderCoupon,
+        currency,
+      })
+      const serialized = JSON.stringify(request)
+      if (orderAttempt.current?.request !== serialized) orderAttempt.current = { request: serialized, key: newIdempotencyKey() }
+      const placed = await placeOrder(request, orderAttempt.current.key)
+      orderAttempt.current = null
       // The summary's total in the customer's currency, when the server's total confirms it.
       const confirmedDisplayTotal = Math.abs(placed.total - calculatedTotals.finalTotal) < 0.01 ? calculatedTotals.displayTotal : undefined
       setSubmittedOrder({
@@ -396,3 +401,10 @@ export function useCheckout() {
 }
 
 export type CheckoutController = ReturnType<typeof useCheckout>
+
+/** A random key identifying one order attempt (Idempotency-Key header). */
+function newIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}

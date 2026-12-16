@@ -2,6 +2,7 @@ import type { Order } from '../../shared/types/order'
 import { CURRENCY_CONFIG } from '../../shared/constants/currency'
 import { getExchangeRate } from '../../shared/services/currencyService'
 import { PdfDocument, fitText } from '../utils/pdf'
+import { BRAND_NAME } from '../../shared/constants/brand'
 import type { Rgb } from '../utils/pdf'
 import { formatConverted } from '../utils/revenueCurrency'
 import type { RevenueCurrency } from '../utils/revenueCurrency'
@@ -61,7 +62,7 @@ export function buildSalesReportPdf(input: SalesReportPdfInput): Uint8Array {
 
   const drawHeader = (first: boolean): number => {
     let y = MARGIN
-    doc.text(MARGIN, y + 14, 'S90 SPORT', { size: 16, bold: true })
+    doc.text(MARGIN, y + 14, BRAND_NAME, { size: 16, bold: true })
     doc.text(MARGIN + 96, y + 14, 'Sales Report', { size: 14, color: MUTED })
     doc.text(W - MARGIN, y + 14, `Generated ${stamp}`, { size: 9, color: MUTED, align: 'right' })
     y += 24
@@ -146,10 +147,10 @@ export function buildSalesReportPdf(input: SalesReportPdfInput): Uint8Array {
   for (let p = 0; p < pages; p++) {
     doc.onPage(p, () => {
       doc.line(MARGIN, H - MARGIN - 12, W - MARGIN, H - MARGIN - 12, RULE, 0.5)
-      doc.text(MARGIN, H - MARGIN, `S90 SPORT · Sales Report · ${input.rangeLabel} · ${currency}`, { size: 8, color: MUTED })
+      doc.text(MARGIN, H - MARGIN, `${BRAND_NAME} · Sales Report · ${input.rangeLabel} · ${currency}`, { size: 8, color: MUTED })
       doc.text(W - MARGIN, H - MARGIN, `Page ${p + 1} of ${pages}`, { size: 8, color: MUTED, align: 'right' })
     })
   }
 
-  return doc.toBytes({ title: `S90 SPORT Sales Report ${input.rangeLabel} (${currency})` })
+  return doc.toBytes({ title: `${BRAND_NAME} Sales Report ${input.rangeLabel} (${currency})` })
 }

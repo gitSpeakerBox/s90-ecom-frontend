@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
+import { scrollToAnchor } from '../../utils/scrollToAnchor'
 
 /**
  * ScrollToTop
@@ -7,11 +8,14 @@ import { useLocation, useNavigationType } from 'react-router-dom'
  * Handles global scroll restoration across route transitions:
  * - When navigating to a new pathname (PUSH or REPLACE), scrolls window to top (0, 0).
  * - Preserves native scroll position restoration on browser back/forward (POP) navigation.
- * - Handles hash-anchor navigation (e.g. #section-id) by scrolling the target element into view.
+ * - Handles hash-anchor navigation (e.g. #section-id) by scrolling the target element into view:
+ *   waits for late-rendered targets (e.g. after a refresh on /#clothes), keeps them aligned
+ *   while content above loads, scrolls again when the same anchor is clicked again (new
+ *   location key), and respects reduced motion (see utils/scrollToAnchor).
  * - Ignores query-string-only changes (does not reset scroll when only searchParams change).
  */
 export const ScrollToTop = () => {
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, key } = useLocation()
   const navigationType = useNavigationType()
   const prevPathnameRef = useRef(pathname)
 
@@ -23,17 +27,11 @@ export const ScrollToTop = () => {
     if (hash) {
       const targetId = decodeURIComponent(hash.slice(1))
       if (targetId) {
-        // Small delay / rAF to allow the DOM to render the target element
-        const frameId = window.requestAnimationFrame(() => {
-          const element = document.getElementById(targetId)
-          if (element) {
-            element.scrollIntoView({ behavior: 'smooth' })
-          } else if (isNewPathname && navigationType !== 'POP') {
-            // If anchor element not found on a new pathname, fallback to top
-            window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
-          }
-        })
-        return () => window.cancelAnimationFrame(frameId)
+        // A new pathname starts at the top; the anchor scroll follows once its target renders.
+        if (isNewPathname && navigationType !== 'POP') {
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+        }
+        return scrollToAnchor(targetId)
       }
     }
 
@@ -46,7 +44,8 @@ export const ScrollToTop = () => {
     if (isNewPathname) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
     }
-  }, [pathname, hash, navigationType])
+    // `key` changes on every navigation, so clicking the same anchor again scrolls again.
+  }, [pathname, hash, key, navigationType])
 
   return null
 }

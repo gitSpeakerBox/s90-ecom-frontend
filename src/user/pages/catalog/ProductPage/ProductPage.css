@@ -2214,3 +2214,75 @@
   font-size: 12px;
 }
 
+/* Clothes size guide: the size-chart image, scaled to fit (aspect ratio kept, never cropped). */
+.size-guide--image {
+  margin: 0;
+}
+
+.size-guide-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  background-color: #111111;
+}
+
+.size-guide--image figcaption {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.size-guide-image-full {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: #111111;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.size-guide-image-full:hover,
+.size-guide-image-full:focus-visible {
+  color: #555555;
+}
+
+/* Modal: wide enough to read the chart; on small screens the whole image still fits. */
+.size-guide-modal-content--image {
+  display: flex;
+  flex-direction: column;
+  max-width: min(1100px, 100%);
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow: hidden;
+}
+
+.size-guide-modal-content--image .size-guide-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Limits the image's height to the space left in the modal; width follows (aspect ratio kept). */
+.size-guide-modal-content--image .size-guide-image {
+  width: auto;
+  max-height: calc(92dvh - 190px);
+  margin: 0 auto;
+}
+
+@media (max-width: 600px) {
+  .size-guide-modal-content--image {
+    padding: 16px;
+  }
+
+  .size-guide-modal-content--image .size-guide-image {
+    width: 100%;
+    max-height: none;
+  }
+}

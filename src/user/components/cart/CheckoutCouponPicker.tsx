@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { AlertCircle, Check, ChevronDown, Tag, X } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import { formatPrice } from '../../../shared/utils/formatters'
-import { couponMinimumAmount, couponName, couponValueText } from '../../../shared/services/couponService'
+import { couponMinimumAmount, couponName, couponScopeText, couponValueText } from '../../../shared/services/couponService'
 import type { CheckoutCouponOption, CheckoutCouponsState } from '../../services/checkoutCouponService'
 import './CheckoutCouponPicker.css'
 
@@ -92,8 +92,7 @@ export const CheckoutCouponPicker: React.FC<CheckoutCouponPickerProps> = ({ coup
 
   const scopeText = (o: CheckoutCouponOption): string => {
     if (o.category) return t('coupons.onCategory', { category: language === 'ar' ? o.category.name.ar || o.category.name.en : o.category.name.en })
-    const both = o.productTypes.includes('jersey') && o.productTypes.includes('shoe')
-    return t(both ? 'coupons.onAllJerseysAndShoes' : o.productTypes[0] === 'shoe' ? 'coupons.onAllShoes' : 'coupons.onAllJerseys')
+    return couponScopeText(o.productTypes, t)
   }
 
   const triggerText = applied

@@ -83,6 +83,7 @@ export function CollectionsPage() {
   const columns: Column<CollectionView>[] = [
     {
       key: 'name',
+      card: 'title',
       header: 'Collection Name',
       render: (c) => <span className="adm-cell-primary">{c.name}</span>,
       sortValue: (c) => c.name,
@@ -113,6 +114,7 @@ export function CollectionsPage() {
     },
     {
       key: 'active',
+      card: 'badge',
       header: 'Active',
       render: (c) => (
         <div className="adm-collection-status">
@@ -198,6 +200,7 @@ export function CollectionsPage() {
               { value: 'all', label: 'All types' },
               { value: 'jersey', label: 'Jerseys' },
               { value: 'shoe', label: 'Shoes' },
+              { value: 'clothes', label: 'Clothes' },
             ]}
           />
           <span className="adm-toolbar__spacer" />
@@ -427,6 +430,7 @@ function CategoryForm({
             </option>
             <option value="shoe">{typeLabel('shoe')}</option>
             <option value="jersey">{typeLabel('jersey')}</option>
+            <option value="clothes">{typeLabel('clothes')}</option>
           </select>
           {fieldError('type')}
         </label>

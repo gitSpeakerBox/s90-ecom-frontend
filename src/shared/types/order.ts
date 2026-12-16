@@ -12,7 +12,7 @@ export interface OrderItem {
   size: string
   quantity: number
   price: number
-  category: 'jerseys' | 'shoes'
+  category: 'jerseys' | 'shoes' | 'clothes'
   /** Jersey options chosen for this line (orders created in Admin › Manual Order). `price` already includes them. */
   customization?: OrderItemCustomization
 }

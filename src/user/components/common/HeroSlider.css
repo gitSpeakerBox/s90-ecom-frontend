@@ -71,6 +71,24 @@
   pointer-events: none;
 }
 
+/* Whole-slide link (Home slider): above the image and gradient, under the text.
+   The text block lets clicks through to it; the button stays clickable. */
+.hero-slider-slide-link {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: pointer;
+  -webkit-user-drag: none;
+}
+
+.hero-slider--whole-link .hero-slider-content {
+  pointer-events: none;
+}
+
+.hero-slider--whole-link .hero-slider-button {
+  pointer-events: auto;
+}
+
 /* Dark left-to-right gradient overlay on every slide */
 .hero-slider-gradient,
 .category-hero-gradient {
@@ -172,33 +190,52 @@
 }
 
 /* ─────────────────────────────────────────────
-   CTA Button – fully rounded pill shape
+   CTA Button – rectangular box: solid white on the dark side of the slide.
+   Bodoni Moda has fine hairlines, so the label is a little larger and bolder
+   than the old pill's to stay legible on photos.
    ───────────────────────────────────────────── */
 .hero-slider-button,
 .category-hero-button {
   background-color: var(--color-btn-hero-bg, #ffffff);
   color: var(--color-btn-hero-text, #111111);
   font-family: var(--font-body);
-  font-size: var(--font-size-btn, 11px);
-  font-weight: var(--fw-medium, 500);
+  font-size: 12px;
+  font-weight: var(--fw-semibold, 600);
+  line-height: 1;
   letter-spacing: var(--tracking-btn, 0.12em);
   text-transform: uppercase;
-  padding: 12px 28px;
+  min-height: 46px;
+  padding: 15px 34px;
   border: 1px solid var(--color-btn-hero-bg, #ffffff);
-  border-radius: var(--radius-pill, 999px);
+  border-radius: var(--radius-none, 0px);
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
 }
 
-.hero-slider-button:hover,
-.category-hero-button:hover {
-  background-color: #f0f0f0;
-  color: #000000;
+/* Desktop hover: the box turns transparent with a white outline (the slide behind is dark). */
+@media (hover: hover) and (pointer: fine) {
+  .hero-slider-button:hover,
+  .category-hero-button:hover {
+    background-color: transparent;
+    color: #ffffff;
+    border-color: #ffffff;
+  }
+}
+
+/* Tap / press feedback (mobile and desktop). */
+.hero-slider-button:active,
+.category-hero-button:active {
+  background-color: #e6e6e6;
+  color: #111111;
+  border-color: #e6e6e6;
+  transform: scale(0.98);
 }
 
 .hero-slider-button:focus,
@@ -436,8 +473,9 @@
 
   .hero-slider-button,
   .category-hero-button {
-    padding: 12px 24px;
-    font-size: 10.5px;
+    min-height: 44px;
+    padding: 14px 26px;
+    font-size: 11.5px;
   }
 }
 

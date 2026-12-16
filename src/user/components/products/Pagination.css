@@ -91,6 +91,6 @@
 }
 
 [dir="rtl"] .pagination-page-btn {
-  font-family: var(--font-arabic-body, "IBM Plex Sans Arabic", sans-serif);
+  font-family: var(--font-arabic-body);
 }
 

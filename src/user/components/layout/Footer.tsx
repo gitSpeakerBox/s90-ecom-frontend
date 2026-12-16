@@ -12,6 +12,7 @@ import {
   FOOTER_BOTTOM_DATA,
   type FooterLinkItem,
 } from './footerData'
+import { BrandText } from '../../../shared/components/BrandName/BrandName'
 import './Footer.css'
 
 const InstagramIcon = ({ size = 18, className = '' }: { size?: number; className?: string }) => (
@@ -268,11 +269,15 @@ export const Footer = () => {
         {/* ROW 3: Bottom Bar */}
         <div className="footer-row-bottom">
           <p className="footer-bottom-copyright">
-            {FOOTER_BOTTOM_DATA.copyrightKey
-              ? t(FOOTER_BOTTOM_DATA.copyrightKey, {
-                  defaultValue: FOOTER_BOTTOM_DATA.copyright,
-                })
-              : FOOTER_BOTTOM_DATA.copyright}
+            <BrandText
+              text={
+                FOOTER_BOTTOM_DATA.copyrightKey
+                  ? t(FOOTER_BOTTOM_DATA.copyrightKey, {
+                      defaultValue: FOOTER_BOTTOM_DATA.copyright,
+                    })
+                  : FOOTER_BOTTOM_DATA.copyright
+              }
+            />
           </p>
           {FOOTER_BOTTOM_DATA.legalLinks.length > 0 && (
           <ul className="footer-bottom-legal">

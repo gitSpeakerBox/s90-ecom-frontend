@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { ChevronDown, Check } from 'lucide-react'
+import { ChevronDown, Check, Globe } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import { countryDisplayName } from '../../../shared/services/countryService'
 import type { Country } from '../../../shared/data/countries'
@@ -82,6 +82,8 @@ export const TopBar = ({
             role="group"
             aria-label={t('topBar.languageSelection')}
           >
+            {/* Marks the language switch (decorative; the group is labelled). */}
+            <Globe size={13} strokeWidth={1.6} className="top-utility-lang-icon" aria-hidden="true" />
             <button
               type="button"
               className={`lang-btn ${language === 'en' ? 'active' : ''}`}

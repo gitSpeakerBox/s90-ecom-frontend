@@ -3,6 +3,7 @@ import { Layout } from '../components/layout/Layout'
 import { Landing } from '../pages/home/Landing'
 import { JerseysHome } from '../pages/home/JerseysHome'
 import { ShoesHome } from '../pages/home/ShoesHome'
+import { ClothesHome } from '../pages/home/ClothesHome'
 import { CollectionListing } from '../pages/catalog/CollectionListing'
 import { ProductPage } from '../pages/catalog/ProductPage/ProductPage'
 import { Orders } from '../pages/account/Orders/Orders'
@@ -42,6 +43,7 @@ export const AppRoutes = () => {
         <Route index element={<Landing />} />
         <Route path="jerseys" element={<JerseysHome />} />
         <Route path="shoes" element={<ShoesHome />} />
+        <Route path="clothes" element={<ClothesHome />} />
         <Route path="collection/:slug" element={<CollectionListing />} />
         <Route path="collections/:slug" element={<CollectionListing />} />
         <Route path="product/:slug" element={<ProductPage />} />

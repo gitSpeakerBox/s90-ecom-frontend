@@ -32,6 +32,8 @@ import {
   isPromotion,
   minimumAmountText,
   productTypesLabel,
+  isSingleAudience,
+  typesOfAudience,
   setCouponActive,
   updateCoupon,
   validateCoupon,
@@ -109,6 +111,7 @@ export function CouponsPage() {
   const columns: Column<ApiAdminCoupon>[] = [
     {
       key: 'name',
+      card: 'title',
       header: 'Coupon',
       render: (c) => (
         <span className="adm-coupon-name">
@@ -180,6 +183,7 @@ export function CouponsPage() {
     },
     {
       key: 'active',
+      card: 'badge',
       header: 'Status',
       render: (c) => (
         <div className="adm-coupon-status">
@@ -246,6 +250,7 @@ export function CouponsPage() {
               { value: 'all', label: 'All product types' },
               { value: 'jersey', label: 'Jerseys' },
               { value: 'shoe', label: 'Shoes' },
+              { value: 'clothes', label: 'Clothes' },
             ]}
           />
           <SelectFilter
@@ -276,6 +281,7 @@ export function CouponsPage() {
           <DataTable
             caption="Coupons"
             className="adm-coupons-table"
+            cardBelow={820}
             columns={columns}
             rows={pagination.pageItems}
             rowKey={(c) => c.id}
@@ -442,8 +448,9 @@ function CouponForm({ row, onSaved, onCancel }: { row: ApiAdminCoupon | null; on
       *
     </span>
   )
-  const single = values.audience === 'jersey' || values.audience === 'shoe'
-  const typeLabel = single ? (values.audience === 'shoe' ? 'shoes' : 'jerseys') : ''
+  const single = isSingleAudience(values.audience)
+  const typeLabel = single ? productTypesLabel([values.audience as CouponProductType]).toLowerCase() : ''
+  const multiLabel = values.audience === 'both' || values.audience === 'all' ? productTypesLabel(typesOfAudience(values.audience)).toLowerCase() : ''
   const amount = (key: 'percentValue' | 'percentMin' | 'flatValue' | 'flatMin', label: string, unit: '%' | 'QAR', placeholder: string, hint: string, isRequired: boolean) => (
     <label className="adm-field">
       <span className="adm-label">
@@ -541,7 +548,9 @@ function CouponForm({ row, onSaved, onCancel }: { row: ApiAdminCoupon | null; on
                 <Choice key={o.value} name="audience" selected={values.audience === o.value} title={o.label} onClick={() => chooseAudience(o.value)} />
               ))}
             </div>
-            {fieldError('audience') ?? <span className="adm-hint">Both applies the coupon to all jerseys and shoes.</span>}
+            {fieldError('audience') ?? (
+              <span className="adm-hint">Jerseys &amp; Shoes applies the coupon to all jerseys and shoes; All product types also includes clothes.</span>
+            )}
           </div>
 
           <label className="adm-field adm-field--full">
@@ -555,7 +564,7 @@ function CouponForm({ row, onSaved, onCancel }: { row: ApiAdminCoupon | null; on
               {...invalid('categoryId')}
             >
               <option value="">
-                {single ? `All ${typeLabel} (no category)` : values.audience === 'both' ? 'All jerseys & shoes (no category)' : 'Choose a product type first'}
+                {single ? `All ${typeLabel} (no category)` : multiLabel ? `All ${multiLabel} (no category)` : 'Choose a product type first'}
               </option>
               {categories.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -567,8 +576,8 @@ function CouponForm({ row, onSaved, onCancel }: { row: ApiAdminCoupon | null; on
               <span className="adm-hint">
                 {single
                   ? `Without a category the coupon applies to all ${typeLabel}.`
-                  : values.audience === 'both'
-                    ? 'A coupon for both product types applies to all jerseys and shoes (no category).'
+                  : multiLabel
+                    ? `A coupon for several product types applies to all ${multiLabel} (no category).`
                     : 'Categories are loaded from Admin › Categories for the selected product type.'}
               </span>
             )}

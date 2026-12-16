@@ -8,7 +8,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { AuthError, followUpOf } from '../../services/authService'
+import { AuthError, authService, followUpOf } from '../../services/authService'
 import { useLocale } from '../../context/LocaleContext'
 import { COUNTRIES } from '../../../shared/data/countries'
 import {
@@ -21,6 +21,10 @@ import {
 } from '../../../shared/utils/authValidation'
 import { GoogleIcon } from './Login'
 import { SignInFollowUp } from './SignInFollowUp'
+import { AppleSignInButton } from './AppleSignIn'
+import { useAppleSignIn } from './useAppleSignIn'
+import { BRAND_NAME } from '../../../shared/constants/brand'
+import { BrandText } from '../../../shared/components/BrandName/BrandName'
 import './AuthCommon.css'
 import './Signup.css'
 
@@ -66,6 +70,17 @@ export const Signup: React.FC = () => {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false)
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [generalSuccess, setGeneralSuccess] = useState<string | null>(null)
+
+  // Apple sign-up (a new Apple ID creates the customer account; an existing one signs in).
+  const { isAppleLoading, appleError, startAppleSignIn, clearAppleError } = useAppleSignIn({
+    returnTo: from,
+    onSignedIn: (path) => navigate(path, { replace: true }),
+    onStart: () => {
+      setGeneralError(null)
+      setGeneralSuccess(null)
+    },
+  })
+  const isSocialLoading = isGoogleLoading || isAppleLoading
 
   // Active country definition for phone length
   const activeCountryObj =
@@ -204,6 +219,7 @@ export const Signup: React.FC = () => {
   // ── Signup Submit Handler ───────────────────────────────────────────────
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    clearAppleError()
     setGeneralError(null)
     setGeneralSuccess(null)
 
@@ -232,7 +248,7 @@ export const Signup: React.FC = () => {
       })
       setGeneralSuccess(
         t('auth.accountCreatedSuccess', {
-          defaultValue: 'Account created successfully! Welcome to S90 SPORT.',
+          defaultValue: 'Account created successfully! Welcome to S90 Stores.',
         })
       )
       setTimeout(() => {
@@ -253,6 +269,8 @@ export const Signup: React.FC = () => {
 
   // ── Google Sign-Up Handler ──────────────────────────────────────────────
   const handleGoogleSignUp = async () => {
+    if (isSocialLoading) return
+    clearAppleError()
     setGeneralError(null)
     setGeneralSuccess(null)
     setIsGoogleLoading(true)
@@ -282,7 +300,7 @@ export const Signup: React.FC = () => {
           </h2>
           <p className="auth-subtitle" style={{ marginBottom: 20 }}>
             {t('common.currentlySignedIn', {
-              defaultValue: 'You are already registered and signed in to S90 SPORT.',
+              defaultValue: 'You are already registered and signed in to S90 Stores.',
             })}
           </p>
           <Link to="/" className="auth-submit-btn">
@@ -323,14 +341,16 @@ export const Signup: React.FC = () => {
       <div className="auth-card">
         {/* Card Header */}
         <header className="auth-header">
-          <span className="auth-eyebrow">S90 SPORT</span>
+          <span className="auth-eyebrow">
+            <BrandText text={BRAND_NAME} />
+          </span>
           <h1 className="auth-title">
             {t('auth.signUpTitle', { defaultValue: 'CREATE ACCOUNT' })}
           </h1>
           <p className="auth-subtitle">
             {t('auth.signUpSubtitle', {
               defaultValue:
-                'Join S90 SPORT to enjoy personalized shopping and order tracking.',
+                'Join S90 Stores to enjoy personalized shopping and order tracking.',
             })}
           </p>
         </header>
@@ -353,7 +373,7 @@ export const Signup: React.FC = () => {
 
         {/* Google sign-up waiting for a name or the existing account's password */}
         {pendingSignIn ? (
-          <SignInFollowUp onSignedIn={() => navigate(from, { replace: true })} onAbort={(message) => setGeneralError(message)} />
+          <SignInFollowUp onSignedIn={() => navigate(authService.appleRedirectReturnTo() ?? from, { replace: true })} onAbort={(message) => setGeneralError(message)} />
         ) : (
         <>
         {/* Registration Form */}
@@ -711,7 +731,7 @@ export const Signup: React.FC = () => {
           <button
             type="submit"
             className="auth-submit-btn"
-            disabled={isLoading || isGoogleLoading}
+            disabled={isLoading || isSocialLoading}
           >
             {isLoading ? (
               <>
@@ -742,7 +762,7 @@ export const Signup: React.FC = () => {
           type="button"
           onClick={handleGoogleSignUp}
           className="auth-google-btn"
-          disabled={isLoading || isGoogleLoading}
+          disabled={isLoading || isSocialLoading}
         >
           {isGoogleLoading ? (
             <>
@@ -758,6 +778,14 @@ export const Signup: React.FC = () => {
             </>
           )}
         </button>
+
+        {/* Sign up with Apple (Firebase) */}
+        <AppleSignInButton
+          loading={isAppleLoading}
+          disabled={isLoading || isGoogleLoading}
+          error={appleError}
+          onClick={startAppleSignIn}
+        />
         </>
         )}
 

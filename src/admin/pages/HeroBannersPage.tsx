@@ -18,10 +18,13 @@ import { ApiError, errorMessage } from '../../shared/api/client'
 import {
   HERO_BANNER_TYPES,
   HOME_PLACEMENTS,
+  HOME_PRODUCT_TYPE_LABEL,
+  HOME_PRODUCT_TYPE_PATH,
   HERO_TEXT_MAX,
   createHeroBanner,
   deleteHeroBanner,
   heroBannerValues,
+  heroCategoryMatches,
   heroCategoryOptions,
   listHeroBanners,
   setHeroBannerActive,
@@ -68,12 +71,33 @@ export function HeroBannersPage() {
     },
     {
       key: 'type',
+      card: 'title',
       header: 'Banner Type',
-      render: (r) => <Badge tone="neutral">{r.type}</Badge>,
-      sortValue: (r) => r.type,
+      render: (r) => (
+        <Badge tone="neutral">{r.type === 'Home' && r.homePlacement ? `Home · ${HOME_PRODUCT_TYPE_LABEL[r.homePlacement]}` : r.type}</Badge>
+      ),
+      sortValue: (r) => `${r.type} ${r.homePlacement ?? ''}`,
+    },
+    {
+      key: 'name',
+      header: 'Opens',
+      render: (r) => (
+        <span className="adm-cell-primary">
+          {r.type === 'Home' ? (r.homePlacement ? HOME_PRODUCT_TYPE_PATH[r.homePlacement] : '—') : r.banner.category?.name.en ?? 'No category'}
+        </span>
+      ),
+      sortValue: (r) => r.name.toLowerCase(),
+    },
+    {
+      key: 'caption',
+      card: 'full',
+      header: 'Caption',
+      render: (r) => <span>{r.caption || '—'}</span>,
+      sortValue: (r) => r.caption.toLowerCase(),
     },
     {
       key: 'active',
+      card: 'badge',
       header: 'Active',
       render: (r) => (
         <div className="adm-hero-status">
@@ -129,7 +153,7 @@ export function HeroBannersPage() {
     <div className="adm-stack">
       <PageHeader
         title="Hero Banners"
-        subtitle="Full-width banners at the top of the Home, Jerseys and Shoes pages."
+        subtitle="Full-width banners at the top of the Home, Jerseys, Shoes and Clothes pages."
         actions={
           <button type="button" className="adm-btn adm-btn--primary" onClick={() => setForm({ open: true, row: null })}>
             <Plus size={16} aria-hidden="true" /> Add Hero Banner
@@ -224,7 +248,13 @@ interface CropSource {
   initial: CropState | null
 }
 
-/** Add / Edit Hero Banner form: Banner Type (+ Home Placement), Categories, banner text (EN/AR), Banner Image. The headline is the category's name. */
+/**
+ * Add / Edit Hero Banner form:
+ *   Home:                      Product Type, English / Arabic Caption, Hero Banner Image
+ *                              (opens /jerseys, /shoes or /clothes; no category, no link)
+ *   Jerseys / Shoes / Clothes: Category of that type, English / Arabic Caption, Hero Image
+ *                              (opens the category's page)
+ */
 function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: () => void }) {
   const { commit } = useAdminData()
   const [saving, setSaving] = useState(false)
@@ -241,19 +271,31 @@ function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: (
     if (original.current && !original.current.remote) URL.revokeObjectURL(original.current.url)
   }, [])
   const [values, setValues] = useState<HeroBannerInput>(() =>
-    row ? heroBannerValues(row) : { type: '', homePlacement: '', text: '', textAr: '', category: '', image: '' }
+    row
+      ? heroBannerValues(row)
+      : { type: '', homePlacement: '', text: '', textAr: '', category: '', image: '' }
   )
   const [errors, setErrors] = useState<Partial<Record<keyof HeroBannerInput, string>>>({})
-  const categoryOptions = heroCategoryOptions()
+  /** Only the selected section's categories (none for Home). */
+  const categoryOptions = heroCategoryOptions(values.type)
   const set = <K extends keyof HeroBannerInput>(key: K, value: HeroBannerInput[K]) => {
     setValues((v) => ({ ...v, [key]: value }))
     setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
-  /** Changing the type clears Home Placement unless the type is Home. */
+  /**
+   * Changing the section keeps only what still applies: the Product Type for Home,
+   * the category only if it belongs to the new section's product type.
+   * Captions and image are kept.
+   */
   const chooseType = (type: HeroBannerInput['type']) => {
-    setValues((v) => ({ ...v, type, homePlacement: type === 'Home' ? v.homePlacement : '' }))
-    setErrors((e) => ({ ...e, type: undefined, homePlacement: undefined }))
+    setValues((v) => ({
+      ...v,
+      type,
+      homePlacement: type === 'Home' ? v.homePlacement : '',
+      category: heroCategoryMatches(type, v.category) ? v.category : '',
+    }))
+    setErrors((e) => ({ ...e, type: undefined, homePlacement: undefined, category: undefined }))
   }
 
   const onImage = (e: ChangeEvent<HTMLInputElement>) => {
@@ -317,12 +359,17 @@ function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: (
     }
     const errs = validateHeroBanner(values)
     setErrors(errs)
-    const firstInvalid = (['type', 'homePlacement', 'category', 'text', 'textAr', 'image'] as const).find((k) => errs[k])
+    const firstInvalid = (
+      ['type', 'homePlacement', 'category', 'text', 'textAr', 'image'] as const
+    ).find((k) => errs[k])
     if (firstInvalid) {
       e.currentTarget.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus()
       return
     }
-    const name = categoryOptions.find((o) => o.value === values.category)?.label ?? values.category
+    const name =
+      values.type === 'Home'
+        ? `Home · ${values.homePlacement ? HOME_PRODUCT_TYPE_LABEL[values.homePlacement] : ''}`
+        : categoryOptions.find((o) => o.value === values.category)?.label ?? values.type
     setSaving(true)
     try {
       // Saved in MongoDB (image uploaded to Cloudinary) before anything is shown as done.
@@ -335,7 +382,11 @@ function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: (
       if (err instanceof ApiError) {
         const fieldErrors: Partial<Record<keyof HeroBannerInput, string>> = {}
         for (const issue of err.issues) {
-          if (issue.path === 'categoryId') fieldErrors.category = issue.message
+          if (issue.path === 'categoryId') {
+            if (values.type === 'Home') fieldErrors.homePlacement = issue.message
+            else fieldErrors.category = issue.message
+          } else if (issue.path === 'content.text.en') fieldErrors.text = issue.message
+          else if (issue.path === 'content.text.ar') fieldErrors.textAr = issue.message
           else if (issue.path === 'placement' || issue.path === 'kind') fieldErrors.type = issue.message
           else if (issue.path === 'image' || issue.file) fieldErrors.image = issue.file ? `${issue.file}: ${issue.message}` : issue.message
         }
@@ -386,12 +437,12 @@ function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: (
               </option>
             ))}
           </select>
-          {fieldError('type')}
+          {fieldError('type') ?? <span className="adm-hint">Where the banner appears: the Home slider or the Jerseys, Shoes or Clothes page.</span>}
         </label>
 
         {values.type === 'Home' && (
           <label className="adm-field adm-field--full">
-            <span className="adm-label">Home Placement {required}</span>
+            <span className="adm-label">Product Type {required}</span>
             <select
               className="adm-select"
               name="homePlacement"
@@ -400,83 +451,93 @@ function HeroBannerForm({ row, onDone }: { row: HeroBannerView | null; onDone: (
               {...invalid('homePlacement')}
             >
               <option value="" disabled>
-                Select a section
+                Select a product type
               </option>
               {HOME_PLACEMENTS.map((p) => (
                 <option key={p} value={p}>
-                  {p}
+                  {HOME_PRODUCT_TYPE_LABEL[p]}
                 </option>
               ))}
             </select>
-            {fieldError('homePlacement') ?? <span className="adm-hint">The Home page section this banner appears in.</span>}
+            {fieldError('homePlacement') ?? (
+              <span className="adm-hint">
+                {values.homePlacement
+                  ? `Clicking the banner opens ${HOME_PRODUCT_TYPE_PATH[values.homePlacement]}.`
+                  : 'Clicking the banner opens the Jerseys, Shoes or Clothes page.'}
+              </span>
+            )}
           </label>
         )}
 
-        <label className="adm-field adm-field--full">
-          <span className="adm-label">Categories {required}</span>
-          <select
-            className="adm-select"
-            name="category"
-            value={values.category}
-            onChange={(e) => set('category', e.target.value)}
-            {...invalid('category')}
-          >
-            <option value="" disabled>
-              Select a category
-            </option>
-            {(['Jerseys', 'Shoes'] as const).map((group) => (
-              <optgroup key={group} label={group}>
-                {categoryOptions
-                  .filter((o) => o.type === group)
-                  .map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {/* The ID tells apart categories that share a name. */}
-                      {`${o.label} (${o.value})${o.active ? '' : ' — inactive'}`}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-          {fieldError('category') ?? (
-            <span className="adm-hint">The category’s name is shown on the banner, and clicking it opens the category’s page.</span>
-          )}
-        </label>
+        {(values.type === 'Jerseys' || values.type === 'Shoes' || values.type === 'Clothes') && (
+          <label className="adm-field adm-field--full">
+            <span className="adm-label">Category {required}</span>
+            <select
+              className="adm-select"
+              name="category"
+              value={values.category}
+              onChange={(e) => set('category', e.target.value)}
+              {...invalid('category')}
+            >
+              <option value="" disabled>
+                {categoryOptions.length ? `Select a ${values.type} category` : `No ${values.type} categories yet`}
+              </option>
+              {categoryOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {/* The slug tells apart categories that share a name. */}
+                  {`${o.label} (${o.value})${o.active ? '' : ' — inactive'}`}
+                </option>
+              ))}
+            </select>
+            {fieldError('category') ?? (
+              <span className="adm-hint">
+                {categoryOptions.length
+                  ? 'Clicking the banner opens this category’s page.'
+                  : `Add a ${values.type} category in Admin › Categories first.`}
+              </span>
+            )}
+          </label>
+        )}
 
-        <label className="adm-field adm-field--full">
-          <span className="adm-label">Banner Text (English)</span>
-          <textarea
-            className="adm-textarea"
-            name="text"
-            rows={2}
-            value={values.text}
-            maxLength={HERO_TEXT_MAX}
-            placeholder="Text shown inside the banner, under the name"
-            onChange={(e) => set('text', e.target.value)}
-            {...invalid('text')}
-          />
-          {fieldError('text')}
-        </label>
+        {values.type && (
+          <>
+            <label className="adm-field adm-field--full">
+              <span className="adm-label">English Caption</span>
+              <textarea
+                className="adm-textarea"
+                name="text"
+                rows={2}
+                value={values.text}
+                maxLength={HERO_TEXT_MAX}
+                placeholder="Caption shown on the banner (English)"
+                onChange={(e) => set('text', e.target.value)}
+                {...invalid('text')}
+              />
+              {fieldError('text')}
+            </label>
 
-        <label className="adm-field adm-field--full">
-          <span className="adm-label">Banner Text (Arabic)</span>
-          <textarea
-            className="adm-textarea"
-            name="textAr"
-            dir="rtl"
-            lang="ar"
-            rows={2}
-            value={values.textAr}
-            maxLength={HERO_TEXT_MAX}
-            placeholder="النص الظاهر داخل البانر، أسفل الاسم"
-            onChange={(e) => set('textAr', e.target.value)}
-            {...invalid('textAr')}
-          />
-          {fieldError('textAr')}
-        </label>
+            <label className="adm-field adm-field--full">
+              <span className="adm-label">Arabic Caption</span>
+              <textarea
+                className="adm-textarea"
+                name="textAr"
+                dir="rtl"
+                lang="ar"
+                rows={2}
+                value={values.textAr}
+                maxLength={HERO_TEXT_MAX}
+                placeholder="النص الظاهر على البانر (بالعربية)"
+                onChange={(e) => set('textAr', e.target.value)}
+                {...invalid('textAr')}
+              />
+              {fieldError('textAr')}
+            </label>
+          </>
+        )}
 
         <div className="adm-field adm-field--full">
           <span className="adm-label" id="hero-image-label">
-            Banner Image {required}
+            {values.type === 'Home' ? 'Hero Banner Image' : 'Hero Image'} {required}
           </span>
           {cropping ? (
             <>

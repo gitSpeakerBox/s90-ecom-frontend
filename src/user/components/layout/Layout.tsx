@@ -1,15 +1,17 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { Header } from './Header'
 import { Footer } from './Footer'
-import { getJerseysPageHeroSlides, getLandingHeroSlides, getShoesPageHeroSlides } from '../../services/landingService'
+import { getClothesPageHeroSlides, getCombinedLandingHeroSlides, getJerseysPageHeroSlides, getShoesPageHeroSlides } from '../../services/landingService'
 import { useAnnouncementCoupons } from '../../../shared/services/couponService'
 import './Layout.css'
 
 /** Pages that open with a full-width hero slider, and where their slides come from. */
 const HERO_ROUTES: Record<string, () => unknown[]> = {
-  '/': getLandingHeroSlides,
+  // Home: the combined Jerseys + Shoes + Clothes slider.
+  '/': getCombinedLandingHeroSlides,
   '/jerseys': getJerseysPageHeroSlides,
   '/shoes': getShoesPageHeroSlides,
+  '/clothes': getClothesPageHeroSlides,
 }
 const AUTH_ROUTES = new Set(['/login', '/signup', '/forgot-password', '/register'])
 

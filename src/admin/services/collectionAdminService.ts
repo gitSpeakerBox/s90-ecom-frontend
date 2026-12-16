@@ -17,10 +17,16 @@ import { getText } from './localeTextService'
  * nothing is kept only in the browser. Categories have no image.
  */
 
-export type CollectionTypeLabel = 'Jerseys' | 'Shoes'
+export type CollectionTypeLabel = 'Jerseys' | 'Shoes' | 'Clothes'
+
+const TYPE_LABELS: Record<CollectionConfig['type'], CollectionTypeLabel> = {
+  jersey: 'Jerseys',
+  shoe: 'Shoes',
+  clothes: 'Clothes',
+}
 
 export function typeLabel(type: CollectionConfig['type']): CollectionTypeLabel {
-  return type === 'jersey' ? 'Jerseys' : 'Shoes'
+  return TYPE_LABELS[type]
 }
 
 export interface CollectionView {
@@ -79,7 +85,7 @@ export async function setActive(config: CollectionConfig, active: boolean): Prom
 export interface CategoryInput {
   name: string
   nameAr: string
-  /** Section: 'shoe' (Shoes) or 'jersey' (Jerseys); '' until chosen. */
+  /** Section: 'jersey' (Jerseys), 'shoe' (Shoes) or 'clothes' (Clothes); '' until chosen. */
   type: CollectionConfig['type'] | ''
 }
 
@@ -110,7 +116,7 @@ export function validateCategory(
   else if (nameAr.length > CATEGORY_NAME_MAX) errors.nameAr = `Use ${CATEGORY_NAME_MAX} characters or fewer.`
   else if (!ARABIC_LETTERS.test(nameAr)) errors.nameAr = 'Use Arabic characters for the Arabic name.'
 
-  if (input.type !== 'shoe' && input.type !== 'jersey') errors.type = 'Choose Shoes or Jerseys.'
+  if (input.type !== 'shoe' && input.type !== 'jersey' && input.type !== 'clothes') errors.type = 'Choose Jerseys, Shoes or Clothes.'
 
   return errors
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import { useLatestProducts } from '../../hooks/useLatestProducts'
+import type { ProductType } from '../../../shared/types/product'
 import { ListingGridSection } from '../products/ListingGridSection'
 // Same container as the Jerseys / Shoes pages' product listing (product-area-container).
 import '../products/ProductHeader.css'
@@ -12,7 +13,7 @@ import './LatestProducts.css'
 export const LATEST_PRODUCTS_COUNT = 4
 
 interface LatestProductsProps {
-  type: 'jersey' | 'shoe'
+  type: ProductType
   heading: string
   /** "View all" target (the type's catalogue page). */
   viewAllTo: string

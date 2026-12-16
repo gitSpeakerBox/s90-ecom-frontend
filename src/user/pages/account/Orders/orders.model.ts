@@ -8,7 +8,7 @@ import type { Order, OrderItemCustomization, OrderStatus } from '../../../../sha
 export type Translate = (key: string, options?: Record<string, unknown>) => string
 
 export type OrderStatusFilter = OrderStatus | 'all'
-export type OrderCategoryTab = 'all' | 'jerseys' | 'shoes'
+export type OrderCategoryTab = 'all' | 'jerseys' | 'shoes' | 'clothes'
 
 /** Delivery steps, in order (the progress tracker and the timeline). */
 export const ORDER_STEPS: OrderStatus[] = [
@@ -96,10 +96,10 @@ export function matchesSearch(order: Order, query: string): boolean {
   return matchId || matchItem
 }
 
-const hasCategory = (order: Order, category: 'jerseys' | 'shoes') =>
+const hasCategory = (order: Order, category: Exclude<OrderCategoryTab, 'all'>) =>
   order.items.some((i) => i.category === category)
 
-/** Counts on the All / Jerseys / Shoes tabs (they respect the search). */
+/** Counts on the All / Jerseys / Shoes / Clothes tabs (they respect the search). */
 export function categoryCounts(orders: Order[], search: string): Record<OrderCategoryTab, number> {
   const query = normalizeSearch(search)
   const pool = query ? orders.filter((order) => matchesSearch(order, query)) : orders
@@ -107,6 +107,7 @@ export function categoryCounts(orders: Order[], search: string): Record<OrderCat
     all: pool.length,
     jerseys: pool.filter((o) => hasCategory(o, 'jerseys')).length,
     shoes: pool.filter((o) => hasCategory(o, 'shoes')).length,
+    clothes: pool.filter((o) => hasCategory(o, 'clothes')).length,
   }
 }
 
@@ -115,6 +116,7 @@ export function filterByTabAndSearch(orders: Order[], tab: OrderCategoryTab, sea
   return orders.filter((order) => {
     if (tab === 'jerseys' && !hasCategory(order, 'jerseys')) return false
     if (tab === 'shoes' && !hasCategory(order, 'shoes')) return false
+    if (tab === 'clothes' && !hasCategory(order, 'clothes')) return false
     if (search && !matchesSearch(order, normalizeSearch(search))) return false
     return true
   })

@@ -94,11 +94,31 @@
 
   .adm-modal {
     max-height: 92vh;
+    max-height: 92dvh;
     border-radius: var(--adm-radius-lg) var(--adm-radius-lg) 0 0;
   }
 
+  .adm-dialog__body {
+    overscroll-behavior: contain;
+  }
+
+  /* Footer buttons stay visible below the scrolling body and wrap instead of overflowing. */
   .adm-dialog__footer {
     border-radius: 0;
+    flex-wrap: wrap;
+  }
+
+  .adm-dialog__footer > .adm-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  /* Form footers inside the scrolling body (Save / Cancel) stay pinned to its bottom edge. */
+  .adm-dialog__body .adm-dialog__footer {
+    position: sticky;
+    bottom: -20px;
+    z-index: 2;
   }
 }
 

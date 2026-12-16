@@ -12,6 +12,7 @@ import { BadgeSelector } from '../products/BadgeSelector'
 import { buildCartPayload, productKindOf } from '../products/options/productSelection.model'
 import { useProductSelection } from '../products/options/useProductSelection'
 import { ProductAddOns, ProductPersonalisation, ProductStyleOptions } from '../products/options/ProductOptionControls'
+import { hasSizeGuide } from '../products/sizeGuideAvailability'
 import './QuickAddModal.css'
 
 interface QuickAddModalDialogProps {
@@ -93,7 +94,7 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
   const displayImage = product.images?.[0]
 
   const brandLine = (() => {
-    if (product.productType === 'shoe') {
+    if (product.productType === 'shoe' || product.productType === 'clothes') {
       return localizedProduct.brand || localizedProduct.brandOrTeam || null
     }
     return (
@@ -230,13 +231,15 @@ const QuickAddModalDialog: React.FC<QuickAddModalDialogProps> = ({
               <span className="quick-add-sizes-label">
                 {t('quickAdd.selectSize', { defaultValue: 'Select size' })}
               </span>
-              <button
-                type="button"
-                className="quick-add-size-guide-btn"
-                onClick={(e) => e.preventDefault()}
-              >
-                {t('quickAdd.sizeGuide', { defaultValue: 'Size guide' })}
-              </button>
+              {hasSizeGuide(product) && (
+                <button
+                  type="button"
+                  className="quick-add-size-guide-btn"
+                  onClick={(e) => e.preventDefault()}
+                >
+                  {t('quickAdd.sizeGuide', { defaultValue: 'Size guide' })}
+                </button>
+              )}
             </div>
 
             <div

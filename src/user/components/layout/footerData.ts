@@ -104,7 +104,7 @@ export const FOOTER_SERVICE: FooterSection = {
 }
 
 export const FOOTER_BOTTOM_DATA = {
-  copyright: '© 2024 S90 SPORT. EST. DOHA.',
+  copyright: '© 2024 S90 Stores. EST. DOHA.',
   copyrightKey: 'footer.copyright',
   legalLinks: [] as FooterLinkItem[],
 }

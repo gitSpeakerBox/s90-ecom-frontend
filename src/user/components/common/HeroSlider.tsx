@@ -18,6 +18,12 @@ export interface HeroSliderProps {
   slides?: HeroSlideItem[]
   ariaLabel?: string
   className?: string
+  /**
+   * The whole slide opens its link (not only the button). Swipes and drags
+   * never navigate (clicks after a drag are suppressed). Slides whose image is
+   * missing or fails to load are left out, so no empty slide is shown.
+   */
+  wholeSlideLink?: boolean
   // Single-slide backwards compatibility props
   eyebrow?: string
   titleLine1?: string
@@ -35,6 +41,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
   slides: propSlides,
   ariaLabel,
   className,
+  wholeSlideLink = false,
   eyebrow,
   titleLine1,
   titleLine2,
@@ -47,12 +54,17 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
   buttonHref = '#catalog-grid',
 }) => {
   const { t } = useLocale()
+  // Images that failed to load (their slides are dropped when wholeSlideLink is set).
+  const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set())
 
   // Normalize slides
   const slides: HeroSlideItem[] = useMemo(() => {
     if (propSlides && propSlides.length > 0) {
-      return propSlides
+      if (!wholeSlideLink) return propSlides
+      // May be empty (every image missing or broken): the slider then renders nothing.
+      return propSlides.filter((s) => Boolean(s.image?.trim()) && !failedImages.has(s.image))
     }
+    if (wholeSlideLink) return []
     return [
       {
         image: image || '',
@@ -67,6 +79,8 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
     ]
   }, [
     propSlides,
+    wholeSlideLink,
+    failedImages,
     image,
     eyebrow,
     titleLine1,
@@ -104,8 +118,11 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
   // Ensure currentIndex is properly positioned if slides count changes
   if (count !== prevCount) {
     setPrevCount(count)
-    if (count > 1 && currentIndex === 0) {
-      setCurrentIndex(1)
+    if (count > 1 && (currentIndex === 0 || currentIndex > count)) {
+      // A slide was removed (e.g. its image failed): stay within the real slides.
+      setCurrentIndex(currentIndex === 0 ? 1 : count)
+    } else if (count <= 1 && currentIndex !== 0) {
+      setCurrentIndex(0)
     }
   }
 
@@ -368,12 +385,18 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
     [currentIndex, setTransitionSafetyTimeout]
   )
 
+  // Drags may start on the whole-slide link; only the controls and the button are excluded.
+  const isNonDragTarget = (target: EventTarget) => {
+    const el = target as HTMLElement
+    return Boolean(
+      el.closest('.hero-slider-controls') ||
+        el.closest('.category-hero-controls') ||
+        (el.closest('a') && !el.closest('.hero-slider-slide-link'))
+    )
+  }
+
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (
-      (e.target as HTMLElement).closest('.hero-slider-controls') ||
-      (e.target as HTMLElement).closest('.category-hero-controls') ||
-      (e.target as HTMLElement).closest('a')
-    ) {
+    if (isNonDragTarget(e.target)) {
       return
     }
     if (e.touches.length === 1) {
@@ -397,11 +420,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
   }
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    if (
-      (e.target as HTMLElement).closest('.hero-slider-controls') ||
-      (e.target as HTMLElement).closest('.category-hero-controls') ||
-      (e.target as HTMLElement).closest('a')
-    ) {
+    if (isNonDragTarget(e.target)) {
       return
     }
     startDrag(e.clientX, e.clientY)
@@ -430,10 +449,12 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
     }
   }
 
+  if (count === 0) return null
+
   return (
     <section
       ref={heroRef}
-      className={`hero-slider category-hero ${className || ''}`}
+      className={`hero-slider category-hero${wholeSlideLink ? ' hero-slider--whole-link' : ''} ${className || ''}`}
       aria-label={ariaLabel || t('hero.slideControlsAria')}
       aria-live="off"
       onMouseEnter={() => setIsHovered(true)}
@@ -486,7 +507,33 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
                   alt={slide.imageAlt || slide.title.replace('\n', ' ')}
                   className="hero-slider-image category-hero-image"
                   loading={logicalIdx === 0 ? 'eager' : 'lazy'}
+                  draggable={false}
+                  onError={
+                    wholeSlideLink && slide.image
+                      ? () => setFailedImages((prev) => (prev.has(slide.image) ? prev : new Set(prev).add(slide.image)))
+                      : undefined
+                  }
                 />
+                {wholeSlideLink && (
+                  // Whole-slide target; the button below stays the accessible (focusable) link.
+                  slide.to.startsWith('/') ? (
+                    <Link
+                      to={slide.to}
+                      className="hero-slider-slide-link"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      draggable={false}
+                    />
+                  ) : (
+                    <a
+                      href={slide.to}
+                      className="hero-slider-slide-link"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      draggable={false}
+                    />
+                  )
+                )}
                 <div className="hero-slider-gradient category-hero-gradient" aria-hidden="true" />
                 <div className="hero-slider-content category-hero-content">
                   <span className="hero-slider-eyebrow category-hero-eyebrow">{slide.eyebrow}</span>

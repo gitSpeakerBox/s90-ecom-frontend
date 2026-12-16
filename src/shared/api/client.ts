@@ -1,5 +1,5 @@
 /**
- * Central API client for the S90 SPORT backend.
+ * Central API client for the S90 Stores backend.
  *
  * - Authentication is a server-side session in an HttpOnly cookie, so every
  *   request is sent with `credentials: 'include'` and no token is ever stored
@@ -70,6 +70,8 @@ export interface RequestOptions {
   /** Whose session (and CSRF token) the request uses. */
   scope?: ApiScope
   signal?: AbortSignal
+  /** Extra request headers (e.g. Idempotency-Key). */
+  headers?: Record<string, string>
 }
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
@@ -82,7 +84,7 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
   const scope = options.scope ?? 'customer'
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' }
   let body: BodyInit | undefined
   if (options.body instanceof FormData) {
     body = options.body // the browser sets the multipart boundary

@@ -15,10 +15,18 @@ import { collectionName } from './collectionAdminService'
  * on the storefront until they are given a name and product type.
  */
 
-export type CouponProductType = 'jersey' | 'shoe'
+export type CouponProductType = 'jersey' | 'shoe' | 'clothes'
 export type CouponDiscountType = 'percentage' | 'fixed'
-/** Product type choice of the form: Jerseys, Shoes or both. */
-export type CouponAudience = 'jersey' | 'shoe' | 'both'
+/**
+ * Product type choice of the form: one type, Jerseys & Shoes ('both', as saved
+ * before Clothes existed), or every product type ('all': Jerseys, Shoes and Clothes).
+ */
+export type CouponAudience = 'jersey' | 'shoe' | 'clothes' | 'both' | 'all'
+
+/** A single-type audience (a category can be chosen). */
+export const isSingleAudience = (a: CouponAudience | ''): a is CouponProductType => a === 'jersey' || a === 'shoe' || a === 'clothes'
+
+const ALL_COUPON_TYPES: CouponProductType[] = ['jersey', 'shoe', 'clothes']
 
 export interface ApiAdminCoupon {
   id: string
@@ -44,17 +52,44 @@ export const FLAT_MIN_ORDER = 200
 export const AUDIENCE_OPTIONS: { value: CouponAudience; label: string }[] = [
   { value: 'jersey', label: 'Jerseys' },
   { value: 'shoe', label: 'Shoes' },
-  { value: 'both', label: 'Both Jerseys & Shoes' },
+  { value: 'clothes', label: 'Clothes' },
+  { value: 'both', label: 'Jerseys & Shoes' },
+  { value: 'all', label: 'All product types' },
 ]
 export const DISCOUNT_TYPE_LABEL: Record<CouponDiscountType, string> = { percentage: 'Percentage (%)', fixed: 'Flat discount' }
 
-const TYPE_LABEL: Record<CouponProductType, string> = { jersey: 'Jerseys', shoe: 'Shoes' }
+const TYPE_LABEL: Record<CouponProductType, string> = { jersey: 'Jerseys', shoe: 'Shoes', clothes: 'Clothes' }
 
-export const audienceOf = (types: CouponProductType[] | undefined): CouponAudience | '' =>
-  !types?.length ? '' : types.includes('jersey') && types.includes('shoe') ? 'both' : types[0] ?? ''
-const typesOf = (audience: CouponAudience | ''): CouponProductType[] => (audience === 'both' ? ['jersey', 'shoe'] : audience ? [audience] : [])
+/**
+ * The form choice for saved product types. Each combination is matched exactly;
+ * a combination the form does not offer (e.g. Shoes & Clothes) shows no choice,
+ * so it is never changed silently on save.
+ */
+export function audienceOf(types: CouponProductType[] | undefined): CouponAudience | '' {
+  const set = new Set(types ?? [])
+  if (set.size === 0) return ''
+  if (ALL_COUPON_TYPES.every((t) => set.has(t))) return 'all'
+  if (set.size === 2 && set.has('jersey') && set.has('shoe')) return 'both'
+  if (set.size === 1) return [...set][0]
+  return ''
+}
 
-/** "Jerseys", "Shoes" or "Jerseys & Shoes". */
+export function typesOfAudience(audience: CouponAudience | ''): CouponProductType[] {
+  switch (audience) {
+    case 'all':
+      return [...ALL_COUPON_TYPES]
+    case 'both':
+      return ['jersey', 'shoe']
+    case 'jersey':
+    case 'shoe':
+    case 'clothes':
+      return [audience]
+    default:
+      return []
+  }
+}
+
+/** "Jerseys", "Shoes", "Clothes", "Jerseys & Shoes", … */
 export const productTypesLabel = (types: CouponProductType[] | undefined) => (types ?? []).map((t) => TYPE_LABEL[t]).join(' & ')
 
 export async function fetchAdminCoupons(): Promise<ApiAdminCoupon[]> {
@@ -90,7 +125,7 @@ export interface CouponCategoryOption {
 
 /** Categories of a single product type (Admin › Categories, loaded from MongoDB); none for Both. */
 export function couponCategoryOptions(audience: CouponAudience | ''): CouponCategoryOption[] {
-  if (audience !== 'jersey' && audience !== 'shoe') return []
+  if (!isSingleAudience(audience)) return []
   return ALL_COLLECTION_CONFIGS.filter((c) => c.id && c.type === audience).map((c) => ({
     value: c.id as string,
     label: collectionName(c, 'en'),
@@ -185,7 +220,7 @@ export function validateCoupon(input: CouponInput): Partial<Record<keyof CouponI
   else if (!ARABIC_LETTERS.test(ar)) errors.nameAr = 'Use Arabic characters for the Arabic name.'
   const code = input.code.trim()
   if (code && !COUPON_CODE.test(code)) errors.code = 'Use 3–40 letters, numbers, - or _ (no spaces).'
-  if (!input.audience) errors.audience = 'Choose Jerseys, Shoes or both.'
+  if (!input.audience) errors.audience = 'Choose the product type(s).'
   else if (input.categoryId && !couponCategoryOptions(input.audience).some((o) => o.value === input.categoryId)) {
     errors.categoryId = 'Choose a category of this product type.'
   }
@@ -218,9 +253,9 @@ function couponFields(input: CouponInput): Record<string, unknown> {
     name: { en: input.nameEn.trim(), ar: input.nameAr.trim() },
     // Optional checkout code; null removes it.
     code: input.code.trim() ? input.code.trim().toUpperCase() : null,
-    productTypes: typesOf(input.audience),
+    productTypes: typesOfAudience(input.audience),
     // A category only with a single product type.
-    categoryId: input.audience !== 'both' && input.categoryId ? input.categoryId : null,
+    categoryId: isSingleAudience(input.audience) && input.categoryId ? input.categoryId : null,
     discountType: input.discountType,
     value: Number((percentage ? input.percentValue : input.flatValue).trim()),
     // Saved separately from the discount; cleared when a percentage has no minimum.

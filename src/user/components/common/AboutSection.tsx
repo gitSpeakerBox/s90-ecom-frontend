@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useLocale } from '../../context/LocaleContext'
+import { BrandText } from '../../../shared/components/BrandName/BrandName'
 import './AboutSection.css'
 
 export const AboutSection: React.FC = () => {
@@ -10,7 +11,9 @@ export const AboutSection: React.FC = () => {
     <section className="about-section" aria-labelledby="about-section-title">
       <div className="about-container">
         <div className="about-col-left">
-          <p className="about-label">{t('about.label')}</p>
+          <p className="about-label">
+            <BrandText text={t('about.label')} />
+          </p>
           <h2 id="about-section-title" className="about-title">
             {t('about.title')}
           </h2>

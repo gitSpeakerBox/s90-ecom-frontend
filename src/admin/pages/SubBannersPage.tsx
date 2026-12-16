@@ -16,15 +16,15 @@ import { useAdminData } from '../context/AdminDataContext'
 import { ApiError, errorMessage } from '../../shared/api/client'
 import { usePagination } from '../hooks/usePagination'
 import {
-  SUB_BANNER_TYPE_LABEL,
-  SUB_BANNER_TYPE_OPTIONS,
-  HOME_PLACEMENTS,
+  SUB_BANNER_SECTIONS,
   createSubBanner,
   deleteSubBanner,
-  heroCategoryOptions,
   listSubBanners,
   setSubBannerActive,
   subBannerValues,
+  subCategoryMatches,
+  subCategoryOptions,
+  subSectionLabel,
   updateSubBanner,
   validateSubBanner,
 } from '../services/bannerAdminService'
@@ -65,12 +65,14 @@ export function SubBannersPage() {
     },
     {
       key: 'type',
-      header: 'Type',
-      render: (r) => <Badge tone="neutral">{SUB_BANNER_TYPE_LABEL[r.type]}</Badge>,
-      sortValue: (r) => SUB_BANNER_TYPE_LABEL[r.type],
+      card: 'title',
+      header: 'Section',
+      render: (r) => <Badge tone="neutral">{subSectionLabel(r.placement)}</Badge>,
+      sortValue: (r) => subSectionLabel(r.placement),
     },
     {
       key: 'active',
+      card: 'badge',
       header: 'Active',
       render: (r) => (
         <div className="adm-sub-status">
@@ -126,7 +128,7 @@ export function SubBannersPage() {
     <div className="adm-stack">
       <PageHeader
         title="Sub Banners"
-        subtitle="Category banners in the sub banner sections of the Home, Jerseys and Shoes pages."
+        subtitle="Category banners in the Home page Jerseys, Shoes and Clothes sections and on the Jerseys, Shoes and Clothes pages."
         actions={
           <button type="button" className="adm-btn adm-btn--primary" onClick={() => setForm({ open: true, row: null })}>
             <Plus size={16} aria-hidden="true" /> Add Sub Banner
@@ -186,7 +188,7 @@ export function SubBannersPage() {
       >
         {confirm && (
           <p style={{ fontSize: 14, color: 'var(--adm-text-2)' }}>
-            Delete the {SUB_BANNER_TYPE_LABEL[confirm.type]} banner{' '}
+            Delete the {subSectionLabel(confirm.placement)} banner{' '}
             <strong style={{ color: 'var(--adm-text)' }}>“{confirm.name}”</strong>? It will be removed from the storefront.
           </p>
         )}
@@ -198,7 +200,10 @@ export function SubBannersPage() {
 const SUB_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const SUB_IMAGE_MAX_BYTES = 2 * 1024 * 1024
 
-/** Add / Edit Sub Banner form: Type, Category, Image. The storefront shows the category's name on the banner. */
+/**
+ * Add / Edit Sub Banner form: Section, Category (only the section's product type), Image.
+ * The storefront shows the category's name on the banner.
+ */
 function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () => void }) {
   const { commit } = useAdminData()
   const [saving, setSaving] = useState(false)
@@ -208,19 +213,20 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
   }, [])
   const [values, setValues] = useState<SubBannerInput>(() =>
-    row ? subBannerValues(row) : { type: '', homePlacement: '', category: '', image: '' }
+    row ? subBannerValues(row) : { placement: '', category: '', image: '' }
   )
   const [errors, setErrors] = useState<Partial<Record<keyof SubBannerInput, string>>>({})
-  const categoryOptions = heroCategoryOptions()
+  /** Only the selected section's categories (Jerseys, Shoes or Clothes). */
+  const categoryOptions = subCategoryOptions(values.placement)
   const set = <K extends keyof SubBannerInput>(key: K, value: SubBannerInput[K]) => {
     setValues((v) => ({ ...v, [key]: value }))
     setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
-  /** Changing the type clears Home Placement unless the type is home. */
-  const chooseType = (type: SubBannerInput['type']) => {
-    setValues((v) => ({ ...v, type, homePlacement: type === 'home' ? v.homePlacement : '' }))
-    setErrors((e) => ({ ...e, type: undefined, homePlacement: undefined }))
+  /** Changing the section keeps the category only if it belongs to the new section's product type (the image is kept). */
+  const chooseSection = (placement: SubBannerInput['placement']) => {
+    setValues((v) => ({ ...v, placement, category: subCategoryMatches(placement, v.category) ? v.category : '' }))
+    setErrors((e) => ({ ...e, placement: undefined, category: undefined }))
   }
 
   const onImage = (e: ChangeEvent<HTMLInputElement>) => {
@@ -248,7 +254,7 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
     setSaveError(null)
     const errs = validateSubBanner(values)
     setErrors(errs)
-    const firstInvalid = (['type', 'homePlacement', 'category', 'image'] as const).find((k) => errs[k])
+    const firstInvalid = (['placement', 'category', 'image'] as const).find((k) => errs[k])
     if (firstInvalid) {
       e.currentTarget.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus()
       return
@@ -267,7 +273,7 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
         const fieldErrors: Partial<Record<keyof SubBannerInput, string>> = {}
         for (const issue of err.issues) {
           if (issue.path === 'categoryId') fieldErrors.category = issue.message
-          else if (issue.path === 'placement' || issue.path === 'kind') fieldErrors.type = issue.message
+          else if (issue.path === 'placement' || issue.path === 'kind') fieldErrors.placement = issue.message
           else if (issue.path === 'image' || issue.file) fieldErrors.image = issue.file ? `${issue.file}: ${issue.message}` : issue.message
         }
         setErrors((prev) => ({ ...prev, ...fieldErrors }))
@@ -299,49 +305,26 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
       <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="adm-form-grid">
         <label className="adm-field adm-field--full">
-          <span className="adm-label">Type {required}</span>
+          <span className="adm-label">Section {required}</span>
           <select
             className="adm-select"
-            name="type"
-            value={values.type}
+            name="placement"
+            value={values.placement}
             data-autofocus
-            onChange={(e) => chooseType(e.target.value as SubBannerInput['type'])}
-            {...invalid('type')}
+            onChange={(e) => chooseSection(e.target.value as SubBannerInput['placement'])}
+            {...invalid('placement')}
           >
             <option value="" disabled>
-              Select a type
+              Select a section
             </option>
-            {SUB_BANNER_TYPE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
+            {SUB_BANNER_SECTIONS.map((o) => (
+              <option key={o.placement} value={o.placement}>
                 {o.label}
               </option>
             ))}
           </select>
-          {fieldError('type')}
+          {fieldError('placement') ?? <span className="adm-hint">Where the banner appears. Home sections are the category rows of the Home page.</span>}
         </label>
-
-        {values.type === 'home' && (
-          <label className="adm-field adm-field--full">
-            <span className="adm-label">Home Placement {required}</span>
-            <select
-              className="adm-select"
-              name="homePlacement"
-              value={values.homePlacement}
-              onChange={(e) => set('homePlacement', e.target.value as SubBannerInput['homePlacement'])}
-              {...invalid('homePlacement')}
-            >
-              <option value="" disabled>
-                Select a section
-              </option>
-              {HOME_PLACEMENTS.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-            {fieldError('homePlacement') ?? <span className="adm-hint">The Home page section this banner appears in.</span>}
-          </label>
-        )}
 
         <label className="adm-field adm-field--full">
           <span className="adm-label">Select Category {required}</span>
@@ -349,27 +332,30 @@ function SubBannerForm({ row, onDone }: { row: SubBannerView | null; onDone: () 
             className="adm-select"
             name="category"
             value={values.category}
+            disabled={!values.placement}
             onChange={(e) => set('category', e.target.value)}
             {...invalid('category')}
           >
             <option value="" disabled>
-              Select a category
+              {!values.placement ? 'Choose a section first' : categoryOptions.length ? 'Select a category' : 'No categories of this type yet'}
             </option>
-            {(['Jerseys', 'Shoes'] as const).map((group) => (
-              <optgroup key={group} label={group}>
-                {categoryOptions
-                  .filter((o) => o.type === group)
-                  .map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {/* The ID tells apart categories that share a name. */}
-                      {`${o.label} (${o.value})${o.active ? '' : ' — inactive'}`}
-                    </option>
-                  ))}
-              </optgroup>
+            {/* A saved category that no longer matches the section stays visible, so editing never changes it silently. */}
+            {values.category && !categoryOptions.some((o) => o.value === values.category) && (
+              <option value={values.category}>{`${values.category} — not in this section`}</option>
+            )}
+            {categoryOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {/* The slug tells apart categories that share a name. */}
+                {`${o.label} (${o.value})${o.active ? '' : ' — inactive'}`}
+              </option>
             ))}
           </select>
           {fieldError('category') ?? (
-            <span className="adm-hint">The category’s name is shown on the banner, and clicking it opens the category’s page.</span>
+            <span className="adm-hint">
+              {values.placement && !categoryOptions.length
+                ? 'Add a category of this product type in Admin › Categories first.'
+                : 'The category’s name is shown on the banner, and clicking it opens the category’s page.'}
+            </span>
           )}
         </label>
 

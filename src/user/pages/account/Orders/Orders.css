@@ -93,7 +93,7 @@
 }
 
 .orders-main-title {
-  font-family: var(--font-headline, "Cormorant Garamond", Georgia, serif);
+  font-family: var(--font-headline);
   font-size: clamp(28px, 4vw, 38px);
   font-weight: 500;
   line-height: 1.15;
@@ -102,7 +102,7 @@
 }
 
 [dir="rtl"] .orders-main-title {
-  font-family: var(--font-arabic-headline, "Amiri", Georgia, serif);
+  font-family: var(--font-arabic-headline);
 }
 
 .orders-main-subtitle {
@@ -687,7 +687,7 @@
 }
 
 .orders-empty-title {
-  font-family: var(--font-headline, "Cormorant Garamond", Georgia, serif);
+  font-family: var(--font-headline);
   font-size: 26px;
   font-weight: 600;
   color: var(--color-text-main, #111111);
@@ -765,7 +765,7 @@
 }
 
 .orders-detail-title {
-  font-family: var(--font-headline, "Cormorant Garamond", Georgia, serif);
+  font-family: var(--font-headline);
   font-size: clamp(26px, 3.5vw, 36px);
   font-weight: 600;
   color: var(--color-text-main, #111111);
@@ -773,7 +773,7 @@
 }
 
 [dir="rtl"] .orders-detail-title {
-  font-family: var(--font-arabic-headline, "Amiri", Georgia, serif);
+  font-family: var(--font-arabic-headline);
 }
 
 .orders-detail-meta {
@@ -1291,7 +1291,7 @@
 [dir="rtl"] .orders-pagination-btn,
 [dir="rtl"] .orders-pagination-page-btn,
 [dir="rtl"] .orders-pagination-ellipsis {
-  font-family: var(--font-arabic-body, "IBM Plex Sans Arabic", sans-serif);
+  font-family: var(--font-arabic-body);
 }
 
 @media (max-width: 480px) {

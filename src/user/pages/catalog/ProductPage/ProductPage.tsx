@@ -16,6 +16,7 @@ import { ProductSizeSelector } from './components/ProductSizeSelector'
 import { ProductActions } from './components/ProductActions'
 import { ProductDescription, ProductMobileInformation } from './components/ProductDescription'
 import { ProductSizeGuideModal } from './components/ProductSizeGuideModal'
+import { hasSizeGuide } from '../../../components/products/sizeGuideAvailability'
 import { ProductComparison } from './components/ProductComparison'
 import { RelatedProducts } from './components/RelatedProducts'
 import './ProductPage.css'
@@ -83,9 +84,9 @@ const ProductPageContent: React.FC<{ slug: string }> = ({ slug }) => {
           <ProductSizeSelector
             size={page.size}
             sizes={product.availableSizes}
-            isJersey={isJersey}
+            productType={kind.type}
             jerseyProduct={kind.jerseyProduct}
-            onOpenSizeGuide={page.sizeGuide.open}
+            {...(hasSizeGuide(rawProduct) ? { onOpenSizeGuide: page.sizeGuide.open } : {})}
           />
 
           {/* Estimated Delivery (saved delivery days of the customer's selected country) */}
@@ -101,13 +102,13 @@ const ProductPageContent: React.FC<{ slug: string }> = ({ slug }) => {
       </div>
 
       {/* ================= BOTTOM: YOU MAY ALSO LIKE SECTION ================= */}
-      <RelatedProducts related={page.related} isJersey={isJersey} catalogPath={page.catalogPath} />
+      <RelatedProducts related={page.related} productType={kind.type} catalogPath={page.catalogPath} />
 
       {/* ================= FULL SCREEN IMAGE VIEWER ================= */}
       <ProductImageViewer gallery={page.gallery} productName={product.name} />
 
       {/* ================= MODAL: SIZE GUIDE POPUP ================= */}
-      <ProductSizeGuideModal sizeGuide={page.sizeGuide} rawProduct={rawProduct} isJersey={isJersey} />
+      <ProductSizeGuideModal sizeGuide={page.sizeGuide} rawProduct={rawProduct} />
 
       <ProductComparison comparison={page.comparison} />
     </div>

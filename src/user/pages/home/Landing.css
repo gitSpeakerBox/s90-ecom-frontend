@@ -4,3 +4,13 @@
   width: 100%;
 }
 
+/* Home sections (#jerseys, #shoes, #clothes): anchor targets of the hero slides.
+   The margin keeps the section heading clear of the fixed header (announcement
+   bar + navigation, incl. the coupon bar when shown). */
+.landing-section {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  scroll-margin-top: calc(var(--height-announcement, 36px) + var(--height-header, 64px));
+}
+

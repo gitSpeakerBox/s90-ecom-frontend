@@ -23,4 +23,5 @@ export const ORDER_STATUS_META: OrderStatusMap = {
 }
 
 /** Series colours for the two product lines (validated pair). */
-export const TYPE_COLORS = { jerseys: '#2a78d6', shoes: '#eb6834' } as const
+// Clothes colour validated against the other two (lightness, chroma, CVD, contrast on white).
+export const TYPE_COLORS = { jerseys: '#2a78d6', shoes: '#eb6834', clothes: '#1f9e75' } as const

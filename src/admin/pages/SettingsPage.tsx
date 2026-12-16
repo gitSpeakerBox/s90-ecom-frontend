@@ -127,6 +127,7 @@ export function SettingsPage() {
   const columns: Column<AdminShippingRow>[] = [
     {
       key: 'country',
+      card: 'title',
       header: 'Country',
       render: (r) => (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
@@ -188,6 +189,7 @@ export function SettingsPage() {
     },
     {
       key: 'status',
+      card: 'badge',
       header: 'Status',
       render: (r) => <Badge tone={r.isActive ? 'success' : 'neutral'}>{r.isActive ? 'Active' : 'Hidden'}</Badge>,
     },

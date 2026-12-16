@@ -10,6 +10,7 @@ import {
 } from '../../../services/productService'
 import { deliveryWindow, useDeliveryDays } from '../../../../shared/services/shippingService'
 import type { Product } from '../../../../shared/types/product'
+import { PRODUCT_TYPE_META } from '../../../../shared/data/productTypes'
 import { isSizeAvailable } from '../../../../shared/services/productOptions'
 import { buildCartPayload, productKindOf } from '../../../components/products/options/productSelection.model'
 import { useProductSelection } from '../../../components/products/options/useProductSelection'
@@ -114,7 +115,6 @@ export function useProductPage(slug: string) {
 
   const { isLoading, errorText, rawProduct, retry } = useProductBySlug(slug)
   const kind = productKindOf(rawProduct)
-  const { isJersey } = kind
 
   const product = useMemo(() => {
     return rawProduct ? getLocalizedProduct(rawProduct, language) : null
@@ -212,8 +212,8 @@ export function useProductPage(slug: string) {
     rawProduct,
     product,
     kind,
-    catalogPath: catalogPathFor(isJersey),
-    catalogName: isJersey ? t('nav.jerseys') : t('nav.shoes'),
+    catalogPath: catalogPathFor(kind.type),
+    catalogName: t(PRODUCT_TYPE_META[kind.type ?? 'jersey'].navKey),
     gallery: viewer.gallery,
     sizeGuide: viewer.sizeGuide,
     info: { topBadge, subtitle, deliveryRange },

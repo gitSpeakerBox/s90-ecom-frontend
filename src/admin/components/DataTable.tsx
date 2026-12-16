@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
-import { sortRows } from '../utils/table'
+import { cardRoleOf, sortRows } from '../utils/table'
 import type { Column, SortState } from '../utils/table'
 import './DataTable.css'
+
+/** Default width (px) of the table's own box at or below which rows are shown as cards. */
+const CARD_BREAKPOINT = 720
 
 interface DataTableProps<T> {
   columns: Column<T>[]
@@ -20,11 +23,39 @@ interface DataTableProps<T> {
   onSortChange?: (sort: SortState) => void
   /** Extra class on the wrapper, for page-specific layouts (e.g. compact or stacked rows). */
   className?: string
+  /**
+   * Width of the table's box (px) at or below which each row is shown as a
+   * card (labelled values, see Column.card). Measured on the table itself, so
+   * it reacts to the sidebar as well as the screen. Wide tables pass a larger
+   * value; 0 always keeps the table.
+   */
+  cardBelow?: number
+}
+
+/** Width of an element, measured before paint and on every resize. */
+function useWidth<E extends HTMLElement>() {
+  const ref = useRef<E>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    setWidth(el.getBoundingClientRect().width)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver((entries) => {
+      const next = entries[0]?.contentRect.width
+      if (next !== undefined) setWidth(next)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width] as const
 }
 
 /**
  * Reusable data table. Rows are keyboard-reachable when clickable (Enter/Space
  * opens). Sorting is either internal or controlled via sortState/onSortChange.
+ * In a narrow box every row becomes a card with the same cells (same data,
+ * same actions), and a "Sort by" menu replaces the column headers.
  */
 export function DataTable<T>({
   columns,
@@ -38,23 +69,58 @@ export function DataTable<T>({
   sortState,
   onSortChange,
   className,
+  cardBelow = CARD_BREAKPOINT,
 }: DataTableProps<T>) {
   const [internalSort, setInternalSort] = useState<SortState | null>(defaultSort ?? null)
   const controlled = sortState !== undefined
   const sort = controlled ? sortState : internalSort
   const sorted = controlled ? rows : sortRows(rows, columns, sort)
+  const [wrapRef, width] = useWidth<HTMLDivElement>()
+  const cards = cardBelow > 0 && width > 0 && width <= cardBelow
 
-  const toggleSort = (key: string) => {
-    const next: SortState =
-      sort?.key === key ? { key, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }
+  const applySort = (next: SortState) => {
     if (controlled) onSortChange?.(next)
     else setInternalSort(next)
   }
 
+  const toggleSort = (key: string) => {
+    applySort(sort?.key === key ? { key, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' })
+  }
+
+  const sortable = columns.filter((c) => c.sortValue)
   const alignClass = (a?: Column<T>['align']) => (a === 'right' ? 'is-right' : a === 'center' ? 'is-center' : '')
 
   return (
-    <div className={`adm-table-wrap${className ? ` ${className}` : ''}`}>
+    <div ref={wrapRef} className={`adm-table-wrap${cards ? ' is-cards' : ''}${className ? ` ${className}` : ''}`}>
+      {cards && sortable.length > 0 && (
+        <div className="adm-table-sortbar">
+          <label className="adm-table-sortbar__label">
+            <span>Sort by</span>
+            <select
+              className="adm-select adm-table-sortbar__select"
+              value={sort && sortable.some((c) => c.key === sort.key) ? `${sort.key}:${sort.dir}` : ''}
+              onChange={(e) => {
+                const [key, dir] = e.target.value.split(':')
+                if (key && (dir === 'asc' || dir === 'desc')) applySort({ key, dir })
+              }}
+            >
+              {!sort && (
+                <option value="" disabled>
+                  Default order
+                </option>
+              )}
+              {sortable.flatMap((c) => [
+                <option key={`${c.key}:desc`} value={`${c.key}:desc`}>
+                  {`${c.header} ↓`}
+                </option>,
+                <option key={`${c.key}:asc`} value={`${c.key}:asc`}>
+                  {`${c.header} ↑`}
+                </option>,
+              ])}
+            </select>
+          </label>
+        </div>
+      )}
       <table className="adm-table">
         {caption && <caption className="adm-sr-only">{caption}</caption>}
         <thead>
@@ -122,6 +188,7 @@ export function DataTable<T>({
                     key={col.key}
                     className={`${alignClass(col.align)} ${col.nowrap ? 'is-nowrap' : ''}`}
                     data-col={col.key}
+                    data-card={cardRoleOf(col)}
                     data-label={col.hideHeader ? undefined : col.header}
                   >
                     {col.render(row)}

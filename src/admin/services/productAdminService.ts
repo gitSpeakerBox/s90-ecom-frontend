@@ -5,7 +5,8 @@ import {
   type ApiPaginatedResponse,
   type ApiProductResponse,
 } from '../../shared/api/productMapper'
-import { allJerseys, allProducts, allShoes, replaceCatalog } from '../../shared/data/products'
+import { allProducts, getProductsByType, replaceCatalog } from '../../shared/data/products'
+import { CLOTHES_SIZES, JERSEY_LETTER_SIZES as SHARED_LETTER_SIZES } from '../../shared/types/product'
 import type {
   JerseySize,
   JerseySizeType,
@@ -80,13 +81,22 @@ export function isBlocked(product: Product): boolean {
   return isProductBlocked(product)
 }
 
-export function productTypeLabel(product: Product): 'Jersey' | 'Shoe' {
-  return product.productType === 'jersey' ? 'Jersey' : 'Shoe'
+/** Singular admin label per product type (explicit; no fallthrough). */
+export const PRODUCT_TYPE_LABEL: Record<ProductType, 'Jersey' | 'Shoe' | 'Clothes'> = {
+  jersey: 'Jersey',
+  shoe: 'Shoe',
+  clothes: 'Clothes',
 }
+
+export function productTypeLabel(product: Product): 'Jersey' | 'Shoe' | 'Clothes' {
+  return PRODUCT_TYPE_LABEL[product.productType]
+}
+
+const isProductType = (value: string): value is ProductType => value === 'jersey' || value === 'shoe' || value === 'clothes'
 
 /** Distinct category labels present on products of a type (Products page filter). */
 export function categoriesFor(type: ProductType): string[] {
-  const source: Product[] = type === 'jersey' ? allJerseys : allShoes
+  const source: Product[] = getProductsByType(type)
   const set = new Set<string>()
   for (const p of source) {
     if (p.category) set.add(p.category)
@@ -102,7 +112,11 @@ export function categoriesFor(type: ProductType): string[] {
 export const PRODUCT_TYPE_OPTIONS: { value: ProductType; label: string }[] = [
   { value: 'jersey', label: 'Jersey' },
   { value: 'shoe', label: 'Shoes' },
+  { value: 'clothes', label: 'Clothes' },
 ]
+
+/** Clothes sizes: the jersey letter sizes (XXS–4XL); the admin ticks the ones the product is sold in. Same list as the backend. */
+export const CLOTHES_SIZE_OPTIONS: string[] = [...CLOTHES_SIZES]
 
 /** Jersey size types (one per jersey). */
 export const JERSEY_SIZE_TYPE_OPTIONS: { value: JerseySizeType; label: string }[] = [
@@ -111,7 +125,7 @@ export const JERSEY_SIZE_TYPE_OPTIONS: { value: JerseySizeType; label: string }[
   { value: 'kids', label: 'Kids’' },
 ]
 
-const JERSEY_LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'] satisfies JerseySize[]
+const JERSEY_LETTER_SIZES: JerseySize[] = [...SHARED_LETTER_SIZES]
 const KIDS_NUMERIC_SIZES = ['16', '18', '20', '22', '24', '26', '28'] satisfies JerseySize[]
 
 /** Jersey sizes per size type, in display order (same lists as the backend). */
@@ -133,11 +147,12 @@ export const SHOE_DEFAULT_SIZES: string[] = Array.from({ length: 31 }, (_, i) =>
 /**
  * Sizes shown in the form: the jersey size type's list; for shoes the default
  * sizes 30–60 plus any other size the product has (custom half sizes such as
- * 42.5, or sizes saved earlier), sorted numerically.
+ * 42.5, or sizes saved earlier), sorted numerically; for clothes the jersey letter sizes (XXS–4XL).
  */
 export function sizeOptionsFor(v: Pick<ProductFormValues, 'type' | 'sizeType' | 'sizes'>): string[] {
   if (v.type === 'jersey') return v.sizeType ? JERSEY_SIZES_BY_TYPE[v.sizeType] : []
   if (v.type === 'shoe') return [...new Set([...SHOE_DEFAULT_SIZES, ...v.sizes])].sort(byNumber)
+  if (v.type === 'clothes') return CLOTHES_SIZE_OPTIONS
   return []
 }
 
@@ -207,7 +222,7 @@ export interface ProductFormValues {
   name: string
   nameAr: string
   type: ProductType | ''
-  /** Jerseys: men's, women's or kids' sizes; '' until chosen (unused for shoes). */
+  /** Jerseys: men's, women's or kids' sizes; '' until chosen (unused for shoes and clothes). */
   sizeType: JerseySizeType | ''
   category: string
   description: string
@@ -262,14 +277,18 @@ export function emptyFormValues(): ProductFormValues {
   }
 }
 
-/** Values for a newly chosen type: category, size type and sizes cleared. */
+/**
+ * Values for a newly chosen type: category and size type cleared. Clothes start
+ * like a jersey with a chosen size type: every letter size offered and available
+ * (untick or mark unavailable as needed); jerseys wait for their size type, shoes start empty.
+ */
 export function valuesForType(values: ProductFormValues, type: ProductType | ''): ProductFormValues {
   return {
     ...values,
     type,
     sizeType: '',
     category: '',
-    sizes: [],
+    sizes: type === 'clothes' ? [...CLOTHES_SIZE_OPTIONS] : [],
     unavailableSizes: [],
   }
 }
@@ -373,7 +392,7 @@ export function validateProduct(v: ProductFormValues): ProductFormErrors {
   if (!nameAr) e.nameAr = 'Enter the product name in Arabic.'
   else if (nameAr.length > PRODUCT_NAME_MAX) e.nameAr = `Use ${PRODUCT_NAME_MAX} characters or fewer.`
   else if (!ARABIC_LETTERS.test(nameAr)) e.nameAr = 'Use Arabic characters for the Arabic name.'
-  if (v.type !== 'jersey' && v.type !== 'shoe') e.type = 'Choose the product type.'
+  if (!isProductType(v.type)) e.type = 'Choose the product type.'
   else {
     // A category is required; the list holds the type's active categories from MongoDB.
     const catOptions = productCategoryOptions(v.type, v.category)
@@ -384,6 +403,7 @@ export function validateProduct(v: ProductFormValues): ProductFormErrors {
     const options = sizeOptionsFor(v)
     const offered = v.sizes.filter((s) => options.includes(s))
     if (v.type === 'shoe' && v.sizes.some((s) => !SHOE_SIZE_PATTERN.test(s))) e.sizes = 'Shoe sizes must be numbers, e.g. 38, 42 or 42.5.'
+    else if (v.type === 'clothes' && v.sizes.some((s) => !CLOTHES_SIZE_OPTIONS.includes(s))) e.sizes = `Clothes sizes are ${CLOTHES_SIZE_OPTIONS.join(', ')}.`
     else if (offered.length === 0) e.sizes = v.type === 'shoe' ? 'Add at least one shoe size.' : 'Select at least one size.'
     else if (offered.every((s) => v.unavailableSizes.includes(s))) e.sizes = 'At least one selected size must be available.'
   }
@@ -485,8 +505,8 @@ function buildVariantsPayload(
 }
 
 function buildCustomizationPayload(type: ProductType, v: ProductFormValues) {
-  if (type === 'shoe') {
-    // Jersey options do not apply to shoes.
+  if (type === 'shoe' || type === 'clothes') {
+    // Jersey options do not apply to shoes or clothes.
     return {
       nameNumber: { enabled: false, price: 0 },
       stadium: { enabled: false },
@@ -495,6 +515,7 @@ function buildCustomizationPayload(type: ProductType, v: ProductFormValues) {
       track: { enabled: false, price: 0 },
     }
   }
+  if (type !== 'jersey') throw new Error('Choose the product type.')
   return {
     // The price the admin entered (validated again by the backend).
     nameNumber: {
@@ -648,7 +669,7 @@ export async function updateAdminProduct(product: Product, v: ProductFormValues)
 
   const patch: Record<string, unknown> = {
     type,
-    // Jerseys keep their size type; shoes have none (null clears it).
+    // Jerseys keep their size type; shoes and clothes have none (null clears it).
     sizeType: type === 'jersey' ? v.sizeType : null,
     name: { en: v.name.trim(), ar: v.nameAr.trim() },
     description,

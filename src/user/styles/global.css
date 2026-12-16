@@ -36,6 +36,14 @@ a {
   text-decoration: none;
 }
 
+/* Form controls do not inherit the page font by default: every one uses the brand font. */
+input,
+select,
+textarea,
+optgroup {
+  font-family: inherit;
+}
+
 button {
   font-family: inherit;
   border: none;

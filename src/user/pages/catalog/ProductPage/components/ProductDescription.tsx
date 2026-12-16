@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { AlertCircle, ChevronDown, FileText, Menu, RefreshCw, Ruler, Star, Truck } from 'lucide-react'
 import { useLocale } from '../../../../context/LocaleContext'
 import { SizeGuide } from '../../../../components/products/SizeGuide'
+import { hasSizeGuide } from '../../../../components/products/sizeGuideAvailability'
 import type { Product } from '../../../../../shared/types/product'
 import type { ProductSectionKey } from '../productPage.model'
 import type { ProductKind } from '../../../../components/products/options/productSelection.model'
@@ -52,7 +53,7 @@ function AccordionRow({ sectionKey, sections, icon, title, children }: RowProps)
  */
 export function ProductDescription({ sections, product, rawProduct, kind }: Props) {
   const { t, language } = useLocale()
-  const { isJersey, jerseyProduct, shoeProduct } = kind
+  const { isJersey, jerseyProduct, shoeProduct, clothesProduct } = kind
   return (
     <div className="product-accordions-group">
       {/* 1. Description */}
@@ -73,7 +74,16 @@ export function ProductDescription({ sections, product, rawProduct, kind }: Prop
             ))}
           </ul>
         ) : null}
-        {!isJersey && shoeProduct && (shoeProduct.construction?.upperMaterial || shoeProduct.construction?.liningMaterial || shoeProduct.construction?.soleMaterial || shoeProduct.fit) ? (
+        {clothesProduct && (clothesProduct.fit || clothesProduct.material || product.features?.length) ? (
+          <ul className="accordion-features-list">
+            {clothesProduct.fit && <li><strong>{t('catalog.filterGroup.fit', { defaultValue: 'Fit' })}:</strong> {clothesProduct.fit}</li>}
+            {clothesProduct.material && <li><strong>{t('catalog.filterGroup.material', { defaultValue: 'Material' })}:</strong> {clothesProduct.material}</li>}
+            {product.features?.map((f, i) => (
+              <li key={i}>{f}</li>
+            ))}
+          </ul>
+        ) : null}
+        {shoeProduct && (shoeProduct.construction?.upperMaterial || shoeProduct.construction?.liningMaterial || shoeProduct.construction?.soleMaterial || shoeProduct.fit) ? (
           <ul className="accordion-features-list">
             {shoeProduct.construction?.upperMaterial && <li><strong>Upper:</strong> {shoeProduct.construction.upperMaterial}</li>}
             {shoeProduct.construction?.liningMaterial && <li><strong>Lining:</strong> {shoeProduct.construction.liningMaterial}</li>}
@@ -84,15 +94,17 @@ export function ProductDescription({ sections, product, rawProduct, kind }: Prop
       </AccordionRow>
 
       {/* 2. Sizing Guide / Chart */}
-      <AccordionRow
-        sectionKey="sizing"
-        sections={sections}
-        icon={<Ruler size={15} className="accordion-icon" />}
-        title={(t('productDetail.sizingChart') || t('productDetail.sizingGuide')).toUpperCase()}
-      >
-        {/* Size guide reference charts (Men’s / Women’s / Kids for jerseys, Shoes for shoes). */}
-        <SizeGuide product={rawProduct} language={language} t={t} />
-      </AccordionRow>
+      {hasSizeGuide(rawProduct) && (
+        <AccordionRow
+          sectionKey="sizing"
+          sections={sections}
+          icon={<Ruler size={15} className="accordion-icon" />}
+          title={(t('productDetail.sizingChart') || t('productDetail.sizingGuide')).toUpperCase()}
+        >
+          {/* Men’s / Women’s / Kids tables for jerseys, the EU chart for shoes, the size-chart image for clothes. */}
+          <SizeGuide product={rawProduct} language={language} t={t} />
+        </AccordionRow>
+      )}
 
       {/* 3. Care Instructions */}
       <AccordionRow

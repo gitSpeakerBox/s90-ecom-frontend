@@ -1,4 +1,6 @@
 import { isCollectionActive } from '../services/collectionAvailability'
+import type { ProductType } from '../types/product'
+import { PRODUCT_TYPE_META, type ProductTypeMeta } from './productTypes'
 
 export interface CollectionItem {
   id: string
@@ -8,7 +10,7 @@ export interface CollectionItem {
 }
 
 export interface CollectionGroup {
-  id: 'jerseys' | 'shoes'
+  id: 'jerseys' | 'shoes' | 'clothes'
   titleKey: string
   viewAllLink: string
   viewAllKey: string
@@ -18,8 +20,8 @@ export interface CollectionGroup {
 export interface CollectionConfig {
   slug: string
   category: string
-  type: 'jersey' | 'shoe'
-  parentPath: '/jerseys' | '/shoes'
+  type: ProductType
+  parentPath: ProductTypeMeta['path']
   parentLabelKey: string
   titleKey: string
   aliases?: string[]
@@ -27,6 +29,8 @@ export interface CollectionConfig {
   image?: string
   /** MongoDB ID of the category (categories loaded from the backend). */
   id?: string
+  /** Parent category ID (backend `parentId`), for a sub-category. */
+  parentId?: string | null
   /** Listed in the header menu (backend `showInMenu`). */
   showInMenu?: boolean
   menuOrder?: number
@@ -42,9 +46,13 @@ export const JERSEY_COLLECTIONS: CollectionItem[] = []
 // Sample menu entries removed: categories come from the backend / Admin › Categories.
 export const SHOE_COLLECTIONS: CollectionItem[] = []
 
+// Filled from the backend categories of type `clothes`.
+export const CLOTHES_COLLECTIONS: CollectionItem[] = []
+
 export const COLLECTIONS_DATA: {
   jerseys: CollectionGroup
   shoes: CollectionGroup
+  clothes: CollectionGroup
 } = {
   jerseys: {
     id: 'jerseys',
@@ -60,6 +68,13 @@ export const COLLECTIONS_DATA: {
     viewAllKey: 'collections.viewAllShoes',
     items: SHOE_COLLECTIONS,
   },
+  clothes: {
+    id: 'clothes',
+    titleKey: 'collections.headings.clothes',
+    viewAllLink: '/clothes',
+    viewAllKey: 'collections.viewAllClothes',
+    items: CLOTHES_COLLECTIONS,
+  },
 }
 
 // Sample categories removed: categories come from the backend / Admin › Categories.
@@ -72,30 +87,36 @@ export function getCollectionBySlug(slug: string): CollectionConfig {
   )
   if (found) return found
 
-  // Intelligent fallback for unrecognized slugs
+  // Fallback for slugs not (yet) known from the backend: an explicit
+  // "-clothes" slug is Clothes; otherwise the previous jersey / shoe guess.
+  const isClothes = normalized.endsWith('-clothes') || normalized === 'clothes'
   const isJersey =
-    normalized.includes('jersey') ||
-    normalized.includes('kit') ||
-    normalized.includes('shirt') ||
-    normalized.includes('club') ||
-    normalized.includes('national')
+    !isClothes &&
+    (normalized.includes('jersey') ||
+      normalized.includes('kit') ||
+      normalized.includes('shirt') ||
+      normalized.includes('club') ||
+      normalized.includes('national'))
+  const type: ProductType = isClothes ? 'clothes' : isJersey ? 'jersey' : 'shoe'
+  const meta = PRODUCT_TYPE_META[type]
 
   const baseCategory = normalized
     .replace(/-shoes$/, '')
     .replace(/-jerseys$/, '')
     .replace(/-kits$/, '')
+    .replace(/-clothes$/, '')
 
   return {
     slug: normalized,
     category: baseCategory,
-    type: isJersey ? 'jersey' : 'shoe',
-    parentPath: isJersey ? '/jerseys' : '/shoes',
-    parentLabelKey: isJersey ? 'nav.jerseys' : 'nav.shoes',
-    titleKey: isJersey ? 'collections.headings.jerseys' : 'collections.headings.shoes',
+    type,
+    parentPath: meta.path,
+    parentLabelKey: meta.navKey,
+    titleKey: meta.headingKey,
   }
 }
 
-export function getCollectionSlugForCategory(type: 'jersey' | 'shoe', category: string): string {
+export function getCollectionSlugForCategory(type: ProductType, category: string): string {
   const normalized = (category || '').toLowerCase().trim()
   const found = ALL_COLLECTION_CONFIGS.find(
     (c) =>
@@ -106,10 +127,8 @@ export function getCollectionSlugForCategory(type: 'jersey' | 'shoe', category: 
   )
   if (found) return found.slug
 
-  if (type === 'jersey') {
-    return normalized.endsWith('-jerseys') ? normalized : `${normalized}-jerseys`
-  }
-  return normalized.endsWith('-shoes') ? normalized : `${normalized}-shoes`
+  const suffix = PRODUCT_TYPE_META[type].slugSuffix
+  return normalized.endsWith(suffix) ? normalized : `${normalized}${suffix}`
 }
 
 /**

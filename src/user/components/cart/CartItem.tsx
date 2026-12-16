@@ -302,10 +302,12 @@ export const CartItem: React.FC<CartItemProps> = ({
   const rawProduct = findProductBySlug(item.productSlug)
   const localizedProduct = rawProduct ? getLocalizedProduct(rawProduct, language) : null
 
-  const isShoe =
-    rawProduct?.productType === 'shoe' ||
-    (rawProduct as { _type?: string } | undefined)?._type === 'shoeProduct' ||
-    (typeof item.size === 'number' && item.size >= 35)
+  // Explicit per type; a line whose product is not loaded falls back to the
+  // old numeric-size hint for shoes only (clothes sizes are letters).
+  const lineType: 'jersey' | 'shoe' | 'clothes' =
+    rawProduct?.productType ??
+    (typeof item.size === 'number' && item.size >= 35 ? 'shoe' : 'jersey')
+  const usesBrand = lineType === 'shoe' || lineType === 'clothes'
 
   // The line's own image, else its product's; none shows the neutral placeholder.
   const displayImage = item.image || rawProduct?.images?.[0] || ''
@@ -313,7 +315,7 @@ export const CartItem: React.FC<CartItemProps> = ({
   const displayName = localizedProduct?.name || item.name || item.productSlug
 
   const brandLine = (() => {
-    if (isShoe) {
+    if (usesBrand) {
       return localizedProduct?.brand || localizedProduct?.brandOrTeam || item.brandOrTeam || ''
     }
     return (
@@ -494,7 +496,7 @@ export const CartItem: React.FC<CartItemProps> = ({
       <Link
         to={`/product/${item.productSlug}`}
         className={`cart-item-thumb-box ${
-          isShoe ? 'cart-item-thumb-box--shoe' : 'cart-item-thumb-box--jersey'
+          `cart-item-thumb-box--${lineType}`
         }`}
         onClick={onNavigate}
         aria-label={displayName}

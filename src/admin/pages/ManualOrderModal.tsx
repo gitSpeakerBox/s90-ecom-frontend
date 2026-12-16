@@ -35,7 +35,11 @@ import type {
 import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered, trackOptionFor } from '../../shared/services/productOptions'
 import { money } from '../utils/format'
 import { ProductImage } from '../../shared/components/ProductImage/ProductImage'
+import type { ProductType } from '../../shared/types/product'
 import './ManualOrderModal.css'
+
+/** Product type shown on a product / order line (explicit per type). */
+const LINE_TYPE_LABEL: Record<ProductType, string> = { jersey: 'Jersey', shoe: 'Shoes', clothes: 'Clothes' }
 
 interface Props {
   open: boolean
@@ -322,7 +326,7 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
                       <span className="adm-mo-result__name">
                         {p.name}
                         <span className="adm-cell-secondary">
-                          {p.productType === 'jersey' ? 'Jersey' : 'Shoes'} · {p.brandOrTeam}
+                          {LINE_TYPE_LABEL[p.productType]} · {p.brandOrTeam}
                         </span>
                       </span>
                       <span className="adm-num adm-mo-result__price">{money(p.price)}</span>
@@ -544,7 +548,7 @@ function LineEditor({
         <div className="adm-mo-line__name">
           <div className="adm-cell-primary">{product.name}</div>
           <div className="adm-cell-secondary">
-            {isJersey ? 'Jersey' : 'Shoes'} · {money(product.price)}
+            {LINE_TYPE_LABEL[product.productType]} · {money(product.price)}
           </div>
         </div>
         <button type="button" className="adm-icon-btn adm-btn--danger" onClick={onRemove} aria-label={`Remove ${product.name}`} title="Remove">

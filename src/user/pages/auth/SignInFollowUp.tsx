@@ -13,10 +13,10 @@ interface SignInFollowUpProps {
 }
 
 /**
- * The extra step of a Google / phone sign-in, shown in place of the sign-in
+ * The extra step of a Google / Apple / phone sign-in, shown in place of the sign-in
  * forms (same card and styles):
  * - "profile": the name for a new phone account (or a Google account without a name);
- * - "password": the password of the existing S90 SPORT account that already uses
+ * - "password": the password of the existing S90 Stores account that already uses
  *   this email / phone number, so the two are connected only by its owner.
  */
 export const SignInFollowUp: React.FC<SignInFollowUpProps> = ({ onSignedIn, onAbort }) => {
@@ -74,12 +74,14 @@ export const SignInFollowUp: React.FC<SignInFollowUpProps> = ({ onSignedIn, onAb
 
   const intro =
     step === 'profile'
-      ? t('auth.followUp.profileIntro', { defaultValue: 'Enter your name to finish creating your S90 SPORT account.' })
+      ? t('auth.followUp.profileIntro', { defaultValue: 'Enter your name to finish creating your S90 Stores account.' })
       : t(`auth.errors.api.LINK_PASSWORD_REQUIRED_${method}`, {
           defaultValue:
             method === 'google'
-              ? "An S90 SPORT account already uses this email address. Enter that account's password to connect it to Google."
-              : "An S90 SPORT account already uses this phone number. Enter that account's password to connect it.",
+              ? "An S90 Stores account already uses this email address. Enter that account's password to connect it to Google."
+              : method === 'apple'
+                ? "An S90 Stores account already uses this email address. Enter that account's password to connect it to Apple."
+                : "An S90 Stores account already uses this phone number. Enter that account's password to connect it.",
         })
 
   return (

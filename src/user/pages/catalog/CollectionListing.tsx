@@ -42,6 +42,7 @@ const CollectionListingContent: React.FC<{ categoriesVersion: number }> = ({ cat
     setCurrentPage,
     paginatedData,
     filterOptionProducts,
+    filterFacets,
     isLoading,
     error,
     retry,
@@ -86,14 +87,8 @@ const CollectionListingContent: React.FC<{ categoriesVersion: number }> = ({ cat
     }, 50)
   }
 
-  const parentLabel =
-    language === 'ar'
-      ? collectionInfo.type === 'shoe'
-        ? 'الأحذية'
-        : 'القمصان'
-      : collectionInfo.type === 'shoe'
-        ? 'Shoes'
-        : 'Jerseys'
+  // Explicit per product type (EN / AR from the locale files).
+  const parentLabel = t(`productTypes.${collectionInfo.type}`)
 
   const collectionTitle = useMemo(() => {
     if (collectionInfo.titleKey) {
@@ -180,6 +175,7 @@ const CollectionListingContent: React.FC<{ categoriesVersion: number }> = ({ cat
         onClose={() => setIsDrawerOpen(false)}
         pageType={collectionInfo.type}
         products={filterOptionProducts}
+        facets={filterFacets}
         activeFilters={activeFilters}
         sort={sort}
         onApply={handleApplyDrawer}

@@ -18,11 +18,13 @@ import { ORDER_STATUSES } from '../utils/status'
  * line price × quantity (shipping is not allocated to lines).
  */
 
+const NOT_IN_CATALOG: Record<Order['items'][number]['category'], string> = { jerseys: 'Jerseys', shoes: 'Shoes', clothes: 'Clothes' }
+
 export function ordersInRange(orders: Order[], range: DateRange): Order[] {
   return orders.filter((o) => isInRange(o.date, range))
 }
 
-function lineRevenue(order: Order, type?: 'jerseys' | 'shoes'): number {
+function lineRevenue(order: Order, type?: 'jerseys' | 'shoes' | 'clothes'): number {
   return order.items
     .filter((i) => !type || i.category === type)
     .reduce((s, i) => s + i.price * i.quantity, 0)
@@ -40,6 +42,7 @@ export function summarize(orders: Order[]): SalesSummary {
     itemsPerOrder: count ? units / count : 0,
     jerseyRevenue: orders.reduce((s, o) => s + lineRevenue(o, 'jerseys'), 0),
     shoeRevenue: orders.reduce((s, o) => s + lineRevenue(o, 'shoes'), 0),
+    clothesRevenue: orders.reduce((s, o) => s + lineRevenue(o, 'clothes'), 0),
   }
 }
 
@@ -60,6 +63,7 @@ export function timeSeries(orders: Order[], range: DateRange, g: Granularity): S
       orders: 0,
       jerseys: 0,
       shoes: 0,
+      clothes: 0,
     })
     if (g === 'day') cursor.setDate(cursor.getDate() + 1)
     else cursor.setMonth(cursor.getMonth() + 1)
@@ -71,6 +75,7 @@ export function timeSeries(orders: Order[], range: DateRange, g: Granularity): S
     p.orders += 1
     p.jerseys += lineRevenue(o, 'jerseys')
     p.shoes += lineRevenue(o, 'shoes')
+    p.clothes += lineRevenue(o, 'clothes')
   }
   return Array.from(points.values())
 }
@@ -95,7 +100,7 @@ export function productSales(orders: Order[]): ProductSalesRow[] {
           name: product?.name ?? item.productName,
           image: product?.images[0] ?? item.productImage,
           type: item.category,
-          category: product?.category ?? (item.category === 'jerseys' ? 'Jerseys (not in catalog)' : 'Shoes (not in catalog)'),
+          category: product?.category ?? `${NOT_IN_CATALOG[item.category]} (not in catalog)`,
           units: 0,
           revenue: 0,
           orders: 0,

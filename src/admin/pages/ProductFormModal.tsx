@@ -12,6 +12,7 @@ import {
   PRODUCT_NAME_MAX,
   PRODUCT_TYPE_OPTIONS,
   JERSEY_SIZE_TYPE_OPTIONS,
+  PRODUCT_TYPE_LABEL,
   parseShoeSize,
   sizeOptionsFor,
   valuesForSizeType,
@@ -393,7 +394,7 @@ function ProductForm({
               ))}
             </select>
             {values.type && categories.length === 0 && !errors.category && (
-              <span className="adm-hint">No active {values.type === 'jersey' ? 'jersey' : 'shoe'} categories yet — add one in Admin › Categories first.</span>
+              <span className="adm-hint">No active {PRODUCT_TYPE_LABEL[values.type].toLowerCase()} categories yet — add one in Admin › Categories first.</span>
             )}
             {err('category')}
           </label>
@@ -474,9 +475,11 @@ function ProductForm({
             <p id="pf-sizes-hint" className="adm-hint adm-pf-intro">
               {values.type === 'shoe'
                 ? 'Tick the shoe sizes this product comes in (30–60), or use Add size for another size such as 42.5. '
-                : values.sizeType
-                  ? 'Tick the sizes this product comes in. '
-                  : 'Choose the size type to see its sizes. '}
+                : values.type === 'clothes'
+                  ? 'Tick the sizes this product comes in (same sizes as jerseys, XXS–4XL). '
+                  : values.sizeType
+                    ? 'Tick the sizes this product comes in. '
+                    : 'Choose the size type to see its sizes. '}
               A size marked unavailable stays visible on the storefront in a grey shade, but customers can’t select it. Stock is unlimited.
             </p>
             <ul className="adm-pf-sizes">

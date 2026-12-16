@@ -18,6 +18,12 @@ export interface LandingHeroSlideItem {
    * set, `to` is that category's page. Stored separately from the banner type.
    */
   categorySlug?: string
+  /** The headline was entered in Admin › Hero Banners (`titleKey` holds it; no category-name headline). */
+  customTitle?: boolean
+  /** Home page section the slide belongs to (combined Home slider). */
+  section?: 'jerseys' | 'shoes' | 'clothes'
+  /** Admin display order (combined Home slider sorts by it). */
+  displayOrder?: number
 }
 
 /** Hero slider on the /jerseys page (previously defined inside JerseysHome). */
@@ -28,11 +34,17 @@ export const jerseysPageHeroSlides: LandingHeroSlideItem[] = []
 // Sample hero banners removed: banners come from the backend / Admin › Hero Banners.
 export const shoesPageHeroSlides: LandingHeroSlideItem[] = []
 
+/** Hero slider on the /clothes page (placement clothes-page), from the backend. */
+export const clothesPageHeroSlides: LandingHeroSlideItem[] = []
+
 // Sample hero banners removed: banners come from the backend / Admin › Hero Banners.
 export const landingHeroSlides: LandingHeroSlideItem[] = []
 
 // Sample hero banners removed: banners come from the backend / Admin › Hero Banners.
 export const landingShoesHeroSlides: LandingHeroSlideItem[] = []
+
+// Home page Clothes slides (placement home-clothes), from the backend.
+export const landingClothesHeroSlides: LandingHeroSlideItem[] = []
 
 // Banner sections, filled from the backend (shared/services/bannerService).
 // Hardcoded announcement, trust and footer texts were removed: never shown, and
@@ -54,6 +66,10 @@ export const landingData: LandingPageData = {
   },
   shoesBanners: {
     id: 'shoes-banners',
+    tiles: [],
+  },
+  clothesBanners: {
+    id: 'clothes-banners',
     tiles: [],
   },
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleAlert, Globe, LoaderCircle, Mail, ShieldAlert, Smartphone, Users } from 'lucide-react'
+import { Apple, CircleAlert, Globe, LoaderCircle, Mail, ShieldAlert, Smartphone, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { SignInMethod } from '../../shared/types/auth'
 import { errorMessage } from '../../shared/api/client'
@@ -27,6 +27,7 @@ const SIGN_IN_ICONS: Record<SignInMethod, LucideIcon> = {
   email: Mail,
   phone: Smartphone,
   google: Globe,
+  apple: Apple,
 }
 
 const registeredFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -101,6 +102,7 @@ export function UsersPage() {
   const baseColumns: Column<AdminUser>[] = [
     {
       key: 'name',
+      card: 'title',
       header: 'Name',
       render: (c) => (
         <div className="adm-cell-media">
@@ -114,6 +116,7 @@ export function UsersPage() {
     },
     {
       key: 'email',
+      card: 'full',
       header: 'Email',
       render: (c) => (c.email ? <span className="adm-users-email">{c.email}</span> : <span className="adm-muted">—</span>),
       sortValue: (c) => c.email ?? '',
@@ -144,6 +147,7 @@ export function UsersPage() {
     ...baseColumns,
     {
       key: 'status',
+      card: 'badge',
       header: 'Account Status',
       render: (c) => (
         <div className="adm-users-status">
@@ -168,6 +172,7 @@ export function UsersPage() {
     ...baseColumns,
     {
       key: 'role',
+      card: 'badge',
       header: 'Role',
       render: (c) => <Badge tone="neutral">{c.roles.includes('admin') ? 'Admin' : 'Staff'}</Badge>,
       sortValue: (c) => (c.roles.includes('admin') ? 0 : 1),
@@ -230,6 +235,7 @@ export function UsersPage() {
             <div className="adm-users-table">
               <DataTable
                 caption="Customers"
+                cardBelow={800}
                 columns={customerColumns}
                 rows={pagination.pageItems}
                 rowKey={(c) => c.id}
@@ -256,6 +262,7 @@ export function UsersPage() {
             <div className="adm-users-table">
               <DataTable
                 caption="Admin staff"
+                cardBelow={800}
                 columns={staffColumns}
                 rows={staff.users}
                 rowKey={(c) => c.id}

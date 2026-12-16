@@ -1,15 +1,16 @@
-import type { Product } from '../../shared/types/product'
+import type { Product, ProductType } from '../../shared/types/product'
 import { ApiError, apiRequest } from '../../shared/api/client'
 import {
   mapApiProduct,
+  mapApiProductCard,
   type ApiDataResponse,
   type ApiPaginatedResponse,
+  type ApiProductCardResponse,
   type ApiProductResponse,
 } from '../../shared/api/productMapper'
 import {
-  allJerseys,
-  allShoes,
   allProducts,
+  getProductsByType,
   getProductBySlug,
   getProductById,
   upsertCatalogProducts,
@@ -17,7 +18,14 @@ import {
 import { isProductAvailable } from '../../shared/services/productAvailability'
 import { getLocalizedProduct } from '../../shared/services/productLocalization'
 
-export { allJerseys, allShoes, allProducts } from '../../shared/data/products'
+export { allJerseys, allShoes, allClothes, allProducts } from '../../shared/data/products'
+
+/** Search words per product type (English and Arabic), so "clothes" / "ملابس" finds clothing. */
+const SEARCH_TYPE_TERMS: Record<ProductType, string> = {
+  jersey: 'jersey jerseys kit kits shirt shirts football soccer قميص قمصان اطقم طقم',
+  shoe: 'shoe shoes sneakers sneaker loafer loafers footwear حذاء احذية جزمة جزم سنيكرز لوفر',
+  clothes: 'clothes clothing apparel wear ملابس الملابس',
+}
 
 /*
  * The storefront never downloads the whole catalogue up front. Listing pages
@@ -167,37 +175,45 @@ export async function ensureStorefrontProductsById(ids: readonly string[]): Prom
 
 /* ───────────── Filter options of a listing page ───────────── */
 
-type CatalogType = 'jersey' | 'shoe'
-const loadedOptionTypes = new Set<CatalogType>()
-const optionLoads: Partial<Record<CatalogType, Promise<void>>> = {}
+type CatalogType = ProductType
+
+/** One filter option with the number of products it matches. */
+export interface FacetOption {
+  value: string
+  count: number
+}
+
+/** Filter options and counts of one product type (`GET /api/products/filters?type=…`). */
+export interface ProductFacets {
+  type: CatalogType
+  total: number
+  options: Record<'team' | 'brand' | 'season' | 'type' | 'size' | 'color', FacetOption[]>
+  price: { min: number; max: number } | null
+}
+
+const FACETS_TTL_MS = 5 * 60 * 1000
+const facetCache: Partial<Record<CatalogType, { at: number; data: ProductFacets }>> = {}
+const facetLoads: Partial<Record<CatalogType, Promise<ProductFacets>>> = {}
 
 /**
- * Loads every active product of ONE type (`GET /api/products?type=…&view=full`,
- * 100 per page) for the filter drawer's options and counts on the Jerseys,
- * Shoes and collection pages. Called after the page's own products are shown;
- * once per type per session, and a failure is forgotten so a later visit tries
- * again. The server has no filter-options (facets) endpoint yet; with one, this
- * download would no longer be needed.
+ * The filter drawer's options and counts for one product type, computed by the
+ * server (no product data is downloaded for them). Kept for five minutes; a
+ * failure is not kept, so a later visit tries again.
  */
-export function loadFilterOptionProducts(type: CatalogType): Promise<void> {
-  if (loadedOptionTypes.has(type)) return Promise.resolve()
-  const running = optionLoads[type]
+export function fetchProductFacets(type: CatalogType): Promise<ProductFacets> {
+  const cached = facetCache[type]
+  if (cached && Date.now() - cached.at < FACETS_TTL_MS) return Promise.resolve(cached.data)
+  const running = facetLoads[type]
   if (running) return running
-  const load = (async () => {
-    try {
-      let page = 1
-      let totalPages = 1
-      while (page <= totalPages) {
-        const result = await fetchStorefrontProducts({ type, page, limit: 100, view: 'full' })
-        totalPages = result.totalPages
-        page += 1
-      }
-      loadedOptionTypes.add(type)
-    } finally {
-      delete optionLoads[type]
-    }
-  })()
-  optionLoads[type] = load
+  const load = apiRequest<ApiDataResponse<ProductFacets>>('/api/products/filters', { query: { type }, scope: 'customer' })
+    .then((res) => {
+      facetCache[type] = { at: Date.now(), data: res.data }
+      return res.data
+    })
+    .finally(() => {
+      delete facetLoads[type]
+    })
+  facetLoads[type] = load
   return load
 }
 
@@ -227,7 +243,7 @@ export async function fetchStorefrontProductBySlug(
 }
 
 export interface StorefrontProductQuery {
-  type?: 'jersey' | 'shoe'
+  type?: ProductType
   category?: string
   q?: string
   sizes?: string[]
@@ -254,12 +270,15 @@ function toCsvParam(values?: string[]): string | undefined {
 
 /**
  * Fetches server-filtered, sorted, and paginated active products from `GET /api/products`.
+ * `view: 'card'` (default): listing summaries (`isSummary`), not stored in the shared
+ * catalog so they never replace a full product. `view: 'full'`: complete products, stored.
  */
 export async function fetchStorefrontProducts(
   query: StorefrontProductQuery = {}
 ): Promise<PaginatedResult<Product>> {
   const sort = query.sort && SUPPORTED_SORTS.has(query.sort) ? query.sort : undefined
-  const res = await apiRequest<ApiPaginatedResponse<ApiProductResponse>>('/api/products', {
+  const view = query.view ?? 'card'
+  const res = await apiRequest<ApiPaginatedResponse<ApiProductResponse | ApiProductCardResponse>>('/api/products', {
     query: {
       type: query.type,
       category: query.category && query.category !== 'all' ? query.category : undefined,
@@ -274,14 +293,19 @@ export async function fetchStorefrontProducts(
       sort,
       page: query.page ?? 1,
       limit: query.limit ?? 12,
-      view: query.view ?? 'full',
+      view,
     },
     scope: 'customer',
     signal: query.signal,
   })
 
-  const items = res.data.map(mapApiProduct)
-  upsertCatalogProducts(items)
+  let items: Product[]
+  if (view === 'card') {
+    items = (res.data as ApiProductCardResponse[]).map(mapApiProductCard)
+  } else {
+    items = (res.data as ApiProductResponse[]).map(mapApiProduct)
+    upsertCatalogProducts(items)
+  }
 
   return {
     items,
@@ -306,7 +330,7 @@ export async function searchStorefrontProducts(
     q: trimmed,
     page: 1,
     limit,
-    view: 'full',
+    view: 'card',
     signal,
   })
   return result.items
@@ -318,7 +342,7 @@ export async function searchStorefrontProducts(
  * (one page; never the whole catalogue).
  */
 export async function fetchLatestStorefrontProducts(
-  type: 'jersey' | 'shoe',
+  type: ProductType,
   limit: number,
   signal?: AbortSignal
 ): Promise<Product[]> {
@@ -327,7 +351,7 @@ export async function fetchLatestStorefrontProducts(
     sort: 'newest',
     page: 1,
     limit,
-    view: 'full',
+    view: 'card',
     signal,
   })
   return result.items.slice(0, limit)
@@ -337,7 +361,7 @@ export async function fetchLatestStorefrontProducts(
  * Fetches related active products from `GET /api/products` excluding the current slug.
  */
 export async function fetchRelatedStorefrontProducts(
-  type: 'jersey' | 'shoe',
+  type: ProductType,
   excludeSlug: string,
   signal?: AbortSignal,
   limit: number = 6
@@ -347,7 +371,7 @@ export async function fetchRelatedStorefrontProducts(
     page: 1,
     limit: Math.min(100, limit + 4),
     sort: 'featured',
-    view: 'full',
+    view: 'card',
     signal,
   })
   return result.items.filter((p) => p.slug !== excludeSlug).slice(0, limit)
@@ -358,8 +382,8 @@ export async function fetchRelatedStorefrontProducts(
  * Use this in page components and hooks instead of importing
  * directly from catalogData or jerseys/shoes data files.
  */
-export function getCatalogProducts(type: 'jersey' | 'shoe'): Product[] {
-  const source: Product[] = type === 'jersey' ? allJerseys : allShoes
+export function getCatalogProducts(type: ProductType): Product[] {
+  const source: Product[] = getProductsByType(type)
   return source.filter(isProductAvailable)
 }
 
@@ -453,10 +477,7 @@ export function searchProducts(
     const categoriesEn = normalizeSearchText((product.categories || []).join(' '))
     const categoryAr = normalizeSearchText(getLocalizedCategory(product.category || '', 'ar'))
     const productType = product.productType
-    const productTypeTerms =
-      productType === 'jersey'
-        ? 'jersey jerseys kit kits shirt shirts football soccer قميص قمصان اطقم طقم'
-        : 'shoe shoes sneakers sneaker loafer loafers footwear حذاء احذية جزمة جزم سنيكرز لوفر'
+    const productTypeTerms = SEARCH_TYPE_TERMS[productType] ?? ''
     const color = normalizeSearchText(`${product.color || ''} ${product.colorFamily || ''}`)
     const sku = normalizeSearchText(product.sku || '')
     const desc = normalizeSearchText(product.description || '')

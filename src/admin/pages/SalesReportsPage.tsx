@@ -57,6 +57,7 @@ export function SalesReportsPage() {
   const columns: Column<Order>[] = [
     {
       key: 'customer',
+      card: 'title',
       header: 'Customer Name',
       render: (o) => <span className="adm-cell-primary">{o.shippingAddress.fullName || '—'}</span>,
       sortValue: (o) => o.shippingAddress.fullName.toLowerCase(),
@@ -65,6 +66,7 @@ export function SalesReportsPage() {
     { key: 'date', header: 'Date', render: (o) => formatDate(o.date), sortValue: (o) => o.date },
     {
       key: 'payment',
+      card: 'full',
       header: 'Payment Method',
       render: (o) => <span className="adm-sales-payment">{o.paymentMethod || '—'}</span>,
       sortValue: (o) => o.paymentMethod,
@@ -81,6 +83,7 @@ export function SalesReportsPage() {
     },
     {
       key: 'status',
+      card: 'badge',
       header: 'Order Status',
       render: (o) => <OrderStatusBadge status={o.status} />,
       sortValue: (o) => ORDER_STATUSES.indexOf(o.status),
@@ -226,6 +229,7 @@ export function SalesReportsPage() {
         <div className="adm-sales-table">
           <DataTable
             caption="Sales report"
+            cardBelow={820}
             columns={columns}
             rows={pagination.pageItems}
             rowKey={(o) => o.id}

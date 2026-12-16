@@ -34,8 +34,8 @@
 }
 
 /* Badge listing table */
-.adm-badge-table .adm-table th:nth-child(1),
-.adm-badge-table .adm-table td:nth-child(1) {
+.adm-badge-table .adm-table-wrap:not(.is-cards) .adm-table th:nth-child(1),
+.adm-badge-table .adm-table-wrap:not(.is-cards) .adm-table td:nth-child(1) {
   min-width: 200px;
 }
 
@@ -43,7 +43,7 @@
   display: block;
   text-align: left;
   unicode-bidi: isolate;
-  font-family: 'IBM Plex Sans Arabic', var(--adm-font);
+  font-family: var(--adm-font);
 }
 
 /* Consistent thumbnail box; the image keeps its aspect ratio inside it. */
@@ -76,14 +76,14 @@
 }
 
 @media (max-width: 760px) {
-  .adm-badge-table .adm-table th,
-  .adm-badge-table .adm-table td {
+  .adm-badge-table .adm-table-wrap:not(.is-cards) .adm-table th,
+  .adm-badge-table .adm-table-wrap:not(.is-cards) .adm-table td {
     padding-left: 12px;
     padding-right: 12px;
   }
 
-  .adm-badge-table .adm-table th:nth-child(1),
-  .adm-badge-table .adm-table td:nth-child(1) {
+  .adm-badge-table .adm-table-wrap:not(.is-cards) .adm-table th:nth-child(1),
+  .adm-badge-table .adm-table-wrap:not(.is-cards) .adm-table td:nth-child(1) {
     min-width: 160px;
   }
 }

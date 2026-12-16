@@ -3,7 +3,10 @@
  * Products are loaded from the backend (MongoDB) and mapped by shared/api/productMapper.
  */
 
-export type ProductType = 'jersey' | 'shoe';
+export type ProductType = 'jersey' | 'shoe' | 'clothes';
+
+/** Every product type, in storefront order (Jerseys, Shoes, Clothes). */
+export const PRODUCT_TYPES: readonly ProductType[] = ['jersey', 'shoe', 'clothes'];
 
 /** Badges built into the catalog data. */
 export type BuiltInProductBadge =
@@ -35,6 +38,9 @@ export type ShoeCategory =
   | 'Loafers'
   | 'Leather shoes';
 
+/** Jersey letter sizes (every size type), shared with Clothes. Same list as the backend's JERSEY_SIZES. */
+export const JERSEY_LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'] as const;
+
 /** Jersey sizes: letter sizes for every size type, plus numeric kids' sizes. */
 export type JerseySize =
   | 'XXS' | 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | '3XL' | '4XL'
@@ -45,6 +51,10 @@ export type JerseySizeType = 'men' | 'women' | 'kids';
 
 /** Shoe sizes are numeric and entered by the admin (e.g. 38, 42, 42.5). */
 export type ShoeSize = number;
+
+/** Clothes sizes: the jersey letter sizes (always strings; the admin picks which ones a product has). */
+export const CLOTHES_SIZES = JERSEY_LETTER_SIZES;
+export type ClothesSize = (typeof CLOTHES_SIZES)[number];
 
 export type ShoeWidth = 'Narrow (B/C)' | 'Standard (D)' | 'Wide (EE)' | 'Extra Wide (EEE)';
 
@@ -95,6 +105,15 @@ export interface ShoeVariant {
   priceOffset?: number;
 }
 
+export interface ClothesVariant {
+  id: string;
+  sku: string;
+  size: ClothesSize;
+  stockQuantity: number;
+  inStock: boolean;
+  priceOffset?: number;
+}
+
 export interface ShoeConstructionDetails {
   upperMaterial: string;
   liningMaterial: string;
@@ -110,7 +129,7 @@ export interface ShoeConstructionDetails {
 export interface BaseProduct {
   id: string;
   _id: string;
-  _type: 'jerseyProduct' | 'shoeProduct' | 'product';
+  _type: 'jerseyProduct' | 'shoeProduct' | 'clothesProduct' | 'product';
   name: string;
   slug: string;
   sku: string;
@@ -158,6 +177,11 @@ export interface BaseProduct {
   descriptionAr?: string;
   /** Resolved category / badge summaries returned by storefront endpoints. */
   resolvedCategories?: { id: string; slug: string; name: { en: string; ar?: string }; type: ProductType }[];
+  /**
+   * Listing summary (`GET /api/products?view=card`): name, price, image, sizes and badges only.
+   * Never stored in the shared catalog; the full product is loaded where options are needed.
+   */
+  isSummary?: boolean;
   resolvedBadges?: {
     id: string;
     type: 'normal' | 'sponsor';
@@ -215,7 +239,23 @@ export interface ShoeProduct extends BaseProduct {
 }
 
 /**
+ * Clothing product: letter sizes (the jersey letter sizes, XXS–4XL) chosen per product, no jersey options.
+ */
+export interface ClothesProduct extends BaseProduct {
+  productType: 'clothes';
+  _type: 'clothesProduct';
+  /** Admin category name (free text, from the backend category). */
+  category: string;
+  categories: string[];
+  availableSizes: ClothesSize[];
+  variants: ClothesVariant[];
+  /** Material and fit as saved in Admin › Products (free text); unset when none was entered. */
+  material?: string;
+  fit?: string;
+}
+
+/**
  * Discriminated union of all available product models.
  */
-export type Product = JerseyProduct | ShoeProduct;
+export type Product = JerseyProduct | ShoeProduct | ClothesProduct;
 

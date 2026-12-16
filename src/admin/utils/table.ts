@@ -11,6 +11,28 @@ export interface Column<T> {
   width?: number | string
   /** Visually hide the header text (e.g. actions column). */
   hideHeader?: boolean
+  /**
+   * Place of the value when the table is shown as cards (narrow screens):
+   * - media:   thumbnail at the card's start
+   * - title:   the card's heading (no label)
+   * - badge:   status / toggle beside the heading (no label)
+   * - field:   labelled value, two per line (default)
+   * - full:    labelled value on its own line (long text)
+   * - actions: row actions at the bottom of the card
+   * - hidden:  not shown in cards (only for values repeated elsewhere in the card)
+   * Defaults: key 'actions' or 'view' → actions, key 'image' → media, otherwise field.
+   */
+  card?: CardRole
+}
+
+export type CardRole = 'media' | 'title' | 'badge' | 'field' | 'full' | 'actions' | 'hidden'
+
+/** The card role of a column (see Column.card). */
+export function cardRoleOf<T>(col: Column<T>): CardRole {
+  if (col.card) return col.card
+  if (col.key === 'actions' || col.key === 'view') return 'actions'
+  if (col.key === 'image') return 'media'
+  return 'field'
 }
 
 export interface SortState {

@@ -15,6 +15,8 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { authService, followUpOf } from '../../services/authService'
 import { SignInFollowUp } from './SignInFollowUp'
+import { AppleSignInButton } from './AppleSignIn'
+import { useAppleSignIn } from './useAppleSignIn'
 import { useLocale } from '../../context/LocaleContext'
 import { COUNTRIES } from '../../../shared/data/countries'
 import { useOtpCountdown } from '../../hooks/useOtpCountdown'
@@ -23,6 +25,8 @@ import {
   validatePhoneNumber,
   validateOtp,
 } from '../../../shared/utils/authValidation'
+import { BRAND_NAME } from '../../../shared/constants/brand'
+import { BrandText } from '../../../shared/components/BrandName/BrandName'
 import './AuthCommon.css'
 import './Login.css'
 
@@ -98,6 +102,17 @@ export const Login: React.FC = () => {
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [generalSuccess, setGeneralSuccess] = useState<string | null>(null)
 
+  // Apple sign-in (popup, or redirect and back); its errors are shown under the Apple button.
+  const { isAppleLoading, appleError, startAppleSignIn, clearAppleError } = useAppleSignIn({
+    returnTo: from,
+    onSignedIn: (path) => navigate(path, { replace: true }),
+    onStart: () => {
+      setGeneralError(null)
+      setGeneralSuccess(null)
+    },
+  })
+  const isSocialLoading = isGoogleLoading || isAppleLoading
+
   // Reusable OTP countdown timer hook (starts only when OTP sent)
   const {
     isActive: isTimerActive,
@@ -162,6 +177,7 @@ export const Login: React.FC = () => {
   // ── Email Login Handler ─────────────────────────────────────────────────
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault()
+    clearAppleError()
     setGeneralError(null)
     setGeneralSuccess(null)
 
@@ -184,6 +200,7 @@ export const Login: React.FC = () => {
   // ── Phone OTP Request Handler ───────────────────────────────────────────
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
+    clearAppleError()
     setGeneralError(null)
     setGeneralSuccess(null)
 
@@ -212,6 +229,7 @@ export const Login: React.FC = () => {
   // ── Phone OTP Verify & Login Handler ────────────────────────────────────
   const handleVerifyPhoneOtp = async (e: React.FormEvent) => {
     e.preventDefault()
+    clearAppleError()
     setGeneralError(null)
     setGeneralSuccess(null)
 
@@ -239,8 +257,10 @@ export const Login: React.FC = () => {
 
   // ── Google Sign-In Handler ──────────────────────────────────────────────
   const handleGoogleSignIn = async () => {
+    if (isSocialLoading) return
     setGeneralError(null)
     setGeneralSuccess(null)
+    clearAppleError()
     setIsGoogleLoading(true)
     try {
       await loginWithGoogle()
@@ -347,7 +367,9 @@ export const Login: React.FC = () => {
       <div className="auth-card">
         {/* Card Header */}
         <header className="auth-header">
-          <span className="auth-eyebrow">S90 SPORT</span>
+          <span className="auth-eyebrow">
+            <BrandText text={BRAND_NAME} />
+          </span>
           <h1 className="auth-title">
             {t('auth.signInTitle', { defaultValue: 'SIGN IN' })}
           </h1>
@@ -378,7 +400,7 @@ export const Login: React.FC = () => {
         {/* Google / phone sign-in waiting for a name or the existing account's password */}
         {pendingSignIn ? (
           <SignInFollowUp
-            onSignedIn={() => navigate(from, { replace: true })}
+            onSignedIn={() => navigate(authService.appleRedirectReturnTo() ?? from, { replace: true })}
             onAbort={(message) => {
               // The SMS code was used up: a new one is needed to try again.
               setIsOtpSent(false)
@@ -540,7 +562,7 @@ export const Login: React.FC = () => {
             <button
               type="submit"
               className="auth-submit-btn"
-              disabled={isLoading || isGoogleLoading}
+              disabled={isLoading || isSocialLoading}
             >
               {isLoading ? (
                 <>
@@ -707,7 +729,7 @@ export const Login: React.FC = () => {
               <button
                 type="submit"
                 className="auth-submit-btn"
-                disabled={isLoading || isGoogleLoading}
+                disabled={isLoading || isSocialLoading}
               >
                 {isLoading ? (
                   <>
@@ -722,7 +744,7 @@ export const Login: React.FC = () => {
               <button
                 type="submit"
                 className="auth-submit-btn"
-                disabled={isLoading || isGoogleLoading || otpCode.length < 6}
+                disabled={isLoading || isSocialLoading || otpCode.length < 6}
               >
                 {isLoading ? (
                   <>
@@ -753,7 +775,7 @@ export const Login: React.FC = () => {
           type="button"
           onClick={handleGoogleSignIn}
           className="auth-google-btn"
-          disabled={isLoading || isGoogleLoading}
+          disabled={isLoading || isSocialLoading}
           aria-label={t('auth.continueWithGoogle', {
             defaultValue: 'Continue with Google',
           })}
@@ -772,6 +794,14 @@ export const Login: React.FC = () => {
             </>
           )}
         </button>
+
+        {/* Sign in with Apple (Firebase) */}
+        <AppleSignInButton
+          loading={isAppleLoading}
+          disabled={isLoading || isGoogleLoading}
+          error={appleError}
+          onClick={startAppleSignIn}
+        />
         </>
         )}
 

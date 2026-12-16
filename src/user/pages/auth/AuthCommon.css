@@ -1,4 +1,4 @@
-/* ─── S90 SPORT Authentication Shared Styles ────────────────────────── */
+/* ─── S90 Stores Authentication Shared Styles ────────────────────────── */
 
 .auth-page {
   flex: 1;
@@ -542,6 +542,62 @@ html[lang="ar"] .auth-title {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
+}
+
+/* Sign in with Apple: black button, white logo and text (Apple's guidelines) */
+.auth-apple-btn {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 16px;
+  background-color: #000000;
+  color: #ffffff;
+  border: 1px solid #000000;
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.auth-apple-btn:hover:not(:disabled) {
+  background-color: #1f1f1f;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.auth-apple-btn:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+}
+
+.auth-apple-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.auth-apple-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  /* The logo sits slightly high in its box; nudge it onto the text baseline. */
+  margin-top: -2px;
+}
+
+.auth-apple-error {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+html[lang="ar"] .auth-apple-btn {
+  font-family: var(--font-arabic-body, var(--font-body));
+  font-size: 14px;
 }
 
 /* Card Footer Links */

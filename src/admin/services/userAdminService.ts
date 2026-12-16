@@ -10,12 +10,13 @@ import type { SignInMethod } from '../../shared/types/auth'
  * Blocking is enforced by the server on every storefront request.
  */
 
-export type SignInMethodLabel = 'Email' | 'Phone Number' | 'Google'
+export type SignInMethodLabel = 'Email' | 'Phone Number' | 'Google' | 'Apple'
 
 export const SIGN_IN_LABELS: Record<SignInMethod, SignInMethodLabel> = {
   email: 'Email',
   phone: 'Phone Number',
   google: 'Google',
+  apple: 'Apple',
 }
 
 export type UserKind = 'customers' | 'staff'

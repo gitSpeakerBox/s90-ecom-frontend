@@ -1,41 +1,52 @@
 import { X } from 'lucide-react'
 import { useLocale } from '../../../../context/LocaleContext'
 import { SizeGuide } from '../../../../components/products/SizeGuide'
+import { hasSizeGuide } from '../../../../components/products/sizeGuideAvailability'
 import type { Product } from '../../../../../shared/types/product'
 import type { ProductPageController } from '../useProductPage'
 
 interface Props {
   sizeGuide: ProductPageController['sizeGuide']
   rawProduct: Product
-  isJersey: boolean
 }
 
-/** "View size guide" dialog. */
-export function ProductSizeGuideModal({ sizeGuide, rawProduct, isJersey }: Props) {
+/**
+ * "View size guide" dialog (Escape, a click outside and the close button close it;
+ * the page behind does not scroll: see useProductViewer).
+ * Jerseys / shoes: the measurement tables. Clothes: the size-chart image, scaled to fit the screen.
+ */
+export function ProductSizeGuideModal({ sizeGuide, rawProduct }: Props) {
   const { t, language } = useLocale()
-  if (!sizeGuide.isOpen) return null
+  if (!sizeGuide.isOpen || !hasSizeGuide(rawProduct)) return null
+  const isClothes = rawProduct.productType === 'clothes'
+  const variant = rawProduct.productType === 'shoe' ? ' size-guide-modal-content--scroll' : isClothes ? ' size-guide-modal-content--image' : ''
   return (
     <div className="zoom-modal-backdrop" onClick={sizeGuide.close}>
       {/* Shoes: the tall EU 30–60 chart scrolls inside a height-limited modal (header stays visible). */}
       <div
-        className={`size-guide-modal-content${isJersey ? '' : ' size-guide-modal-content--scroll'}`}
+        className={`size-guide-modal-content${variant}`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
+        aria-labelledby="size-guide-modal-title"
       >
         <div className="size-guide-modal-header">
-          <h3>{t('productDetail.sizingGuide')}</h3>
+          <h3 id="size-guide-modal-title">{t('productDetail.sizingGuide')}</h3>
           <button
             type="button"
             className="zoom-close-btn"
             onClick={sizeGuide.close}
-            aria-label="Close size guide"
+            aria-label={t('productDetail.closeSizeGuide')}
           >
             <X size={20} />
           </button>
         </div>
         <div className="size-guide-modal-body">
-          <p>{t('productDetail.sizeGuideIntro', { defaultValue: 'Find your optimal fit. Measurements refer to body dimensions.' })}</p>
+          <p>
+            {isClothes
+              ? t('productDetail.clothesSizeGuideIntro')
+              : t('productDetail.sizeGuideIntro', { defaultValue: 'Find your optimal fit. Measurements refer to body dimensions.' })}
+          </p>
           <SizeGuide product={rawProduct} language={language} t={t} tableClassName="modal-table" />
         </div>
       </div>

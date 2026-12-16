@@ -1,4 +1,5 @@
-import type { JerseyProduct, Product } from '../../../../shared/types/product'
+import type { JerseyProduct, Product, ProductType } from '../../../../shared/types/product'
+import { PRODUCT_TYPE_META, type ProductTypeMeta } from '../../../../shared/data/productTypes'
 import { visibleBadgesFor } from '../../../../shared/services/badgeService'
 import type { ProductKind } from '../../../components/products/options/productSelection.model'
 
@@ -36,9 +37,9 @@ export const COLLAPSED_SECTIONS: Record<ProductSectionKey, boolean> = {
   returns: false,
 }
 
-/** Listing page for the breadcrumb and "View all". */
-export function catalogPathFor(isJersey: boolean): '/jerseys' | '/shoes' {
-  return isJersey ? '/jerseys' : '/shoes'
+/** Listing page for the breadcrumb and "View all" (explicit per product type). */
+export function catalogPathFor(type: ProductType | null): ProductTypeMeta['path'] {
+  return PRODUCT_TYPE_META[type ?? 'jersey'].path
 }
 
 /** Key identifying a product for its related-products request. */
@@ -87,12 +88,15 @@ export function topBadgeLabel(product: Product | undefined, language: string, ki
   return 'SERIES'
 }
 
-/** Subtitle under the title: the season (jerseys) or the upper material (shoes). */
+/** Subtitle under the title: the season (jerseys), the upper material (shoes) or the material / category (clothes). */
 export function productSubtitle(product: Product | null, kind: ProductKind): string {
   if (!product) return ''
   if (kind.isJersey) {
     const match = product.name.match(/\d{4}\/\d{2,4}|\d{4}/)
     return match ? `Season ${match[0]}` : (kind.jerseyProduct?.team || 'Official Kit')
+  }
+  if (kind.isClothes) {
+    return kind.clothesProduct?.material || kind.clothesProduct?.category || ''
   }
   return kind.shoeProduct?.construction?.upperMaterial || 'Handcrafted Collection'
 }

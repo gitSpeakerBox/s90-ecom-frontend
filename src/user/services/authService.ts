@@ -1,5 +1,5 @@
 /**
- * Authentication Service for S90 SPORT (storefront customers).
+ * Authentication Service for S90 Stores (storefront customers).
  *
  * Email + password sign-in, registration, sign-out and session restore use the
  * backend API (see s90ecom-backend/docs/AUTH-API.md):
@@ -9,7 +9,7 @@
  *   recovered from GET /api/auth/me after a page reload;
  * - errors are the server's real answers, translated by error code.
  *
- * Google sign-in and phone (SMS code) sign-in: Firebase verifies the
+ * Google, Apple and phone (SMS code) sign-in: Firebase verifies the
  * identity in the browser (see firebaseAuth.ts) and the ID token is exchanged
  * once at POST /api/auth/firebase for the same cookie session. When the
  * server needs one more detail — the name of a new phone account, or the
@@ -23,7 +23,17 @@
 
 import { ApiError, apiRequest, setCsrfToken } from '../../shared/api/client'
 import i18n from '../i18n'
-import { confirmPhoneCode, FirebaseAuthFailure, googleIdToken, hasPendingPhoneCode, sendPhoneCode } from './firebaseAuth'
+import {
+  appleSignIn,
+  completeAppleRedirect,
+  confirmPhoneCode,
+  FirebaseAuthFailure,
+  googleIdToken,
+  hasAppleRedirect,
+  hasPendingPhoneCode,
+  sendPhoneCode,
+  type AppleSignIn,
+} from './firebaseAuth'
 import type { SignInMethod } from '../../shared/types/auth'
 
 export interface AuthUser {
@@ -54,7 +64,7 @@ export class AuthError extends Error {
 }
 
 const PASSWORD_RESET_UNAVAILABLE_MESSAGE =
-  'Password reset is not available online yet. Please contact S90 SPORT customer service to recover your account.'
+  'Password reset is not available online yet. Please contact S90 Stores customer service to recover your account.'
 
 /** Password recovery: the server has no reset endpoints yet, so every step fails honestly. */
 function passwordResetUnavailable(): never {
@@ -121,9 +131,12 @@ const TRANSLATED_CODES = new Set([
   'LINK_PASSWORD_REQUIRED',
   'LINK_PASSWORD_INVALID',
   'ACCOUNT_LINK_UNAVAILABLE',
+  'APPLE_EMAIL_MISSING',
+  'AUTH_PROVIDER_UNAVAILABLE',
+  'INTERNAL_ERROR',
 ])
 
-/** Codes whose message depends on the sign-in method (key suffix _google / _phone). */
+/** Codes whose message depends on the sign-in method (key suffix _google / _apple / _phone). */
 const PER_METHOD_CODES = new Set(['LINK_PASSWORD_REQUIRED', 'ACCOUNT_LINK_UNAVAILABLE'])
 
 /** Firebase error codes with a translated message (locales: auth.errors.firebase.*). */
@@ -163,6 +176,58 @@ const FIREBASE_ALIASES: Record<string, string> = {
 /** The customer closed the Google window: not an error worth a message. */
 const CANCELLED_CODES = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'])
 
+/**
+ * Apple sign-in: Firebase codes with an Apple-specific message (locales:
+ * auth.errors.apple.*). Unlike Google, closing the Apple window is reported.
+ */
+const APPLE_MESSAGES: Record<string, string> = {
+  cancelled: 'Apple sign-in was cancelled. Please try again.',
+  popupBlocked: 'Your browser blocked the sign-in popup. Please try again.',
+  accountExists: 'An account already exists with a different sign-in method.',
+  notEnabled: 'Apple sign-in is not enabled. Please contact support.',
+  network: 'Network error. Check your internet connection.',
+  invalidCredential: 'Authentication failed. Please try again.',
+  unauthorizedDomain: 'This website domain is not authorized for authentication.',
+  nonce: 'Authentication verification failed. Please try again.',
+  tooManyRequests: 'Too many attempts. Please wait a few minutes and try again.',
+  failed: 'Apple sign-in failed. Please try again.',
+}
+
+const APPLE_CODE_KEYS: Record<string, keyof typeof APPLE_MESSAGES> = {
+  'auth/popup-closed-by-user': 'cancelled',
+  'auth/cancelled-popup-request': 'cancelled',
+  'auth/user-cancelled': 'cancelled',
+  'auth/popup-blocked': 'popupBlocked',
+  'auth/web-storage-unsupported': 'popupBlocked',
+  'auth/account-exists-with-different-credential': 'accountExists',
+  'auth/credential-already-in-use': 'accountExists',
+  'auth/email-already-in-use': 'accountExists',
+  'auth/operation-not-allowed': 'notEnabled',
+  'auth/admin-restricted-operation': 'notEnabled',
+  'auth/not-configured': 'notEnabled',
+  'auth/invalid-api-key': 'notEnabled',
+  'auth/api-key-not-valid': 'notEnabled',
+  'auth/configuration-not-found': 'notEnabled',
+  'auth/network-request-failed': 'network',
+  'auth/timeout': 'network',
+  'auth/invalid-credential': 'invalidCredential',
+  'auth/invalid-oauth-client-id': 'invalidCredential',
+  'auth/invalid-oauth-provider': 'notEnabled',
+  'auth/unauthorized-domain': 'unauthorizedDomain',
+  'auth/missing-or-invalid-nonce': 'nonce',
+  'auth/too-many-requests': 'tooManyRequests',
+}
+
+function appleError(err: unknown): AuthError {
+  const code = (err as { code?: unknown } | null)?.code
+  // Server answers (token not accepted, account rules, network to the API) keep their own messages.
+  if (err instanceof AuthError || err instanceof ApiError || typeof code !== 'string' || !code.startsWith('auth/')) {
+    return toAuthError(err)
+  }
+  const key = APPLE_CODE_KEYS[code] ?? 'failed'
+  return new AuthError(`auth/apple-${key}`, i18n.t(`auth.errors.apple.${key}`, { defaultValue: APPLE_MESSAGES[key] }))
+}
+
 function firebaseError(code: string): AuthError {
   if (CANCELLED_CODES.has(code)) return new AuthError('auth/cancelled', '')
   const key = FIREBASE_MESSAGES[code] ? code : (FIREBASE_ALIASES[code] ?? 'auth/unknown')
@@ -191,7 +256,8 @@ export function toAuthError(err: unknown): AuthError {
     return new AuthError('auth/unknown', i18n.t('auth.errors.api.unknown', { defaultValue: 'Something went wrong. Please try again.' }))
   }
   const method = (err.details as { method?: unknown } | null)?.method
-  const key = PER_METHOD_CODES.has(err.code) && (method === 'google' || method === 'phone') ? `${err.code}_${method}` : err.code
+  const key =
+    PER_METHOD_CODES.has(err.code) && (method === 'google' || method === 'apple' || method === 'phone') ? `${err.code}_${method}` : err.code
   const message = TRANSLATED_CODES.has(err.code) ? i18n.t(`auth.errors.api.${key}`, { defaultValue: err.message }) : err.message
   const fieldErrors: Record<string, string> = {}
   for (const issue of err.issues) {
@@ -236,9 +302,14 @@ const KEEP_PENDING = new Set([
   'INTERNAL_ERROR',
 ])
 
+/** Sign-in methods that go through Firebase. */
+export type FirebaseMethod = 'google' | 'apple' | 'phone'
+
 interface PendingFirebaseSignIn {
   idToken: string
-  method: 'google' | 'phone'
+  method: FirebaseMethod
+  /** Apple: the name Apple shared (first authorization only), sent as a hint for a new account. */
+  nameHint?: { firstName?: string; lastName?: string }
   dialCode?: string
   /** Phone sign-in: the verified number (E.164), so "Verify" can retry the server step for it. */
   phoneNumber?: string
@@ -246,6 +317,13 @@ interface PendingFirebaseSignIn {
 
 /** Token of a sign-in waiting for its follow-up step. Memory only: a reload starts over. */
 let pendingSignIn: PendingFirebaseSignIn | null = null
+
+/** The Apple sign-in in progress (one at a time). */
+let appleInFlight: Promise<AuthUser | null> | null = null
+/** The Apple redirect result being read for this page load (read once). */
+let appleRedirectResult: Promise<{ user: AuthUser; returnTo: string } | null> | null = null
+/** Destination of a redirect sign-in that is waiting for a follow-up step. */
+let appleReturnTo: string | null = null
 
 /** E.164 number for Firebase (national trunk zeros dropped: +974 5512 3456 → +97455123456). */
 export function toE164(dialCode: string, phone: string): string {
@@ -257,9 +335,11 @@ async function exchangeFirebaseToken(
   extra: { firstName?: string; lastName?: string; password?: string } = {}
 ): Promise<AuthUser> {
   try {
+    // A name typed in the follow-up step wins over Apple's hint; the server never changes an existing account's name.
+    const name = extra.firstName ? {} : (pending.nameHint ?? {})
     const res = await apiRequest<{ data: ApiSession }>('/api/auth/firebase', {
       method: 'POST',
-      body: { idToken: pending.idToken, ...(pending.dialCode ? { dialCode: pending.dialCode } : {}), ...extra },
+      body: { idToken: pending.idToken, ...(pending.dialCode ? { dialCode: pending.dialCode } : {}), ...name, ...extra },
     })
     pendingSignIn = null
     return startSession(res.data)
@@ -268,6 +348,12 @@ async function exchangeFirebaseToken(
     pendingSignIn = KEEP_PENDING.has(error.code) ? pending : null
     throw error
   }
+}
+
+/** Exchanges an Apple sign-in at the server (name hint kept for a PROFILE_REQUIRED retry). */
+function exchangeApple(signIn: AppleSignIn): Promise<AuthUser> {
+  const nameHint = signIn.firstName ? { firstName: signIn.firstName, ...(signIn.lastName ? { lastName: signIn.lastName } : {}) } : undefined
+  return exchangeFirebaseToken({ idToken: signIn.idToken, method: 'apple', ...(nameHint ? { nameHint } : {}) })
 }
 
 export const authService = {
@@ -354,8 +440,58 @@ export const authService = {
     return exchangeFirebaseToken({ idToken, method: 'google' })
   },
 
+  /**
+   * Apple sign-in. Resolves the signed-in user (popup), or null when the page
+   * is being sent to Apple (redirect; finished by completeAppleRedirect).
+   * A second call while one is running joins it instead of opening another window.
+   */
+  loginWithApple(returnTo: string): Promise<AuthUser | null> {
+    appleInFlight ??= (async () => {
+      let signIn: AppleSignIn | null
+      try {
+        signIn = await appleSignIn(i18n.language, returnTo)
+      } catch (err) {
+        throw appleError(err)
+      }
+      if (!signIn) return null
+      return exchangeApple(signIn)
+    })().finally(() => {
+      appleInFlight = null
+    })
+    return appleInFlight
+  },
+
+  /** Whether this page load is the return from an Apple redirect sign-in. */
+  hasAppleRedirect(): boolean {
+    return appleRedirectResult !== null || hasAppleRedirect()
+  },
+
+  /**
+   * Finishes an Apple redirect sign-in (once per return, even if asked twice).
+   * Resolves null when no redirect was waiting.
+   */
+  completeAppleRedirect(): Promise<{ user: AuthUser; returnTo: string } | null> {
+    appleRedirectResult ??= (async () => {
+      let result: Awaited<ReturnType<typeof completeAppleRedirect>>
+      try {
+        result = await completeAppleRedirect(i18n.language)
+      } catch (err) {
+        throw appleError(err)
+      }
+      if (!result) return null
+      appleReturnTo = result.returnTo
+      return { user: await exchangeApple(result.signIn), returnTo: result.returnTo }
+    })()
+    return appleRedirectResult
+  },
+
+  /** Where a redirect sign-in should go once a follow-up step (name / password) is completed. */
+  appleRedirectReturnTo(): string | null {
+    return appleReturnTo
+  },
+
   /** The method waiting for a follow-up step, or null. */
-  pendingFirebaseMethod(): 'google' | 'phone' | null {
+  pendingFirebaseMethod(): FirebaseMethod | null {
     return pendingSignIn?.method ?? null
   },
 

@@ -44,6 +44,13 @@ export const CartEmptyState: React.FC<CartEmptyStateProps> = ({
         >
           {t('cart.shopShoes', { defaultValue: 'Shop Shoes' })}
         </Link>
+        <Link
+          to="/clothes"
+          className="cart-empty-btn"
+          onClick={onActionClick}
+        >
+          {t('cart.shopClothes')}
+        </Link>
       </div>
     </div>
   )

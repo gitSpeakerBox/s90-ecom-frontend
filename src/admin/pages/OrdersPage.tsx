@@ -66,6 +66,7 @@ export function OrdersPage() {
   const columns: Column<Order>[] = [
     {
       key: 'id',
+      card: 'title',
       header: 'Order ID',
       render: (o) => <span className="adm-cell-primary adm-mono">{o.id}</span>,
       sortValue: (o) => o.id,
@@ -74,6 +75,7 @@ export function OrdersPage() {
     },
     {
       key: 'customer',
+      card: 'full',
       header: 'Customer',
       render: (o) => (
         <div className="adm-order-customer">
@@ -116,6 +118,7 @@ export function OrdersPage() {
     },
     {
       key: 'status',
+      card: 'badge',
       header: 'Status',
       render: (o) => <OrderStatusBadge status={o.status} />,
       sortValue: (o) => ORDER_STATUSES.indexOf(o.status),
@@ -285,6 +288,8 @@ export function OrdersPage() {
         <DataTable
           caption="Orders"
           className="adm-orders-table"
+          // Eight columns: cards below 880px of table width (tablets, small laptops with the sidebar).
+          cardBelow={880}
           columns={columns}
           rows={pagination.pageItems}
           rowKey={(o) => o.id}

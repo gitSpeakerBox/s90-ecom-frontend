@@ -4,13 +4,14 @@ import { useLocation } from 'react-router-dom'
 import { getCatalogVersion, subscribeCatalog } from '../../shared/data/products'
 import { findProductBySlug } from '../services/productService'
 import { getCollectionBySlug } from '../../shared/data/collections'
+import { PRODUCT_TYPE_META } from '../../shared/data/productTypes'
 
-export type CatalogSection = 'jerseys' | 'shoes'
+export type CatalogSection = 'jerseys' | 'shoes' | 'clothes'
 
 export interface SectionContextValue {
   /**
    * The effective section to display in Collections:
-   * 'jerseys', 'shoes', or null (no section).
+   * 'jerseys', 'shoes', 'clothes', or null (no section).
    */
   activeSection: CatalogSection | null
   lastVisitedSection: CatalogSection | null
@@ -30,12 +31,15 @@ export function detectSectionFromPath(pathname: string): CatalogSection | null {
     return 'shoes'
   }
 
+  if (normalized === '/clothes' || normalized.startsWith('/clothes/')) {
+    return 'clothes'
+  }
+
   if (normalized.startsWith('/collection/') || normalized.startsWith('/collections/')) {
     const slug = normalized.replace(/^\/collections?\//, '').split('/')[0]
     if (slug) {
       const coll = getCollectionBySlug(slug)
-      if (coll?.type === 'jersey') return 'jerseys'
-      if (coll?.type === 'shoe') return 'shoes'
+      if (coll?.type) return PRODUCT_TYPE_META[coll.type].sectionId
     }
   }
 
@@ -43,8 +47,7 @@ export function detectSectionFromPath(pathname: string): CatalogSection | null {
     const slug = normalized.replace('/product/', '').split('/')[0]
     if (slug) {
       const prod = findProductBySlug(slug)
-      if (prod?.productType === 'jersey') return 'jerseys'
-      if (prod?.productType === 'shoe') return 'shoes'
+      if (prod?.productType) return PRODUCT_TYPE_META[prod.productType].sectionId
     }
   }
 

@@ -22,6 +22,8 @@ import {
   validatePassword,
   validateConfirmPassword,
 } from '../../../shared/utils/authValidation'
+import { BRAND_NAME } from '../../../shared/constants/brand'
+import { BrandText } from '../../../shared/components/BrandName/BrandName'
 import './AuthCommon.css'
 import './ForgotPassword.css'
 
@@ -297,7 +299,9 @@ export const ForgotPassword: React.FC = () => {
       <div className="auth-card">
         {/* Card Header */}
         <header className="auth-header">
-          <span className="auth-eyebrow">S90 SPORT</span>
+          <span className="auth-eyebrow">
+            <BrandText text={BRAND_NAME} />
+          </span>
           <h1 className="auth-title">
             {t('auth.forgotPasswordTitle', { defaultValue: 'FORGOT PASSWORD' })}
           </h1>

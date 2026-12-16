@@ -1,0 +1,205 @@
+/* ───────── Mobile drawer: JERSEYS | SHOES | CLOTHES tabs and their categories ───────── */
+
+.mobile-cat-nav-item {
+  list-style: none;
+}
+
+.mobile-cat-nav {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tabs: one row, equal widths, underline on the selected tab */
+.mobile-cat-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--color-border-hairline, #e5e5e5);
+}
+
+.mobile-cat-tab {
+  position: relative;
+  min-height: 48px;
+  padding: 12px 4px;
+  background: none;
+  border: none;
+  color: var(--color-text-muted, #6b6b6b);
+  font-family: var(--font-nav);
+  font-size: 13px;
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: var(--tracking-nav, 0.08em);
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease;
+}
+
+.mobile-cat-tab::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  background-color: transparent;
+  transition: background-color 150ms ease;
+}
+
+.mobile-cat-tab.is-active {
+  color: var(--color-text-main, #111111);
+}
+
+.mobile-cat-tab.is-active::after {
+  background-color: var(--color-text-main, #111111);
+}
+
+.mobile-cat-tab:focus-visible,
+.mobile-cat-all:focus-visible,
+.mobile-cat-name:focus-visible,
+.mobile-cat-toggle:focus-visible,
+.mobile-cat-sublink:focus-visible {
+  outline: 2px solid var(--color-text-main, #111111);
+  outline-offset: -2px;
+}
+
+/* Main collection link of the selected tab */
+.mobile-cat-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--color-border-hairline, #e5e5e5);
+  font-family: var(--font-nav);
+  font-size: 13px;
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: var(--tracking-nav, 0.08em);
+  text-transform: uppercase;
+  color: var(--color-text-main, #111111);
+  text-decoration: none;
+}
+
+[dir="rtl"] .mobile-cat-all-icon {
+  transform: scaleX(-1);
+}
+
+/* Category rows */
+.mobile-cat-list,
+.mobile-cat-sublist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mobile-cat-item {
+  border-bottom: 1px solid var(--color-border-hairline, #e5e5e5);
+}
+
+.mobile-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 80px;
+}
+
+/* The name fills the free space, so the whole left part is a tap target. */
+.mobile-cat-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-block: 8px;
+  font-family: var(--font-nav);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--color-text-main, #111111);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.mobile-cat-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-text-main, #111111);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-cat-thumb {
+  flex: 0 0 auto;
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin-inline-start: auto;
+  overflow: hidden;
+  background-color: var(--color-product-bg, #f6f6f6);
+}
+
+.mobile-cat-thumb img,
+.mobile-cat-thumb-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mobile-cat-thumb img {
+  object-fit: cover;
+}
+
+/* Sub-categories */
+.mobile-cat-sublist {
+  padding: 0 0 12px;
+  animation: mobileCatReveal 180ms ease;
+}
+
+.mobile-cat-sublink {
+  display: block;
+  padding-block: 10px;
+  padding-inline: 16px 0;
+  font-family: var(--font-nav);
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--color-text-main, #111111);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+@keyframes mobileCatReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-cat-sublist {
+    animation: none;
+  }
+}
+
+/* Arabic */
+html[lang="ar"] .mobile-cat-tab,
+html[lang="ar"] .mobile-cat-all,
+html[lang="ar"] .mobile-cat-name,
+html[lang="ar"] .mobile-cat-sublink {
+  font-family: var(--font-arabic-nav);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[lang="ar"] .mobile-cat-tab,
+html[lang="ar"] .mobile-cat-all {
+  font-size: 14px;
+}

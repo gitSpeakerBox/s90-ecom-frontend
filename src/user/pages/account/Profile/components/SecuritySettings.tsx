@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Eye, EyeOff, Loader2, Mail, Smartphone } from 'lucide-react'
 import { useLocale } from '../../../../context/LocaleContext'
 import { GoogleIcon } from '../../../auth/Login'
+import { AppleIcon } from '../../../auth/AppleSignIn'
 import type { SignInMethod } from '../../../../../shared/types/auth'
 import type { CustomerProfile, PasswordField } from '../profile.model'
 import { usePasswordForm } from '../usePasswordForm'
@@ -11,6 +12,7 @@ import { ProfileNotice, ProfileSection } from './ProfileSection'
 const METHOD_LABELS: Record<SignInMethod, { key: string; label: string }> = {
   email: { key: 'profile.security.methods.email', label: 'Email and password' },
   google: { key: 'profile.security.methods.google', label: 'Google' },
+  apple: { key: 'profile.security.methods.apple', label: 'Apple' },
   phone: { key: 'profile.security.methods.phone', label: 'Phone verification code' },
 }
 
@@ -129,6 +131,8 @@ export const SecuritySettings = ({ profile }: { profile: CustomerProfile }) => {
                     <span className="profile-methods__google" aria-hidden="true">
                       <GoogleIcon className="profile-methods__google-svg" />
                     </span>
+                  ) : m === 'apple' ? (
+                    <AppleIcon className="profile-methods__apple-svg" />
                   ) : m === 'phone' ? (
                     <Smartphone size={17} strokeWidth={1.6} aria-hidden="true" />
                   ) : (
@@ -150,9 +154,13 @@ export const SecuritySettings = ({ profile }: { profile: CustomerProfile }) => {
               type: 'info',
               text: methods?.includes('google')
                 ? t('profile.security.googleOnly', {
-                    defaultValue: 'You sign in with Google, so there is no S90 SPORT password to change. Manage your password in your Google account.',
+                    defaultValue: 'You sign in with Google, so there is no S90 Stores password to change. Manage your password in your Google account.',
                   })
-                : t('profile.security.phoneOnly', {
+                : methods?.includes('apple')
+                  ? t('profile.security.appleOnly', {
+                      defaultValue: 'You sign in with Apple, so there is no S90 Stores password to change. Manage your password in your Apple ID settings.',
+                    })
+                  : t('profile.security.phoneOnly', {
                     defaultValue: 'You sign in with a verification code sent to your phone, so there is no password to change.',
                   }),
             }}

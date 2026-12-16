@@ -1,6 +1,8 @@
 import type { Order, OrderStatus } from '../types/order'
 import { getProductById } from '../data/products'
 import { isProductAvailable } from './productAvailability'
+import { PRODUCT_TYPE_META } from '../data/productTypes'
+import type { ProductType } from '../types/product'
 
 /**
  * Server order (customer API `/api/account/orders` and Admin API
@@ -16,7 +18,7 @@ function availableProductSlug(productId: string): string {
 
 interface ApiOrderItem {
   productId: string
-  productType: 'jersey' | 'shoe'
+  productType: ProductType
   name: { en: string; ar: string }
   image?: string
   size: string
@@ -114,7 +116,7 @@ export function fromApiOrder(o: ApiCustomerOrder): Order | null {
         quantity: item.quantity,
         // Unit price including options and badges (the order line's own snapshot).
         price: Math.round((item.lineTotal / item.quantity) * 100) / 100,
-        category: item.productType === 'shoe' ? 'shoes' : 'jerseys',
+        category: PRODUCT_TYPE_META[item.productType].sectionId,
         ...(item.productType === 'jersey'
           ? {
               customization: {

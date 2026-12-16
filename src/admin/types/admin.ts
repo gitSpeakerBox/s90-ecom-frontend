@@ -37,6 +37,7 @@ export interface SeriesPoint {
   orders: number
   jerseys: number
   shoes: number
+  clothes: number
 }
 
 export interface SalesSummary {
@@ -47,13 +48,14 @@ export interface SalesSummary {
   itemsPerOrder: number
   jerseyRevenue: number
   shoeRevenue: number
+  clothesRevenue: number
 }
 
 export interface ProductSalesRow {
   slug: string
   name: string
   image: string
-  type: 'jerseys' | 'shoes'
+  type: 'jerseys' | 'shoes' | 'clothes'
   category: string
   units: number
   revenue: number

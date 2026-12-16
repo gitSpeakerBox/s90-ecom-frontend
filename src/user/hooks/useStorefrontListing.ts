@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { useSearchParams } from 'react-router-dom'
 import { errorMessage } from '../../shared/api/client'
 import { getCatalogVersion, subscribeCatalog } from '../../shared/data/products'
-import type { Product } from '../../shared/types/product'
+import type { Product, ProductType } from '../../shared/types/product'
 import {
   fetchStorefrontProducts,
+  fetchProductFacets,
   getCatalogProducts,
-  loadFilterOptionProducts,
   type PaginatedResult,
+  type ProductFacets,
   type ProductFilterOptions,
 } from '../services/productService'
 
@@ -30,7 +31,7 @@ interface ListingFetchState {
 }
 
 export interface UseStorefrontListingOptions {
-  productType?: 'jersey' | 'shoe'
+  productType?: ProductType
   fixedCategory?: string
   defaultSort?: string
   limit?: number
@@ -209,7 +210,7 @@ export function useStorefrontListing({
 
     fetchStorefrontProducts({
       ...querySpec,
-      view: 'full',
+      view: 'card',
       signal: controller.signal,
     })
       .then((result) => {
@@ -247,15 +248,25 @@ export function useStorefrontListing({
   const isCurrentReady = fetchState !== null && fetchState.requestKey === requestKey
   const isLoading = enabled && !isCurrentReady
 
-  // Filter options and counts need every product of this type; they are loaded
-  // after the page's own products are shown, once per session.
+  // Filter options and counts come from the server (GET /api/products/filters),
+  // loaded after the page's own products are shown.
   const isPageShown = isCurrentReady && fetchState.status === 'loaded'
+  const [facets, setFacets] = useState<ProductFacets | null>(null)
   useEffect(() => {
     if (!enabled || !productType || !isPageShown) return
-    void loadFilterOptionProducts(productType).catch(() => {
-      // The drawer then offers the options of the products already loaded.
-    })
+    let active = true
+    fetchProductFacets(productType)
+      .then((data) => {
+        if (active) setFacets(data)
+      })
+      .catch(() => {
+        // The drawer then offers the options of the products already loaded.
+      })
+    return () => {
+      active = false
+    }
   }, [enabled, productType, isPageShown])
+  const filterFacets = facets && facets.type === productType ? facets : null
   const error =
     enabled && isCurrentReady && fetchState.status === 'error' ? fetchState.errorMessage : null
 
@@ -362,6 +373,7 @@ export function useStorefrontListing({
     setCurrentPage,
     paginatedData,
     filterOptionProducts,
+    filterFacets,
     isLoading,
     error,
     retry,

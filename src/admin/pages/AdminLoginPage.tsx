@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { CircleAlert, Eye, EyeOff, LoaderCircle, Lock, Store } from 'lucide-react'
 import { errorMessage } from '../../shared/api/client'
 import { useAdminAuth } from '../context/AdminAuthContext'
+import { BRAND_LOGO, BRAND_NAME } from '../../shared/constants/brand'
 import './AdminLoginPage.css'
 
 export function AdminSessionLoading() {
@@ -12,8 +13,8 @@ export function AdminSessionLoading() {
       <div className="adm-login-card" role="status" aria-live="polite">
         <div className="adm-login-brand">
           <span className="adm-brand">
-            <span className="adm-brand__bold">S90</span>
-            <span className="adm-brand__light">SPORT</span>
+            <span className="adm-brand__bold">{BRAND_LOGO.bold}</span>
+            <span className="adm-brand__light">{BRAND_LOGO.light}</span>
           </span>
           <span className="adm-brand__tag">Admin</span>
         </div>
@@ -70,15 +71,15 @@ export function AdminLoginPage() {
         <div>
           <div className="adm-login-brand">
             <span className="adm-brand">
-              <span className="adm-brand__bold">S90</span>
-              <span className="adm-brand__light">SPORT</span>
+              <span className="adm-brand__bold">{BRAND_LOGO.bold}</span>
+              <span className="adm-brand__light">{BRAND_LOGO.light}</span>
             </span>
             <span className="adm-brand__tag">Admin</span>
           </div>
           <h1 className="adm-login-title" style={{ marginTop: 18 }}>
             Sign in to Admin
           </h1>
-          <p className="adm-login-subtitle">Use your S90 SPORT staff or admin account to manage the store.</p>
+          <p className="adm-login-subtitle">Use your {BRAND_NAME} staff or admin account to manage the store.</p>
         </div>
 
         {displayedError && (

@@ -2,6 +2,7 @@ import type { Order } from '../../shared/types/order'
 import { fromApiOrder, type ApiCustomerOrder } from '../../shared/services/orderMapping'
 import { ApiError, apiRequest } from '../../shared/api/client'
 import { ensureStorefrontProductsById, findProductBySlug } from './productService'
+import { PRODUCT_TYPE_META } from '../../shared/data/productTypes'
 import type { OrderLineChoice } from './checkoutCouponService'
 
 /**
@@ -16,7 +17,7 @@ function hydrateOrder(order: Order): Order {
       ...item,
       productName: item.productName || product?.name || item.productSlug,
       productImage: item.productImage || product?.images?.[0] || '',
-      category: item.category || (product?.productType === 'shoe' ? 'shoes' : 'jerseys'),
+      category: item.category || (product ? PRODUCT_TYPE_META[product.productType].sectionId : 'jerseys'),
     }
   })
 
@@ -113,9 +114,16 @@ export interface PlacedOrder {
  * it, applies the coupon, saves it with a sequential order number awaiting
  * payment and answers what it saved. Rejects with the API error (e.g. a
  * coupon the customer can no longer use: `details.field === 'couponId'`).
+ * `idempotencyKey`: the same key for a retry of the same order, so a repeat
+ * (double submit, lost response) answers the order already placed instead of
+ * placing a second one.
  */
-export async function placeOrder(request: CheckoutOrderRequest): Promise<PlacedOrder> {
-  const res = await apiRequest<{ data: Omit<PlacedOrder, 'id'> & { orderNumber: string } }>('/api/checkout/orders', { method: 'POST', body: request })
+export async function placeOrder(request: CheckoutOrderRequest, idempotencyKey?: string): Promise<PlacedOrder> {
+  const res = await apiRequest<{ data: Omit<PlacedOrder, 'id'> & { orderNumber: string } }>('/api/checkout/orders', {
+    method: 'POST',
+    body: request,
+    ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+  })
   const { orderNumber, ...rest } = res.data
   return { id: orderNumber, ...rest }
 }

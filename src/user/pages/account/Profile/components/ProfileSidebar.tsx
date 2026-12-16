@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, LifeBuoy, LogOut, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, LifeBuoy, LogOut, ShieldCheck, UserRound, X, type LucideIcon } from 'lucide-react'
 import { useLocale } from '../../../../context/LocaleContext'
 import { formatPhone, initialsOf, profilePath, type CustomerProfile, type ProfileSectionId } from '../profile.model'
 import './ProfileSidebar.css'
@@ -24,33 +24,46 @@ interface ProfileSidebarProps {
   active: ProfileSectionId
   onSignOut: () => void
   signingOut: boolean
+  /** Small screens: the sidebar is a drawer, open or closed. */
+  drawerOpen: boolean
+  onCloseDrawer: () => void
+  /** A section link was chosen (closes the drawer). */
+  onNavigate: () => void
 }
 
 /**
  * Account navigation: the customer's initials, name and email, the four
- * sections and Sign out. A column beside the content on desktop; on smaller
- * screens a compact header with a horizontally scrolling section bar.
+ * sections and Sign out. A column beside the content on desktop; at 900px and
+ * below a slide-in drawer (from the start side, so the right in Arabic) with a
+ * close button.
  */
-export const ProfileSidebar = ({ profile, active, onSignOut, signingOut }: ProfileSidebarProps) => {
+export const ProfileSidebar = ({ profile, active, onSignOut, signingOut, drawerOpen, onCloseDrawer, onNavigate }: ProfileSidebarProps) => {
   const { t } = useLocale()
-  const navRef = useRef<HTMLElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
 
-  // Small screens: the section bar scrolls sideways; keep the active section in view.
+  // Opening the drawer moves focus into it.
   useEffect(() => {
-    const nav = navRef.current
-    const link = nav?.querySelector<HTMLElement>('.profile-sidebar__link.is-active')
-    if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return
-    const navBox = nav.getBoundingClientRect()
-    const linkBox = link.getBoundingClientRect()
-    if (linkBox.left < navBox.left || linkBox.right > navBox.right) {
-      nav.scrollLeft += linkBox.left + linkBox.width / 2 - (navBox.left + navBox.width / 2)
-    }
-  }, [active])
+    if (drawerOpen) closeRef.current?.focus()
+  }, [drawerOpen])
 
   const contact = profile ? (profile.email ?? formatPhone(profile.phone)) : null
 
   return (
-    <aside className="profile-sidebar" aria-label={t('profile.nav.label', { defaultValue: 'Account' })}>
+    <aside
+      id="profile-sidebar"
+      className={`profile-sidebar${drawerOpen ? ' is-open' : ''}`}
+      aria-label={t('profile.nav.label', { defaultValue: 'Account' })}
+    >
+      {/* Drawer only (hidden on desktop). */}
+      <button
+        ref={closeRef}
+        type="button"
+        className="profile-sidebar__close"
+        aria-label={t('profile.nav.close', { defaultValue: 'Close account menu' })}
+        onClick={onCloseDrawer}
+      >
+        <X size={20} strokeWidth={1.8} aria-hidden="true" />
+      </button>
       <div className="profile-sidebar__identity">
         <span className="profile-sidebar__avatar" aria-hidden="true">
           {profile ? initialsOf(profile) : ''}
@@ -74,7 +87,7 @@ export const ProfileSidebar = ({ profile, active, onSignOut, signingOut }: Profi
         </div>
       </div>
 
-      <nav className="profile-sidebar__nav" ref={navRef}>
+      <nav className="profile-sidebar__nav">
         <ul className="profile-sidebar__list">
           {ITEMS.map(({ id, icon: Icon, labelKey, label }) => (
             <li key={id}>
@@ -82,6 +95,7 @@ export const ProfileSidebar = ({ profile, active, onSignOut, signingOut }: Profi
                 to={profilePath(id)}
                 className={`profile-sidebar__link${active === id ? ' is-active' : ''}`}
                 aria-current={active === id ? 'page' : undefined}
+                onClick={onNavigate}
               >
                 <Icon size={18} strokeWidth={1.6} aria-hidden="true" className="profile-sidebar__icon" />
                 <span>{t(labelKey, { defaultValue: label })}</span>

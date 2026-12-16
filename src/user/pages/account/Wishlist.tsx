@@ -175,6 +175,9 @@ export const Wishlist: React.FC = () => {
               <Link to="/shoes" className="wishlist-empty-btn">
                 {t('wishlist.shopShoes', { defaultValue: 'Shop Shoes' })}
               </Link>
+              <Link to="/clothes" className="wishlist-empty-btn">
+                {t('wishlist.shopClothes')}
+              </Link>
             </div>
           </div>
         ) : (

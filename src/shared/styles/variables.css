@@ -1,12 +1,22 @@
 :root {
   /* Typography */
-  --font-headline: "Cormorant Garamond", Georgia, serif;
-  --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-nav: "Inter", "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-logo: "Archivo", sans-serif;
-  --font-arabic-headline: "Amiri", "Noto Naskh Arabic", Georgia, serif;
-  --font-arabic-body: "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-arabic-nav: "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /*
+   * Brand font for the whole site and the admin: "Bodoni Moda", "Didot", serif
+   * (Bodoni Moda loaded from Google Fonts in index.html).
+   * Bodoni Moda has no Arabic letters, so an Arabic font sits after Didot: the
+   * browser uses it only for Arabic characters, Latin text stays in Bodoni Moda.
+   * Every role below uses the same stack; only the Arabic fallback differs
+   * (Amiri for headlines, IBM Plex Sans Arabic for body and interface text).
+   */
+  --font-brand: "Bodoni Moda", "Didot", serif;
+  --font-headline: "Bodoni Moda", "Didot", "Amiri", "Noto Naskh Arabic", serif;
+  --font-body: "Bodoni Moda", "Didot", "IBM Plex Sans Arabic", serif;
+  --font-nav: var(--font-body);
+  --font-logo: var(--font-body);
+  --font-heading: var(--font-headline);
+  --font-arabic-headline: var(--font-headline);
+  --font-arabic-body: var(--font-body);
+  --font-arabic-nav: var(--font-body);
 
   /* Font Weights */
   --fw-light: 300;

@@ -8,12 +8,38 @@ import { formatPrice } from '../utils/formatters'
  * their name (English / Arabic), category, value, minimum and checkout code.
  */
 
-export type CouponProductType = 'jersey' | 'shoe'
+export type CouponProductType = 'jersey' | 'shoe' | 'clothes'
+
+const COUPON_TYPE_ORDER: CouponProductType[] = ['jersey', 'shoe', 'clothes']
+
+/**
+ * "On all jerseys" / "On all shoes & clothes" / "On all products": the product
+ * types a coupon covers, each type checked explicitly (no jersey / shoe fallback).
+ */
+export function couponScopeText(
+  productTypes: readonly CouponProductType[],
+  t: (key: string, options?: Record<string, unknown>) => string
+): string {
+  const types = COUPON_TYPE_ORDER.filter((type) => productTypes.includes(type))
+  if (types.length === COUPON_TYPE_ORDER.length) return t('coupons.onAllProducts')
+  if (types.length === 2 && types.includes('jersey') && types.includes('shoe')) return t('coupons.onAllJerseysAndShoes')
+  if (types.length === 1) {
+    switch (types[0]) {
+      case 'jersey':
+        return t('coupons.onAllJerseys')
+      case 'shoe':
+        return t('coupons.onAllShoes')
+      case 'clothes':
+        return t('coupons.onAllClothes')
+    }
+  }
+  return t('coupons.onAllTypes', { types: types.map((type) => t(`productTypes.${type}`)).join(t('coupons.typeJoiner')) })
+}
 
 export interface StorefrontCoupon {
   id: string
   name: { en: string; ar: string }
-  /** Jerseys, shoes or both. */
+  /** Jerseys, shoes, clothes, or any combination. */
   productTypes: CouponProductType[]
   /** null = the coupon applies to the whole product type(s). */
   category: { id: string; slug: string; name: { en: string; ar: string } } | null

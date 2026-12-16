@@ -14,7 +14,7 @@ import {
   getProductAvailabilityVersion,
   subscribeProductAvailability,
 } from '../../shared/services/productAvailability'
-import { ensureStorefrontProducts, findProductBySlug, productSlugExists } from '../services/productService'
+import { ensureStorefrontProducts, fetchStorefrontProductBySlug, findProductBySlug, productSlugExists } from '../services/productService'
 import { quoteCartLines, type CartSelection } from '../services/cartPricingService'
 import { useToast } from './ToastContext'
 import { useAuth } from './AuthContext'
@@ -445,9 +445,24 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
   const openQuickAdd = useCallback(
     (product: Product, triggerElement?: HTMLElement | null) => {
-      setQuickAddProduct(product)
-      setQuickAddTriggerElement(triggerElement ?? null)
-      setIsQuickAddOpen(true)
+      const open = (full: Product) => {
+        setQuickAddProduct(full)
+        setQuickAddTriggerElement(triggerElement ?? null)
+        setIsQuickAddOpen(true)
+      }
+      if (!product.isSummary) {
+        open(product)
+        return
+      }
+      // A listing card has no options (Authentic, badges, Shorts…): load the full product first.
+      const loaded = findProductBySlug(product.slug)
+      if (loaded && !loaded.isSummary) {
+        open(loaded)
+        return
+      }
+      fetchStorefrontProductBySlug(product.slug)
+        .then((full) => open(full ?? product))
+        .catch(() => open(product))
     },
     []
   )

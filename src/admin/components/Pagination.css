@@ -38,3 +38,31 @@
   background: var(--adm-ink);
   color: var(--adm-inverse);
 }
+
+/* Phones: "Showing x–y of z" on its own line, then Previous · current page · Next
+   (the full page list would not fit 320px). */
+@media (max-width: 480px) {
+  .adm-pagination {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .adm-pagination > .adm-num {
+    flex-basis: 100%;
+  }
+
+  .adm-pagination__page:not([aria-current='page']),
+  .adm-pagination__pages > .adm-muted {
+    display: none;
+  }
+
+  .adm-pagination__pages {
+    gap: 12px;
+  }
+
+  .adm-pagination__pages .adm-icon-btn,
+  .adm-pagination__page {
+    min-width: 40px;
+    height: 40px;
+  }
+}

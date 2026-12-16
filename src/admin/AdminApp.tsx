@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react'
 // Base admin styles first, so component/page stylesheets (imported below via
 // the routes) come later in the cascade and can refine them.
 import './styles/admin.css'
+import { ADMIN_TITLE } from '../shared/constants/brand'
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext'
 import { AdminDataProvider } from './context/AdminDataContext'
 import { AdminLoginPage, AdminSessionLoading } from './pages/AdminLoginPage'
@@ -36,7 +37,7 @@ export default function AdminApp() {
     const previous = { lang: html.lang, dir: html.dir, title: document.title }
     html.lang = 'en'
     html.dir = 'ltr'
-    document.title = 'Admin | S90 SPORT'
+    document.title = ADMIN_TITLE
     return () => {
       html.lang = previous.lang
       html.dir = previous.dir

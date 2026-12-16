@@ -9,7 +9,15 @@ import {
   type ReactNode,
 } from 'react'
 import { useLocation } from 'react-router-dom'
-import { authService, followUpOf, toAuthError, type AuthUser, type OtpRequestResult, type SignInFollowUp } from '../services/authService'
+import {
+  authService,
+  followUpOf,
+  toAuthError,
+  type AuthUser,
+  type FirebaseMethod,
+  type OtpRequestResult,
+  type SignInFollowUp,
+} from '../services/authService'
 import { onUnauthorized, setCsrfToken } from '../../shared/api/client'
 import { useToast } from './ToastContext'
 
@@ -32,13 +40,13 @@ export interface User {
 export type AuthStatus = 'restoring' | 'signedIn' | 'signedOut' | 'blocked'
 
 /**
- * A Google / phone sign-in the server can finish once the customer adds one
+ * A Google / Apple / phone sign-in the server can finish once the customer adds one
  * detail: their name (new phone account) or the password of the existing
  * account with the same email / phone (to connect it).
  */
 export interface PendingSignIn {
   step: SignInFollowUp
-  method: 'google' | 'phone'
+  method: FirebaseMethod
 }
 
 export interface AuthContextType {
@@ -52,6 +60,13 @@ export interface AuthContextType {
   loginWithPhone: (dialCode: string, phone: string, otp: string) => Promise<User>
   sendPhoneOtp: (dialCode: string, phone: string) => Promise<void>
   loginWithGoogle: () => Promise<User>
+  /**
+   * Apple sign-in. Resolves the user (popup), or null when the page is being sent
+   * to Apple (redirect): completeAppleRedirect then finishes it on the way back.
+   */
+  loginWithApple: (returnTo: string) => Promise<User | null>
+  /** Finishes an Apple redirect sign-in; null when this page load is not a return from Apple. */
+  completeAppleRedirect: () => Promise<{ user: User; returnTo: string } | null>
   /** Set while a Google / phone sign-in waits for its follow-up step. */
   pendingSignIn: PendingSignIn | null
   completeSignIn: (details: { firstName?: string; lastName?: string; password?: string }) => Promise<User>
@@ -240,7 +255,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     [signedIn]
   )
 
-  /** Runs a Google / phone sign-in step; a follow-up request from the server is remembered for the page. */
+  /** After a failed Google / Apple / phone step: remembers a follow-up request from the server for the page. */
+  const notePending = useCallback((err: unknown) => {
+    const step = followUpOf(err)
+    const method = authService.pendingFirebaseMethod()
+    // Still pending after a validation or network error: the same step stays on screen.
+    setPendingSignIn((prev) => (step && method ? { step, method } : method ? prev : null))
+  }, [])
+
+  /** Runs a Google / Apple / phone sign-in step. */
   const firebaseStep = useCallback(
     async (run: () => Promise<AuthUser>): Promise<User> => {
       try {
@@ -248,14 +271,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setPendingSignIn(null)
         return signedIn(authUser)
       } catch (err) {
-        const step = followUpOf(err)
-        const method = authService.pendingFirebaseMethod()
-        // Still pending after a validation or network error: the same step stays on screen.
-        setPendingSignIn((prev) => (step && method ? { step, method } : method ? prev : null))
+        notePending(err)
         throw err
       }
     },
-    [signedIn]
+    [notePending, signedIn]
   )
 
   const loginWithPhone = useCallback(
@@ -269,6 +289,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [])
 
   const loginWithGoogle = useCallback(async (): Promise<User> => firebaseStep(() => authService.loginWithGoogle()), [firebaseStep])
+
+  const loginWithApple = useCallback(
+    async (returnTo: string): Promise<User | null> => {
+      try {
+        const authUser = await authService.loginWithApple(returnTo)
+        if (!authUser) return null
+        setPendingSignIn(null)
+        return signedIn(authUser)
+      } catch (err) {
+        notePending(err)
+        throw err
+      }
+    },
+    [notePending, signedIn]
+  )
+
+  const completeAppleRedirect = useCallback(async (): Promise<{ user: User; returnTo: string } | null> => {
+    try {
+      const result = await authService.completeAppleRedirect()
+      if (!result) return null
+      setPendingSignIn(null)
+      return { user: signedIn(result.user), returnTo: result.returnTo }
+    } catch (err) {
+      notePending(err)
+      throw err
+    }
+  }, [notePending, signedIn])
 
   const completeSignIn = useCallback(
     async (details: { firstName?: string; lastName?: string; password?: string }): Promise<User> =>
@@ -326,6 +373,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         loginWithPhone,
         sendPhoneOtp,
         loginWithGoogle,
+        loginWithApple,
+        completeAppleRedirect,
         pendingSignIn,
         completeSignIn,
         cancelPendingSignIn,

@@ -45,8 +45,9 @@
   opacity: 0.9;
 }
 
-/* Background rule: light grey for shoes, charcoal for jerseys */
-.cart-item-thumb-box--shoe {
+/* Background rule: light grey for shoes and clothes, charcoal for jerseys */
+.cart-item-thumb-box--shoe,
+.cart-item-thumb-box--clothes {
   background-color: var(--color-product-bg, #f6f6f6);
 }
 

@@ -5,7 +5,7 @@
  * availability configured on a product (that lives on the product in MongoDB
  * and drives the size selector, cart and checkout).
  *
- * - Men's and Kids: the store's existing size charts (S90 SPORT size chart:
+ * - Men's and Kids: the store's existing size charts (S90 Stores size chart:
  *   Label / Length / Width / Weight / Height for men; Label / Size / Age /
  *   Waist / Chest / Length / Height for kids), values unchanged.
  * - Women's: the store's women's size chart (Women's Sizes / Body Length /

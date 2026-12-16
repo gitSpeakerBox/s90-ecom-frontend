@@ -8,6 +8,13 @@
   margin-left: var(--adm-side-width);
   display: flex;
   flex-direction: column;
+  /* Safety net: nothing inside may make the whole page scroll sideways
+     (clip, unlike hidden, keeps the sticky topbar working). */
+  overflow-x: clip;
+}
+
+.adm-content {
+  min-width: 0;
 }
 
 .adm-content {
@@ -117,7 +124,7 @@
 .adm-brand {
   display: inline-flex;
   align-items: center;
-  font-family: var(--font-logo, 'Archivo', sans-serif);
+  font-family: var(--font-logo);
   color: var(--adm-side-text-strong);
   text-decoration: none;
   letter-spacing: -0.02em;
@@ -435,6 +442,12 @@
     visibility: hidden;
     transition: transform 220ms ease, visibility 0s linear 220ms;
     box-shadow: none;
+  }
+
+  /* The drawer never covers the whole width of a phone (the backdrop stays tappable). */
+  .adm-sidebar {
+    max-width: 85vw;
+    overscroll-behavior: contain;
   }
 
   .adm-sidebar.is-open {

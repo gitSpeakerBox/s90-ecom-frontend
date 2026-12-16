@@ -27,3 +27,6 @@ export const jerseyCollectionCards: CollectionBannerCard[] = []
 // Sample sub banners removed: banners come from the backend / Admin › Sub Banners.
 export const shoesCollectionCards: CollectionBannerCard[] = []
 
+/** /clothes page cards (Admin › Sub Banners, section "Clothes page": clothes-page-cards). */
+export const clothesCollectionCards: CollectionBannerCard[] = []
+

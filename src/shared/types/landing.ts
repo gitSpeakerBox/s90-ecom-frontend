@@ -12,7 +12,7 @@ export interface HeroSlide {
 
 export interface HeroSliderData {
   id: string;
-  category: 'jerseys' | 'shoes';
+  category: 'jerseys' | 'shoes' | 'clothes';
   slides: HeroSlide[];
 }
 
@@ -46,5 +46,6 @@ export interface LandingPageData {
   jerseysBanners: BannerStripData;
   shoesHero: HeroSliderData;
   shoesBanners: BannerStripData;
+  clothesBanners: BannerStripData;
 }
 

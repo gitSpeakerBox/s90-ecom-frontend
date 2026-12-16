@@ -1,5 +1,5 @@
 /*
- * S90 SPORT Admin — global design system.
+ * S90 Stores Admin — global design system.
  * Only styles shared across the whole Admin live here: design tokens, base
  * element rules, utilities, buttons, form controls and validation, filter
  * toolbars, table cell content, order summaries, dialog content and
@@ -62,7 +62,8 @@
   --adm-shadow-lg: 0 12px 40px rgba(17, 17, 17, 0.16);
   --adm-topbar-h: 64px;
 
-  --adm-font: 'Inter', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Same brand stack as the storefront (--font-body): Latin in Bodoni Moda, Arabic characters in IBM Plex Sans Arabic. */
+  --adm-font: 'Bodoni Moda', 'Didot', 'IBM Plex Sans Arabic', serif;
 
   display: flex;
   min-height: 100vh;
@@ -72,7 +73,6 @@
   font-family: var(--adm-font);
   font-size: 14px;
   line-height: 1.5;
-  font-feature-settings: 'cv11', 'ss01';
 }
 
 :where(.adm-root) *:focus-visible {
@@ -300,7 +300,7 @@
 
 .adm-input[dir='rtl'],
 .adm-textarea[dir='rtl'] {
-  font-family: 'IBM Plex Sans Arabic', var(--adm-font);
+  font-family: var(--adm-font);
 }
 
 .adm-form-grid {
@@ -512,7 +512,8 @@
 }
 
 .adm-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--adm-font);
+  font-variant-numeric: tabular-nums;
   font-size: 12.5px;
 }
 
@@ -613,9 +614,63 @@
 
 /* ───────────────────────── Responsive ───────────────────────── */
 
+/* Flex / grid children may shrink below their content width (no overflow). */
+.adm-toolbar > *,
+.adm-page-header > *,
+.adm-form-grid > * {
+  min-width: 0;
+}
+
+.adm-segmented {
+  max-width: 100%;
+}
+
 @media (max-width: 760px) {
   .adm-form-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Toolbars: controls stack, spacers go, everything is touch-sized. */
+  .adm-toolbar {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .adm-toolbar__spacer {
+    display: none;
+  }
+
+  .adm-toolbar .adm-input,
+  .adm-toolbar .adm-select,
+  .adm-toolbar .adm-btn {
+    min-height: 40px;
+  }
+
+  .adm-toolbar .adm-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  /* Segmented filters (status tabs, user type): full width, options share the lines. */
+  .adm-segmented {
+    display: flex;
+    width: 100%;
+  }
+
+  .adm-segmented button {
+    flex: 1 1 auto;
+    height: 34px;
+  }
+
+  /* Page header actions (Add, Export…): a full-width row of touch-sized buttons. */
+  .adm-page-actions {
+    width: 100%;
+  }
+
+  .adm-page-actions > .adm-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
   }
 
   .adm-search {

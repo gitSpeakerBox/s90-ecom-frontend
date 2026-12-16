@@ -1,3 +1,5 @@
+import { BRAND_NAME } from '../../shared/constants/brand'
+
 /**
  * Minimal PDF writer for admin reports — no dependency.
  *
@@ -141,7 +143,7 @@ export class PdfDocument {
     add(`<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`)
     add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>')
     add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>')
-    add(`<< /Title (${esc(toWinAnsi(meta.title ?? 'Report'))}) /Producer (S90 SPORT Admin) >>`)
+    add(`<< /Title (${esc(toWinAnsi(meta.title ?? 'Report'))}) /Producer (${esc(BRAND_NAME)} Admin) >>`)
     this.pages.forEach((ops, i) => {
       const content = ops.join('\n')
       add(

@@ -14,11 +14,11 @@ interface SalesBarChartProps {
   currency?: RevenueCurrency
 }
 
-/** Line-item revenue per period, grouped by product line (Jerseys vs Shoes). */
+/** Line-item revenue per period, grouped by product line (Jerseys, Shoes, Clothes). */
 export function SalesBarChart({ data, height = 280, currency = BASE_REVENUE_CURRENCY }: SalesBarChartProps) {
   const totals = data.reduce(
-    (acc, d) => ({ jerseys: acc.jerseys + d.jerseys, shoes: acc.shoes + d.shoes }),
-    { jerseys: 0, shoes: 0 }
+    (acc, d) => ({ jerseys: acc.jerseys + d.jerseys, shoes: acc.shoes + d.shoes, clothes: acc.clothes + d.clothes }),
+    { jerseys: 0, shoes: 0, clothes: 0 }
   )
   return (
     <div className="adm-chart">
@@ -26,6 +26,7 @@ export function SalesBarChart({ data, height = 280, currency = BASE_REVENUE_CURR
         items={[
           { label: 'Jerseys', color: TYPE_COLORS.jerseys, value: formatConverted(totals.jerseys, currency, { compact: true }) },
           { label: 'Shoes', color: TYPE_COLORS.shoes, value: formatConverted(totals.shoes, currency, { compact: true }) },
+          { label: 'Clothes', color: TYPE_COLORS.clothes, value: formatConverted(totals.clothes, currency, { compact: true }) },
         ]}
       />
       <ResponsiveContainer width="100%" height={height}>
@@ -67,12 +68,20 @@ export function SalesBarChart({ data, height = 280, currency = BASE_REVENUE_CURR
             maxBarSize={28}
             isAnimationActive={false}
           />
+          <Bar
+            dataKey="clothes"
+            name="Clothes"
+            fill={TYPE_COLORS.clothes}
+            radius={[4, 4, 0, 0]}
+            maxBarSize={28}
+            isAnimationActive={false}
+          />
         </BarChart>
       </ResponsiveContainer>
       <ChartDataTable
         caption="Sales by product line per period"
-        headers={['Period', `Jerseys (${currency})`, `Shoes (${currency})`]}
-        rows={data.filter((d) => d.orders > 0).map((d) => [d.label, d.jerseys, d.shoes])}
+        headers={['Period', `Jerseys (${currency})`, `Shoes (${currency})`, `Clothes (${currency})`]}
+        rows={data.filter((d) => d.orders > 0).map((d) => [d.label, d.jerseys, d.shoes, d.clothes])}
       />
     </div>
   )

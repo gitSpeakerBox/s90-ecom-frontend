@@ -41,7 +41,7 @@
 
 /* Optional Heading above carousel */
 .sub-banner-heading {
-  font-family: var(--font-headline, sans-serif);
+  font-family: var(--font-headline);
   font-weight: 800;
   font-size: clamp(22px, 2.6vw, 32px);
   text-transform: uppercase;
@@ -150,7 +150,7 @@
   justify-content: center;
   color: #ffffff;
   text-transform: uppercase;
-  font-family: var(--font-logo, var(--font-body, sans-serif));
+  font-family: var(--font-logo);
   font-weight: 800;
   letter-spacing: 0.12em;
   font-size: clamp(14px, 1.6vw, 22px);

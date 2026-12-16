@@ -1,4 +1,7 @@
 import type {
+  ClothesProduct,
+  ClothesSize,
+  ClothesVariant,
   JerseyCategory,
   JerseyProduct,
   JerseySize,
@@ -231,6 +234,29 @@ export function mapApiProduct(api: ApiProductResponse): Product {
     } satisfies JerseyProduct
   }
 
+  if (api.type === 'clothes') {
+    // Clothes sizes stay strings (jersey letter sizes, XXS–4XL); never converted to numbers.
+    const variants: ClothesVariant[] = (api.variants ?? []).map((v) => ({
+      id: `${api.id}-${v.size.toLowerCase()}`,
+      sku: v.sku ?? '',
+      size: v.size as ClothesSize,
+      stockQuantity: v.isAvailable ? 100 : 0,
+      inStock: v.isAvailable,
+    }))
+    return {
+      ...base,
+      _type: 'clothesProduct',
+      productType: 'clothes',
+      category: primaryCategory?.name.en ?? '',
+      categories,
+      availableSizes: variants.map((v) => v.size),
+      variants,
+      ...(api.attributes?.material?.trim() ? { material: api.attributes.material.trim() } : {}),
+      fit: savedFit(api.attributes?.fit),
+    } satisfies ClothesProduct
+  }
+
+  if (api.type !== 'shoe') throw new Error(`Unsupported product type: ${String(api.type)}`)
   const variants: ShoeVariant[] = (api.variants ?? []).map((v) => {
     const n = Number(v.size) as ShoeSize
     return {
@@ -261,4 +287,55 @@ export function mapApiProduct(api: ApiProductResponse): Product {
     },
     fit: savedFit(api.attributes?.fit),
   } satisfies ShoeProduct
+}
+
+/** A product as listing endpoints return it with `view=card` (backend ProductCardResponse). */
+export interface ApiProductCardResponse {
+  id: string
+  slug: string
+  type: ProductType
+  name: { en: string; ar: string }
+  team?: string
+  brand?: string
+  price: number
+  originalPrice?: number
+  currency: string
+  /** URL of the first image. */
+  image?: string
+  /** Sizes customers can choose. */
+  availableSizes: string[]
+  isFeatured: boolean
+  badges: ApiBadgeSummary[]
+}
+
+/**
+ * Maps a listing card to a Product marked `isSummary` (enough for product
+ * cards, search results and related products). Options such as Authentic,
+ * badges or Shorts are not included: load the full product where they are needed.
+ */
+export function mapApiProductCard(card: ApiProductCardResponse): Product {
+  const product = mapApiProduct({
+    id: card.id,
+    type: card.type,
+    status: 'active',
+    slug: card.slug,
+    sku: '',
+    name: card.name,
+    features: [],
+    ...(card.brand ? { brand: card.brand } : {}),
+    ...(card.team ? { team: card.team } : {}),
+    badges: card.badges,
+    images: card.image ? [{ url: card.image }] : [],
+    variants: card.availableSizes.map((size) => ({ size, isAvailable: true })),
+    price: card.price,
+    ...(card.originalPrice !== undefined ? { originalPrice: card.originalPrice } : {}),
+    currency: card.currency,
+    attributes: {},
+    // Not part of a card: options are loaded with the full product (Stadium on, paid options off).
+    customization: { nameNumber: { enabled: false, price: 0 }, authenticVersion: { enabled: false, price: 0 }, shorts: { enabled: false, price: 0 } },
+    isFeatured: card.isFeatured,
+    createdAt: '',
+    updatedAt: '',
+  } satisfies ApiProductResponse)
+  return { ...product, isSummary: true }
 }

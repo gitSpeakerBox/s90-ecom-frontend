@@ -61,8 +61,17 @@
   transition: opacity 0.2s ease, text-decoration 0.2s ease;
 }
 
-.lang-btn:first-child {
+/* The first language button sits right after the globe icon. */
+.lang-btn:first-of-type {
   padding-inline-start: 0;
+}
+
+/* Globe icon of the language switch: on the start side (the right in Arabic). */
+.top-utility-lang-icon {
+  flex-shrink: 0;
+  display: block;
+  color: #ffffff;
+  opacity: 0.85;
 }
 
 .lang-btn:hover {

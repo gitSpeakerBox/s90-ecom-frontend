@@ -1,0 +1,244 @@
+/* ───────── Desktop mega menu (JERSEYS / SHOES / CLOTHES) ─────────
+   The item stretches to the header's full height, so moving the pointer from
+   the link down into the panel never leaves the hover area. The panel is
+   positioned against .site-header (position: relative) and spans its width. */
+
+.mega-nav-item {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
+.header-nav-link.is-mega-open::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  height: 1px;
+  background-color: currentColor;
+  pointer-events: none;
+}
+
+.mega-menu {
+  position: absolute;
+  top: calc(100% + 1px);
+  inset-inline: 0;
+  z-index: 88;
+  background-color: var(--color-bg, #ffffff);
+  border-bottom: 1px solid var(--color-border-hairline, #e5e5e5);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.08);
+  max-height: calc(100vh - 140px);
+  max-height: calc(100dvh - 140px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    opacity 160ms ease,
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 200ms;
+}
+
+.mega-menu.is-open {
+  z-index: 89;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mega-menu,
+  .mega-menu.is-open {
+    transform: none;
+    transition: visibility 0s, opacity 0s;
+  }
+}
+
+.mega-menu-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 36px 48px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+
+.mega-menu.has-feature .mega-menu-inner {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 520px);
+}
+
+/* Categories */
+.mega-menu-categories {
+  min-width: 0;
+}
+
+.mega-menu-all {
+  display: inline-block;
+  margin-bottom: 20px;
+  padding-bottom: 4px;
+  font-family: var(--font-nav);
+  font-size: 12px;
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: var(--tracking-nav, 0.08em);
+  text-transform: uppercase;
+  color: var(--color-text-main, #111111);
+  text-decoration: none;
+  border-bottom: 1px solid var(--color-text-main, #111111);
+}
+
+.mega-menu-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 40px;
+  max-width: 560px;
+}
+
+.mega-menu-col {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mega-menu-link {
+  display: inline-block;
+  padding: 6px 0;
+  font-family: var(--font-nav);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text-main, #111111);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color 150ms ease;
+}
+
+.mega-menu-link:hover,
+.mega-menu-all:hover {
+  color: var(--color-text-muted, #6b6b6b);
+}
+
+.mega-menu-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.mega-menu-link:focus-visible,
+.mega-menu-all:focus-visible,
+.mega-menu-cta:focus-visible {
+  outline: 2px solid var(--color-text-main, #111111);
+  outline-offset: 3px;
+}
+
+/* Featured hero banner */
+.mega-menu-feature {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mega-menu-feature-media {
+  display: block;
+  aspect-ratio: 16 / 9;
+  background-color: var(--color-product-bg, #f6f6f6);
+  overflow: hidden;
+}
+
+.mega-menu-feature-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms ease;
+}
+
+.mega-menu-feature-media:hover img {
+  transform: scale(1.03);
+}
+
+.mega-menu-feature-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.mega-menu-caption {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-main, #111111);
+}
+
+.mega-menu-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 28px;
+  border-radius: var(--radius-none, 0);
+  background-color: var(--color-btn-dark-bg, #111111);
+  color: var(--color-btn-dark-text, #ffffff);
+  font-family: var(--font-nav);
+  font-size: var(--font-size-btn, 11px);
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: var(--tracking-btn, 0.12em);
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+.mega-menu-cta:hover {
+  background-color: #333333;
+  color: var(--color-btn-dark-text, #ffffff);
+}
+
+/* Arabic */
+html[lang="ar"] .mega-menu-all,
+html[lang="ar"] .mega-menu-link,
+html[lang="ar"] .mega-menu-cta,
+html[lang="ar"] .mega-menu-caption {
+  font-family: var(--font-arabic-nav);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[lang="ar"] .mega-menu-all,
+html[lang="ar"] .mega-menu-cta {
+  font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .mega-menu-inner {
+    padding: 28px 24px 32px;
+    gap: 32px;
+  }
+
+  .mega-menu.has-feature .mega-menu-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 400px);
+  }
+
+  .mega-menu-columns {
+    column-gap: 24px;
+  }
+}
+
+/* The mega menu is desktop only: the header links are hidden at ≤ 900px. */
+@media (max-width: 900px) {
+  .mega-menu {
+    display: none;
+  }
+}

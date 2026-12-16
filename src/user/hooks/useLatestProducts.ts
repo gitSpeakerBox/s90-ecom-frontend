@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../../shared/api/client'
-import type { Product } from '../../shared/types/product'
+import type { Product, ProductType } from '../../shared/types/product'
 import { fetchLatestStorefrontProducts } from '../services/productService'
 
 type LatestResult =
@@ -18,7 +18,7 @@ export interface LatestProductsState {
  * The newest `limit` active products of one type, newest first (server-sorted
  * by creation date). Loads once per type; `retry` loads again after an error.
  */
-export function useLatestProducts(type: 'jersey' | 'shoe', limit: number): LatestProductsState {
+export function useLatestProducts(type: ProductType, limit: number): LatestProductsState {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<LatestResult | null>(null)
   const requestKey = `${type}|${limit}|${attempt}`

@@ -86,18 +86,21 @@ export function DashboardPage() {
     revenue: convertFromBase(p.revenue, currency),
     jerseys: convertFromBase(p.jerseys, currency),
     shoes: convertFromBase(p.shoes, currency),
+    clothes: convertFromBase(p.clothes, currency),
   }))
   const periodHint = preset === 'today' ? 'Today' : `Selected period`
 
   const recentColumns: Column<Order>[] = [
     {
       key: 'id',
+      card: 'title',
       header: 'Order',
       render: (o) => <span className="adm-cell-primary adm-mono">{o.id}</span>,
       nowrap: true,
     },
     {
       key: 'customer',
+      card: 'full',
       header: 'Customer',
       render: (o) => (
         <div>
@@ -115,7 +118,7 @@ export function DashboardPage() {
       align: 'right',
       nowrap: true,
     },
-    { key: 'status', header: 'Status', render: (o) => <OrderStatusBadge status={o.status} /> },
+    { key: 'status', card: 'badge', header: 'Status', render: (o) => <OrderStatusBadge status={o.status} /> },
   ]
 
   const noOrders = data.orders.length === 0
