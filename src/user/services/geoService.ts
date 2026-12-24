@@ -7,7 +7,8 @@
  * - Gracefully handles offline networks, slow connections, and API rate limits.
  */
 
-import { type Country, findCountryByCodeOrName } from '../../shared/data/countries'
+import { type Country, COUNTRIES, findCountryByCodeOrName } from '../../shared/data/countries'
+import { normalizeCountryCode, writeVisitorCountryCache } from '../../shared/services/visitorCountry'
 
 export interface GeoDetectionResult {
   country: Country | null
@@ -148,16 +149,16 @@ export async function detectUserCountry(testIp?: string): Promise<GeoDetectionRe
   const testOverride = import.meta.env.DEV ? getTestingOverride() : null
   const effectiveIp = testIp || testOverride?.testIp
 
-  if (testOverride?.countryCode && !effectiveIp) {
-    const matched = findCountryByCodeOrName(testOverride.countryCode)
-    if (matched) {
-      return {
-        country: matched,
-        countryCode: matched.code,
-        countryName: matched.name,
-        flag: matched.flag,
-        source: 'query_param',
-      }
+  // Any ISO-2 code (e.g. KW, GB, US), not only the countries of the built-in list.
+  const overrideCode = normalizeCountryCode(testOverride?.countryCode)
+  if (overrideCode && !effectiveIp) {
+    const matched = COUNTRIES.find((c) => c.code === overrideCode) ?? null
+    return {
+      country: matched,
+      countryCode: overrideCode,
+      countryName: matched?.name ?? null,
+      flag: overrideCode.toLowerCase(),
+      source: 'query_param',
     }
   }
 
@@ -213,4 +214,29 @@ export async function detectUserCountry(testIp?: string): Promise<GeoDetectionRe
     flag: null,
     source: 'fallback',
   }
+}
+
+/** Development only: the country simulated with ?country=XX (null in production builds). */
+export function devCountryOverride(): string | null {
+  if (!import.meta.env.DEV) return null
+  const override = getTestingOverride()
+  return override?.testIp ? null : normalizeCountryCode(override?.countryCode)
+}
+
+let visitorDetection: Promise<string | null> | null = null
+
+/**
+ * The visitor's country (upper-case ISO-2), or null when it cannot be
+ * determined. Uses the providers above in the same order; one detection per
+ * page load however many callers ask (e.g. React StrictMode's double effect).
+ * A real detection is saved for the next visits; a development override is not.
+ */
+export function detectVisitorCountryCode(): Promise<string | null> {
+  visitorDetection ??= (async () => {
+    const result = await detectUserCountry()
+    const code = normalizeCountryCode(result.countryCode)
+    if (code && result.source !== 'query_param') writeVisitorCountryCache(code)
+    return code
+  })()
+  return visitorDetection
 }

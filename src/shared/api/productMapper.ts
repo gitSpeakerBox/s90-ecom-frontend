@@ -86,6 +86,8 @@ export interface ApiProductResponse {
   type: ProductType
   /** Jerseys: men | women | kids (absent on products saved before = men). */
   sizeType?: 'men' | 'women' | 'kids' | null
+  /** Shoes: men | women | kids (optional; absent when the admin chose none). */
+  gender?: 'men' | 'women' | 'kids' | null
   status: 'draft' | 'active' | 'blocked'
   slug: string
   sku: string
@@ -275,6 +277,7 @@ export function mapApiProduct(api: ApiProductResponse): Product {
     ...base,
     _type: 'shoeProduct',
     productType: 'shoe',
+    ...(api.gender ? { gender: api.gender } : {}),
     category: (primaryCategory?.name.en ?? '') as ShoeCategory,
     categories: categories as ShoeCategory[],
     availableSizes: variants.map((v) => v.size),

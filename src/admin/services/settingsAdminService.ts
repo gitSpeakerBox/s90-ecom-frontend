@@ -279,3 +279,28 @@ export async function saveFreeShippingQuantity(current: AdminShippingSettings, m
   })
   return res.data
 }
+
+/* ───────────── International Access ───────────── */
+
+export interface InternationalAccessSetting {
+  enabled: boolean
+  /** Null until an admin saves the setting (it is off until then). */
+  updatedAt: string | null
+}
+
+/** Admin › Settings › International Access (MongoDB settings › international_access). */
+export async function loadInternationalAccess(): Promise<InternationalAccessSetting> {
+  const res = await apiRequest<{ data: { value: { enabled: boolean } | null; updatedAt: string | null } }>('/api/admin/settings/international_access', {
+    scope: 'admin',
+  })
+  return { enabled: res.data.value?.enabled === true, updatedAt: res.data.updatedAt }
+}
+
+export async function saveInternationalAccess(enabled: boolean): Promise<InternationalAccessSetting> {
+  const res = await apiRequest<{ data: { value: { enabled: boolean } | null; updatedAt: string | null } }>('/api/admin/settings/international_access', {
+    method: 'PUT',
+    scope: 'admin',
+    body: { value: { enabled } },
+  })
+  return { enabled: res.data.value?.enabled === true, updatedAt: res.data.updatedAt }
+}

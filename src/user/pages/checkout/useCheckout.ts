@@ -5,7 +5,7 @@ import { useCart } from '../../context/CartContext'
 import { useAuth } from '../../context/AuthContext'
 import { formatDeliveryEstimate, useDeliveryDays, useShippingSettings } from '../../../shared/services/shippingService'
 import { formatPrice } from '../../../shared/utils/formatters'
-import { COUNTRIES } from '../../../shared/data/countries'
+import { usePhoneDialCountries } from '../../hooks/usePhoneDialCountries'
 import { orderLineChoices } from '../../services/checkoutCouponService'
 import { placeOrder } from '../../services/orderService'
 import { useCheckoutCoupon } from './useCheckoutCoupon'
@@ -40,11 +40,6 @@ export type DeliveryTextField = 'firstName' | 'lastName' | 'streetAddress' | 'mu
  */
 export function useCheckout() {
   const { t, language, country, setCountry, currency, countries } = useLocale()
-  // Phone dial codes: the built-in list plus any configured country it does not know.
-  const dialCountries = useMemo(
-    () => [...COUNTRIES, ...countries.filter((c) => c.dialCode && !COUNTRIES.some((k) => k.dialCode === c.dialCode))],
-    [countries]
-  )
   const { items, cartCount, clearCart } = useCart()
   const { user } = useAuth()
 
@@ -58,6 +53,8 @@ export function useCheckout() {
   // ── Step 1: contact ───────────────────────────────────────────────────────
   const [email, setEmail] = useState(() => user?.email || '')
   const [dialCode, setDialCode] = useState(() => country.dialCode || '+974')
+  // Phone dial codes: only the countries the admin added (Settings › Shipping & Delivery).
+  const dialCountries = usePhoneDialCountries(dialCode, setDialCode)
   const [phone, setPhone] = useState('')
   const [step1Errors, setStep1Errors] = useState<ContactErrors>({})
   const [step1Touched, setStep1Touched] = useState<{ email?: boolean; phone?: boolean }>({})

@@ -4,6 +4,7 @@ import {
   useContext,
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   type ReactNode,
 } from 'react'
@@ -15,18 +16,53 @@ import {
 } from '../../shared/data/countries'
 import { BASE_CURRENCY, CHECKOUT_PAYMENT_CURRENCY } from '../../shared/constants/currency'
 import { loadStorefrontCountries, useStorefrontCountries } from '../../shared/services/countryService'
-import { detectUserCountry } from '../services/geoService'
+import { currencyInfo } from '../../shared/services/currencyService'
+import {
+  STORAGE_KEY_CURRENCY,
+  defaultCurrencyFor,
+  isQatarCustomer,
+  readSavedCurrency,
+  saveCurrency,
+  type SelectableCurrency,
+} from '../../shared/services/currencySelection'
+import { detectVisitorCountryCode, devCountryOverride } from '../services/geoService'
+import {
+  STORAGE_KEY_LANG,
+  VISITOR_COUNTRY_FRESH_MS,
+  effectiveLanguage,
+  isLanguageSwitchAllowed,
+  readSavedLanguage,
+  readVisitorCountryCache,
+} from '../../shared/services/visitorCountry'
 import i18n from '../i18n'
 
 export type Language = 'en' | 'ar'
 
 export interface LocaleContextType {
+  /** The language shown: English unless the visitor's country offers the selector and Arabic was chosen. */
   language: Language
+  /** Saves the visitor's choice. Ignored where the selector is not offered. */
   setLanguage: (lang: Language) => void
+  /**
+   * Detected VISITOR country (upper-case ISO-2; null while unknown): shown in the
+   * top bar and used for the language selector and the default currency — never
+   * as the delivery country.
+   */
+  visitorCountry: string | null
+  /** The English / Arabic selector is offered (visitor detected in a GCC country). */
+  languageSwitchAllowed: boolean
   country: Country
   setCountry: (country: Country) => void
-  /** Active display currency mapped to user's country or selection */
+  /**
+   * Display currency of every price (top bar dropdown): the visitor's choice,
+   * else the default for the visitor's country (India → USD, Qatar → QAR, others
+   * their own currency). Always QAR for Qatar customers.
+   */
   currency: string
+  /** Saves the visitor's currency choice. Ignored while the currency is locked. */
+  setCurrency: (code: SelectableCurrency) => void
+  /** Qatar customers: prices are always in QAR and the dropdown cannot change it. */
+  currencyLocked: boolean
   /** Symbol of the display currency (as configured in Admin › Settings) */
   currencySymbol: string
   /** Canonical base currency of product data in catalog (QAR) */
@@ -43,37 +79,45 @@ export interface LocaleContextType {
 
 const LocaleContext = createContext<LocaleContextType | undefined>(undefined)
 
-export const STORAGE_KEY_LANG = 's90_locale_lang'
+export { STORAGE_KEY_LANG, STORAGE_KEY_CURRENCY }
 export const STORAGE_KEY_COUNTRY = 's90_locale_country'
 export const STORAGE_KEY_MANUAL_COUNTRY = 's90_country_manual'
 
+/** Whether the shopping country was chosen by the customer (top bar / checkout). */
+const isManualCountry = (): boolean => {
+  try {
+    return localStorage.getItem(STORAGE_KEY_MANUAL_COUNTRY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+/** A saved detection young enough to skip asking the providers again on this load. */
+const freshCachedVisitor = (): string | null => {
+  const cached = readVisitorCountryCache()
+  return cached && Date.now() - cached.at < VISITOR_COUNTRY_FRESH_MS ? cached.code : null
+}
+
 export const LocaleProvider = ({ children }: { children: ReactNode }) => {
-  const [language, setLanguageState] = useState<Language>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_LANG)
-      if (saved === 'ar' || saved === 'en') {
-        // Sync document attributes immediately on load
-        if (typeof document !== 'undefined') {
-          document.documentElement.lang = saved
-          document.documentElement.dir = saved === 'ar' ? 'rtl' : 'ltr'
-        }
-        if (i18n.language !== saved) {
-          i18n.changeLanguage(saved)
-        }
-        return saved
-      }
-    } catch {
-      // localStorage unavailable (e.g. incognito)
-    }
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = 'en'
-      document.documentElement.dir = 'ltr'
-    }
-    return 'en'
-  })
+  // ── Visitor country (language selector only) ──
+  // Known from the first render when a previous detection was saved, so the
+  // selector neither flickers in nor out; null (selector hidden) until detected.
+  const [visitorCountry, setVisitorCountry] = useState<string | null>(
+    () => devCountryOverride() ?? readVisitorCountryCache()?.code ?? null
+  )
+  const languageSwitchAllowed = isLanguageSwitchAllowed(visitorCountry)
+
+  // ── Language ──
+  // The visitor's saved choice (only ever saved through the selector); what is
+  // shown is English unless the selector is offered for the visitor's country.
+  const [savedLanguage, setSavedLanguage] = useState<Language | null>(readSavedLanguage)
+  const language: Language = effectiveLanguage(visitorCountry, savedLanguage)
 
   // The chosen country is kept as its ISO code (older visits saved the name).
   const [selectedCode, setSelectedCode] = useState<string>(() => {
+    // Not chosen by the customer: follows the saved detection, as a fresh detection would.
+    const detected = isManualCountry() ? null : freshCachedVisitor()
+    if (detected) return detected
     try {
       const saved = localStorage.getItem(STORAGE_KEY_COUNTRY)?.trim()
       if (saved) {
@@ -114,40 +158,32 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
   const [isDetectingCountry, setIsDetectingCountry] = useState(false)
 
   // Track whether the country was manually chosen by the user
-  const isManualRef = useRef<boolean>(false)
-  useEffect(() => {
-    try {
-      isManualRef.current = localStorage.getItem(STORAGE_KEY_MANUAL_COUNTRY) === 'true'
-    } catch {
-      isManualRef.current = false
-    }
-  }, [])
+  const isManualRef = useRef<boolean>(isManualCountry())
+  // The same, for rendering (a chosen Qatar delivery locks prices to QAR).
+  const [countryChosen, setCountryChosen] = useState<boolean>(isManualCountry)
 
-  // Automatic IP-based country detection on website load
+  // ── Display currency (top bar dropdown) ──
+  const [savedCurrency, setSavedCurrency] = useState<SelectableCurrency | null>(readSavedCurrency)
+
+  // Automatic IP-based country detection on website load. It always runs (unless a
+  // recent detection was saved), because the visitor country decides the language
+  // selector; the result changes the SHOPPING country only when the customer has
+  // not chosen one (top bar / checkout), exactly as before.
   useEffect(() => {
     let isCancelled = false
-
-    // If user has already made a manual selection, do not overwrite it
-    try {
-      if (localStorage.getItem(STORAGE_KEY_MANUAL_COUNTRY) === 'true') {
-        isManualRef.current = true
-        return
-      }
-    } catch {
-      // ignore
-    }
+    if (!devCountryOverride() && freshCachedVisitor()) return
 
     const runDetection = async () => {
       setIsDetectingCountry(true)
       try {
-        const result = await detectUserCountry()
-        if (isCancelled || isManualRef.current) return
-
+        // Shared by every caller and saved for the next visits (see geoService).
+        const detected = await detectVisitorCountryCode()
+        if (isCancelled || !detected) return
+        setVisitorCountry(detected)
         // Applied only when the admin offers that country (checked against the loaded list).
-        const detected = result.countryCode ?? result.country?.code
-        if (detected) setSelectedCode(detected.toUpperCase())
+        if (!isManualRef.current) setSelectedCode(detected)
       } catch {
-        // Fail gracefully to default country without disrupting UI
+        // Fail gracefully: the visitor country stays as it was (unknown → no selector).
       } finally {
         if (!isCancelled) {
           setIsDetectingCountry(false)
@@ -162,17 +198,14 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [])
 
-  useEffect(() => {
+  // Before paint, so a returning Arabic visitor never sees a left-to-right flash.
+  useLayoutEffect(() => {
     document.documentElement.lang = language
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
     if (i18n.language !== language) {
       i18n.changeLanguage(language)
     }
-    try {
-      localStorage.setItem(STORAGE_KEY_LANG, language)
-    } catch {
-      // ignore
-    }
+    // Not saved here: a forced English must not replace the visitor's saved choice.
   }, [language])
 
   // Remember the country in effect once the list is known (a deleted or hidden
@@ -188,7 +221,14 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
 
   // Explicit handlers ensuring country changes NEVER mutate language
   const setLanguage = (lang: Language) => {
-    setLanguageState(lang)
+    // Only where the selector is offered (GCC visitors); elsewhere the site stays in English.
+    if (!languageSwitchAllowed) return
+    setSavedLanguage(lang)
+    try {
+      localStorage.setItem(STORAGE_KEY_LANG, lang)
+    } catch {
+      // ignore
+    }
   }
 
   const setCountry = (newCountry: Country) => {
@@ -201,11 +241,21 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
       // ignore
     }
     setSelectedCode(newCountry.code)
+    setCountryChosen(true)
   }
 
-  // The country's own currency, as configured (QAR for Qatar).
-  const currency = country.currency || BASE_CURRENCY
-  const currencySymbol = country.currencySymbol || currency
+  // Independent of the delivery country; Qatar customers always see QAR.
+  const currencyLocked = isQatarCustomer(visitorCountry, country.code, countryChosen)
+  const currency: string = currencyLocked
+    ? BASE_CURRENCY
+    : (savedCurrency ?? defaultCurrencyFor(visitorCountry, storefront.countries))
+  const currencySymbol = currencyInfo(currency)?.symbol || currency
+
+  const setCurrency = (code: SelectableCurrency) => {
+    if (currencyLocked) return
+    setSavedCurrency(code)
+    saveCurrency(code)
+  }
   const baseCurrency = BASE_CURRENCY
   const paymentCurrency = CHECKOUT_PAYMENT_CURRENCY
 
@@ -218,9 +268,13 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
       value={{
         language,
         setLanguage,
+        visitorCountry,
+        languageSwitchAllowed,
         country,
         setCountry,
         currency,
+        setCurrency,
+        currencyLocked,
         currencySymbol,
         baseCurrency,
         paymentCurrency,

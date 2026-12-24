@@ -1,18 +1,23 @@
 :root {
   /* Typography */
   /*
-   * Brand font for the whole site and the admin: "Bodoni Moda", "Didot", serif
-   * (Bodoni Moda loaded from Google Fonts in index.html).
-   * Bodoni Moda has no Arabic letters, so an Arabic font sits after Didot: the
-   * browser uses it only for Arabic characters, Latin text stays in Bodoni Moda.
-   * Every role below uses the same stack; only the Arabic fallback differs
-   * (Amiri for headlines, IBM Plex Sans Arabic for body and interface text).
+   * Page content (home, collections, product, cart, checkout, account, footer…):
+   * Jost, loaded from Google Fonts in index.html. Jost has no Arabic letters,
+   * so IBM Plex Sans Arabic follows it: the browser uses it only for Arabic
+   * characters, Latin text stays in Jost.
+   *
+   * The navbar and top bars keep the original Bodoni Moda stacks below: they
+   * are pinned on .site-header-wrapper (user/components/layout/Header.css).
+   * The logo wordmark keeps Bodoni Moda everywhere (storefront and admin);
+   * the admin dashboard has its own --adm-font.
    */
+  --font-classic-headline: "Bodoni Moda", "Didot", "Amiri", "Noto Naskh Arabic", serif;
+  --font-classic-body: "Bodoni Moda", "Didot", "IBM Plex Sans Arabic", serif;
   --font-brand: "Bodoni Moda", "Didot", serif;
-  --font-headline: "Bodoni Moda", "Didot", "Amiri", "Noto Naskh Arabic", serif;
-  --font-body: "Bodoni Moda", "Didot", "IBM Plex Sans Arabic", serif;
+  --font-headline: "Jost", "IBM Plex Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Jost", "IBM Plex Sans Arabic", "Helvetica Neue", Arial, sans-serif;
   --font-nav: var(--font-body);
-  --font-logo: var(--font-body);
+  --font-logo: var(--font-classic-body);
   --font-heading: var(--font-headline);
   --font-arabic-headline: var(--font-headline);
   --font-arabic-body: var(--font-body);

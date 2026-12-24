@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import { BrandText } from '../../../shared/components/BrandName/BrandName'
 import './AboutSection.css'
@@ -14,31 +15,40 @@ export const AboutSection: React.FC = () => {
           <p className="about-label">
             <BrandText text={t('about.label')} />
           </p>
-          <h2 id="about-section-title" className="about-title">
-            {t('about.title')}
-          </h2>
+          <div className="about-heading-row">
+            <h2 id="about-section-title" className="about-title">
+              {t('about.title')}
+            </h2>
+            {/* The About text is hidden until this button is pressed (desktop and mobile). */}
+            <button
+              type="button"
+              className="about-toggle-btn"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              aria-expanded={isExpanded}
+              aria-controls="about-collapsible-content"
+              aria-label={isExpanded ? t('about.readLess') : t('about.readMore')}
+            >
+              <ChevronDown
+                size={22}
+                strokeWidth={1.5}
+                className={`about-toggle-icon ${isExpanded ? 'is-expanded' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </div>
 
-        <div className="about-col-right">
-          <p className="about-p">{t('about.p1')}</p>
-          <div
-            id="about-collapsible-content"
-            className={`about-collapsible ${isExpanded ? 'is-expanded' : ''}`}
-          >
-            <div className="about-collapsible-inner">
-              <p className="about-p">{t('about.p2')}</p>
-              <p className="about-closing">{t('about.closing')}</p>
-            </div>
+        <div
+          id="about-collapsible-content"
+          className={`about-col-right about-collapsible ${isExpanded ? 'is-expanded' : ''}`}
+          aria-hidden={!isExpanded}
+          inert={!isExpanded}
+        >
+          <div className="about-collapsible-inner">
+            <p className="about-p">{t('about.p1')}</p>
+            <p className="about-p">{t('about.p2')}</p>
+            <p className="about-closing">{t('about.closing')}</p>
           </div>
-          <button
-            type="button"
-            className="about-toggle-btn"
-            onClick={() => setIsExpanded((prev) => !prev)}
-            aria-expanded={isExpanded}
-            aria-controls="about-collapsible-content"
-          >
-            {isExpanded ? t('about.readLess') : t('about.readMore')}
-          </button>
         </div>
       </div>
     </section>

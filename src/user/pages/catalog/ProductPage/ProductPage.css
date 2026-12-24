@@ -1179,43 +1179,22 @@
   transform: scaleX(-1) translateX(3px);
 }
 
-/* Base: Single horizontal row on desktop, smooth carousel scroll with swipe support */
+/*
+ * Grid of six equal cards: one row of 6 on desktop, 3 × 2 on tablets,
+ * 2 × 3 on phones (no sideways scrolling). Padding leaves room for the
+ * card hover lift and shadow.
+ */
 .ymal-products-grid {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* Every row as tall as the tallest card, so all cards match on 2- and 3-column layouts. */
+  grid-auto-rows: 1fr;
   gap: 16px;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
   align-items: stretch;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
-  padding: 4px 2px 14px 2px;
-  margin-bottom: -6px;
-}
-
-.ymal-products-grid::-webkit-scrollbar {
-  height: 6px;
-}
-
-.ymal-products-grid::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.ymal-products-grid::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 999px;
-}
-
-.ymal-products-grid::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.28);
+  padding: 4px 2px 8px 2px;
 }
 
 /* Modernized Product Cards in Suggested Products: single row, fitting width on desktop */
@@ -1227,11 +1206,9 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  flex: 1 1 0px;
-  min-width: 150px;
+  min-width: 0;
   box-sizing: border-box;
   position: relative;
-  scroll-snap-align: start;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.2s ease;
@@ -1875,15 +1852,10 @@
     display: flex;
   }
 
-  /* Tablet carousel: clean horizontal swipe without wrapping into rows */
+  /* Tablets: 3 columns × 2 rows */
   .ymal-products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
-    padding-bottom: 12px;
-  }
-
-  .ymal-products-grid .product-card {
-    flex: 0 0 calc((100% - 2 * 14px) / 3.25);
-    min-width: 190px;
   }
 }
 
@@ -1923,16 +1895,10 @@
     font-size: 10px;
   }
 
-  /* Mobile carousel: horizontal swipe support showing ~2.2 cards without page overflow */
+  /* Phones: 2 columns × 3 rows */
   .ymal-products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    padding-bottom: 10px;
-  }
-
-  .ymal-products-grid .product-card {
-    flex: 0 0 calc((100% - 10px) / 2.18);
-    min-width: 145px;
-    max-width: 220px;
   }
 
   .ymal-products-grid .product-card-details {

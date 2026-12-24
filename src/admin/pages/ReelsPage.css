@@ -1,0 +1,217 @@
+/* Admin › Reels Management. All selectors are .adm-* scoped. */
+
+.adm-reel-thumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 96px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--adm-border);
+  background: #f6f6f6;
+  color: var(--adm-text-3);
+}
+
+.adm-reel-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-reel-thumb__play {
+  position: absolute;
+  inset-inline-end: 4px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  color: #ffffff;
+}
+
+.adm-reel-cat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-reel-cat span {
+  font-size: 12.5px;
+  color: var(--adm-text-2);
+}
+
+.adm-reel-muted {
+  font-size: 13px;
+  color: var(--adm-text-3);
+}
+
+.adm-reel-toolbar {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-reel-confirm {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.adm-reel-confirm p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--adm-text-2);
+}
+
+.adm-reel-confirm strong {
+  color: var(--adm-text);
+}
+
+.adm-reel-count {
+  font-weight: 400;
+  color: var(--adm-text-3);
+}
+
+/* Add: the chosen files, then the picker */
+.adm-reel-files {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+.adm-reel-file {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adm-reel-file__media {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--adm-border);
+  background: #000000;
+}
+
+.adm-reel-file.has-error .adm-reel-file__media {
+  border-color: var(--adm-danger-ink);
+  box-shadow: 0 0 0 1px var(--adm-danger-ink);
+}
+
+.adm-reel-file__media img,
+.adm-reel-file__media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.adm-reel-file__remove {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111111;
+  cursor: pointer;
+}
+
+.adm-reel-file__remove:focus-visible {
+  outline: 2px solid var(--adm-text);
+  outline-offset: 1px;
+}
+
+.adm-reel-file__name {
+  font-size: 11.5px;
+  color: var(--adm-text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-reel-file__error {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--adm-danger-ink);
+}
+
+.adm-reel-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 22px 16px;
+  margin-bottom: 6px;
+  border: 1px dashed var(--adm-border-strong);
+  border-radius: var(--adm-radius);
+  background: #f9f9f9;
+  color: var(--adm-text-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+
+.adm-reel-drop:hover {
+  background: #f3f3f3;
+}
+
+.adm-reel-drop:focus-within {
+  outline: 2px solid var(--adm-text);
+  outline-offset: 2px;
+}
+
+.adm-reel-drop.has-error {
+  border-color: var(--adm-danger-ink);
+}
+
+.adm-reel-preview {
+  width: 180px;
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px dashed var(--adm-border-strong);
+  border-radius: var(--adm-radius);
+  background: #f6f6f6;
+  color: var(--adm-text-3);
+}
+
+.adm-reel-preview img,
+.adm-reel-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000000;
+}
+
+@media (max-width: 760px) {
+  .adm-reel-thumb {
+    width: 45px;
+    height: 80px;
+  }
+
+  .adm-reel-files {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  }
+}

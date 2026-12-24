@@ -101,6 +101,7 @@ const FIELD_ORDER: (keyof ProductFormValues)[] = [
   'nameAr',
   'type',
   'sizeType',
+  'gender',
   'category',
   'price',
   'description',
@@ -435,6 +436,34 @@ function ProductForm({
                   ))}
                 </div>
                 {err('sizeType')}
+              </div>
+            )}
+            {values.type === 'shoe' && (
+              <div className="adm-field" style={{ marginBottom: 12 }}>
+                <span className="adm-label" id="pf-gender-label">
+                  Gender
+                </span>
+                <div className="adm-segmented" role="group" aria-labelledby="pf-gender-label" aria-describedby="pf-gender-hint">
+                  {JERSEY_SIZE_TYPE_OPTIONS.map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      name="gender"
+                      aria-pressed={values.gender === o.value}
+                      onClick={() => {
+                        // Choosing the selected option again clears it (gender is optional).
+                        setValues((v) => ({ ...v, gender: v.gender === o.value ? '' : o.value }))
+                        setErrors((e) => ({ ...e, gender: undefined }))
+                      }}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                <span id="pf-gender-hint" className="adm-hint">
+                  Optional. Shown under Shoes › Men, Women or Kids in the storefront search.
+                </span>
+                {err('gender')}
               </div>
             )}
             {values.type === 'shoe' && (

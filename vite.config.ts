@@ -8,10 +8,8 @@ export default defineConfig({
   server: {
     port: 5173,
 
-    // Allow ngrok public access
-    allowedHosts: [
-      'adaf-2401-4900-cc3b-cece-e063-7e51-ab7e-9fb4.ngrok-free.app',
-    ],
+    // Allow ngrok URLs during local development
+    allowedHosts: ['.ngrok-free.app'],
 
     proxy: {
       '/api': {

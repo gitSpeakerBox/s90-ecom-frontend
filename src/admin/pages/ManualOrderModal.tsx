@@ -23,6 +23,8 @@ import {
   phoneHint,
   validateManualPhone,
   searchProducts,
+  PRODUCT_TYPE_FILTERS,
+  PRODUCT_TYPE_FILTER_LABEL,
   validateManualOrder,
 } from '../services/manualOrderService'
 import type {
@@ -63,6 +65,8 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
   const [payment, setPayment] = useState<ManualPaymentMethod | ''>('')
   const [couponCode, setCouponCode] = useState('')
   const [query, setQuery] = useState('')
+  // Product type filter of the search (null: all types, as before).
+  const [typeFilter, setTypeFilter] = useState<ProductType | null>(null)
   const [errors, setErrors] = useState<ManualOrderErrors>({})
   const [submitting, setSubmitting] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -73,7 +77,9 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
   // Before saving, totals carry no coupon discount: the server checks the code and calculates it.
   const totals = manualOrderTotals(lines, null, customer.country)
   const hasCouponCode = couponCode.trim().length > 0
-  const results = searchProducts(query)
+  const results = searchProducts(query, 8, typeFilter)
+  const showResults = Boolean(query.trim()) || typeFilter !== null
+  const typeName = typeFilter ? PRODUCT_TYPE_FILTER_LABEL[typeFilter] : ''
 
   const setField = <K extends keyof ManualOrderCustomer>(key: K, value: string) => {
     setCustomer((c) => ({ ...c, [key]: value, ...(key === 'country' ? { region: '' } : {}) }))
@@ -298,25 +304,44 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
         <fieldset className="adm-mo-section" disabled={submitting}>
           <legend className="adm-dialog-section__title">Products</legend>
           <div className="adm-mo-search">
-            <span className="adm-search">
-              <Search size={16} aria-hidden="true" />
-              <input
-                className="adm-input"
-                name="productSearch"
-                type="search"
-                value={query}
-                placeholder="Search products by name…"
-                aria-label="Search products by name"
-                aria-describedby={errors.products ? 'mo-products-error' : undefined}
-                autoComplete="off"
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </span>
-            {query.trim() && (
-              <ul className="adm-mo-results" aria-label="Matching products">
+            <div className="adm-mo-search-row">
+              <select
+                className="adm-select adm-mo-type"
+                name="productType"
+                value={typeFilter ?? ''}
+                aria-label="Product type"
+                onChange={(e) => setTypeFilter((e.target.value || null) as ProductType | null)}
+              >
+                <option value="">All types</option>
+                {PRODUCT_TYPE_FILTERS.map((t) => (
+                  <option key={t} value={t}>
+                    {PRODUCT_TYPE_FILTER_LABEL[t]}
+                  </option>
+                ))}
+              </select>
+              <span className="adm-search">
+                <Search size={16} aria-hidden="true" />
+                <input
+                  className="adm-input"
+                  name="productSearch"
+                  type="search"
+                  value={query}
+                  placeholder={typeFilter ? `Search ${typeName.toLowerCase()} by name…` : 'Search products by name…'}
+                  aria-label={typeFilter ? `Search ${typeName} by name` : 'Search products by name'}
+                  aria-describedby={errors.products ? 'mo-products-error' : undefined}
+                  autoComplete="off"
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </span>
+            </div>
+            {showResults && (
+              <ul className="adm-mo-results" aria-label={typeFilter ? `Matching ${typeName.toLowerCase()}` : 'Matching products'}>
                 {results.length === 0 && (
                   <li className="adm-mo-results__empty">
-                    <PackageSearch size={16} aria-hidden="true" /> No products match “{query.trim()}”.
+                    <PackageSearch size={16} aria-hidden="true" />{' '}
+                    {query.trim()
+                      ? `No ${typeFilter ? typeName.toLowerCase() : 'products'} match “${query.trim()}”.`
+                      : `No ${typeName.toLowerCase()} available to order.`}
                   </li>
                 )}
                 {results.map((p) => (

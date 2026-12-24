@@ -1,5 +1,6 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { initialLanguage } from '../services/visitorCountry'
 
 /**
  * The application's single i18next instance, used by the storefront and the
@@ -10,20 +11,9 @@ import { initReactI18next } from 'react-i18next'
 
 const isDev = import.meta.env.DEV
 
-// Determine initial language from localStorage or default to 'en'
-const getInitialLanguage = (): string => {
-  if (typeof window !== 'undefined') {
-    try {
-      const saved = localStorage.getItem('s90_locale_lang')
-      if (saved === 'ar' || saved === 'en') return saved
-    } catch {
-      // localStorage unavailable
-    }
-  }
-  return 'en'
-}
-
-const initialLang = getInitialLanguage()
+// First language: the saved choice when the last detected visitor country offers the
+// English / Arabic selector (GCC), otherwise English (see shared/services/visitorCountry).
+const initialLang = typeof window !== 'undefined' ? initialLanguage() : 'en'
 
 i18n
   .use(initReactI18next)

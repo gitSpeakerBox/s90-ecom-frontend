@@ -19,6 +19,7 @@ import { AppleSignInButton } from './AppleSignIn'
 import { useAppleSignIn } from './useAppleSignIn'
 import { useLocale } from '../../context/LocaleContext'
 import { COUNTRIES } from '../../../shared/data/countries'
+import { usePhoneDialCountries } from '../../hooks/usePhoneDialCountries'
 import { useOtpCountdown } from '../../hooks/useOtpCountdown'
 import {
   validateEmail,
@@ -90,6 +91,8 @@ export const Login: React.FC = () => {
 
   // ── Phone Login State ───────────────────────────────────────────────────
   const [dialCode, setDialCode] = useState(() => country.dialCode || '+974')
+  // Only the countries the admin added (Settings › Shipping & Delivery).
+  const dialCountries = usePhoneDialCountries(dialCode, setDialCode)
   const [phone, setPhone] = useState('')
   const [otpCode, setOtpCode] = useState('')
   const [isOtpSent, setIsOtpSent] = useState(false)
@@ -126,6 +129,8 @@ export const Login: React.FC = () => {
   // Find country specs for phone length
   const activeCountryObj =
     COUNTRIES.find((c) => c.dialCode === dialCode) ||
+    // A country offered through International Access (general 7–15 digit check).
+    dialCountries.find((c) => c.dialCode === dialCode) ||
     COUNTRIES.find((c) => c.name === country.name) ||
     country
 
@@ -615,9 +620,9 @@ export const Login: React.FC = () => {
                   disabled={isOtpSent && isTimerActive}
                   aria-label="Country Dialing Code"
                 >
-                  {COUNTRIES.map((c) => (
-                    <option key={c.code} value={c.dialCode || '+974'}>
-                      {c.code} ({c.dialCode || '+974'})
+                  {dialCountries.map((c) => (
+                    <option key={c.code} value={c.dialCode}>
+                      {c.code} ({c.dialCode})
                     </option>
                   ))}
                 </select>

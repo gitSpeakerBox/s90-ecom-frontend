@@ -62,8 +62,8 @@
   --adm-shadow-lg: 0 12px 40px rgba(17, 17, 17, 0.16);
   --adm-topbar-h: 64px;
 
-  /* Same brand stack as the storefront (--font-body): Latin in Bodoni Moda, Arabic characters in IBM Plex Sans Arabic. */
-  --adm-font: 'Bodoni Moda', 'Didot', 'IBM Plex Sans Arabic', serif;
+  /* Same typography as the storefront page content (Jost, IBM Plex Sans Arabic for Arabic): shared/styles/variables.css. */
+  --adm-font: var(--font-body);
 
   display: flex;
   min-height: 100vh;

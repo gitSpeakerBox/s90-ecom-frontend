@@ -19,6 +19,7 @@ import { ProductSizeGuideModal } from './components/ProductSizeGuideModal'
 import { hasSizeGuide } from '../../../components/products/sizeGuideAvailability'
 import { ProductComparison } from './components/ProductComparison'
 import { RelatedProducts } from './components/RelatedProducts'
+import { ProductReels } from './components/ProductReels'
 import './ProductPage.css'
 
 /** Product page (`/product/:slug`). A new slug starts with a fresh page state. */
@@ -100,6 +101,9 @@ const ProductPageContent: React.FC<{ slug: string }> = ({ slug }) => {
           <ProductMobileInformation {...sectionProps} />
         </div>
       </div>
+
+      {/* ================= MEDIA ROW: IMAGES & VIDEOS OF THIS PRODUCT TYPE (Admin › Reels Management) ================= */}
+      <ProductReels category={kind.type} />
 
       {/* ================= BOTTOM: YOU MAY ALSO LIKE SECTION ================= */}
       <RelatedProducts related={page.related} productType={kind.type} catalogPath={page.catalogPath} />

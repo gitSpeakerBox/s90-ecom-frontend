@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { LoaderCircle, Pencil, Plus, Trash, Truck } from 'lucide-react'
+import { Globe, LoaderCircle, Pencil, Plus, Trash, Truck } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
 import { DataTable } from '../components/DataTable'
@@ -20,7 +20,9 @@ import {
   deleteCountry,
   formFromRow,
   loadAdminShippingSettings,
+  loadInternationalAccess,
   saveCountry,
+  saveInternationalAccess,
   saveFreeShippingQuantity,
   validateCountryForm,
   validateMinQuantity,
@@ -231,6 +233,8 @@ export function SettingsPage() {
     <div className="adm-stack">
       <PageHeader title="Settings" subtitle="Store configuration saved in the database." />
 
+      <InternationalAccessCard canEdit={canEdit} />
+
       <Card
         title={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -423,6 +427,100 @@ export function SettingsPage() {
         )}
       </Dialog>
     </div>
+  )
+}
+
+/**
+ * Admin › Settings › International Access (MongoDB settings ›
+ * international_access, off until saved). On: the phone-number country lists
+ * in login, sign-up and the checkout contact step offer every country. Off:
+ * only the countries in Shipping & Delivery. Delivery countries, shipping
+ * charges and currencies always stay the Shipping & Delivery list.
+ */
+function InternationalAccessCard({ canEdit }: { canEdit: boolean }) {
+  const { notify } = useAdminData()
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadNonce, setReloadNonce] = useState(0)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    loadInternationalAccess()
+      .then((s) => {
+        if (cancelled) return
+        setEnabled(s.enabled)
+        setLoadError(null)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(errorMessage(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [reloadNonce])
+
+  // Saved in MongoDB first; the switch only moves once the backend confirmed it.
+  const change = async (next: boolean) => {
+    if (saving) return
+    setSaving(true)
+    try {
+      const saved = await saveInternationalAccess(next)
+      setEnabled(saved.enabled)
+      refreshStorefront()
+      notify(
+        saved.enabled
+          ? 'International Access is on — customers can choose any country in phone login and checkout.'
+          : 'International Access is off — only the countries in Shipping & Delivery are offered.',
+        'success'
+      )
+    } catch (err) {
+      notify(`Could not save International Access: ${errorMessage(err)}`, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Globe size={18} aria-hidden="true" /> International Access
+        </span>
+      }
+      subtitle="Which countries customers can pick in the phone number fields of login, sign-up and checkout."
+    >
+      {loadError ? (
+        <div className="adm-form-errors" role="alert">
+          Could not load International Access: {loadError}{' '}
+          <button type="button" className="adm-btn adm-btn--sm" onClick={() => setReloadNonce((n) => n + 1)}>
+            Retry
+          </button>
+        </div>
+      ) : enabled === null ? (
+        <p className="adm-hint">Loading…</p>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <Toggle
+              checked={enabled}
+              disabled={!canEdit || saving}
+              onChange={(v) => void change(v)}
+              label={enabled ? 'On — all countries' : 'Off — Shipping & Delivery countries only'}
+            />
+            {saving && <LoaderCircle size={16} className="adm-pf-spin" aria-label="Saving" />}
+            {enabled ? <Badge tone="success">All countries</Badge> : <Badge tone="neutral">Added countries only</Badge>}
+          </div>
+          <p className="adm-hint" style={{ margin: 0 }}>
+            {enabled
+              ? 'Customers from any country can select their country code in phone login, sign-up and the checkout phone field. The countries added below are listed first.'
+              : 'Only the countries added in Shipping & Delivery below appear in the phone login, sign-up and checkout country selectors.'}{' '}
+            Delivery countries, shipping charges and currencies always come from Shipping &amp; Delivery.
+            {!canEdit && ' Changing this needs the admin role.'}
+          </p>
+        </div>
+      )}
+    </Card>
   )
 }
 

@@ -1,0 +1,159 @@
+/* ───────── Search overlay: JERSEYS | SHOES | CLOTHES, then MEN | WOMEN | KIDS ───────── */
+.search-cat {
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto 16px;
+  flex-shrink: 0;
+}
+
+/* Main categories: one row, equal widths, divided by hairlines, underline on the selected one */
+.search-cat-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--color-border-hairline, #e5e5e5);
+}
+
+.search-cat-tab {
+  position: relative;
+  min-height: 46px;
+  padding: 12px 4px;
+  background: none;
+  border: none;
+  color: var(--color-text-muted, #6b6b6b);
+  font-family: var(--font-nav);
+  font-size: 13px;
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: var(--tracking-nav, 0.08em);
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease;
+}
+
+/* Vertical divider between tabs */
+.search-cat-tab + .search-cat-tab::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background-color: var(--color-border-hairline, #e5e5e5);
+}
+
+.search-cat-tab::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  background-color: transparent;
+  transition: background-color 150ms ease;
+}
+
+.search-cat-tab:hover,
+.search-cat-tab.is-active {
+  color: var(--color-text-main, #111111);
+}
+
+.search-cat-tab.is-active::after {
+  background-color: var(--color-text-main, #111111);
+}
+
+/* Genders: a lighter, divided second row */
+.search-cat-genders {
+  display: flex;
+  justify-content: center;
+  border-bottom: 1px solid var(--color-border-hairline, #e5e5e5);
+  animation: searchCatReveal 0.2s ease;
+}
+
+.search-cat-gender {
+  position: relative;
+  flex: 1 1 0;
+  max-width: 160px;
+  min-height: 42px;
+  padding: 10px 4px;
+  background: none;
+  border: none;
+  color: var(--color-text-muted, #6b6b6b);
+  font-family: var(--font-nav);
+  font-size: 12px;
+  font-weight: var(--fw-medium, 500);
+  letter-spacing: var(--tracking-nav, 0.08em);
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease;
+}
+
+.search-cat-gender + .search-cat-gender::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 13px;
+  bottom: 13px;
+  width: 1px;
+  background-color: var(--color-border-hairline, #e5e5e5);
+}
+
+.search-cat-gender:hover,
+.search-cat-gender.is-active {
+  color: var(--color-text-main, #111111);
+}
+
+.search-cat-gender.is-active {
+  font-weight: var(--fw-semibold, 600);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
+}
+
+.search-cat-tab:focus-visible,
+.search-cat-gender:focus-visible {
+  outline: 2px solid var(--color-text-main, #111111);
+  outline-offset: -2px;
+}
+
+@keyframes searchCatReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* The tabs already end with a hairline: no second one above the results */
+.search-cat + .search-results-container {
+  margin-top: 4px;
+  border-top: none;
+}
+
+/* Arabic */
+html[lang="ar"] .search-cat-tab,
+html[lang="ar"] .search-cat-gender {
+  font-family: var(--font-arabic-nav);
+  letter-spacing: 0;
+}
+
+@media (max-width: 600px) {
+  .search-cat {
+    margin-bottom: 12px;
+  }
+
+  .search-cat-tab {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-cat-genders {
+    animation: none;
+  }
+}

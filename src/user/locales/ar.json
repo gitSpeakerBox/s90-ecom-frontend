@@ -16,6 +16,21 @@
       "US": "الولايات المتحدة",
       "GB": "المملكة المتحدة",
       "IN": "الهند"
+    },
+    "visitorCountryAria": "موقعك: {{country}}",
+    "currencySelectorAria": "العملة: {{currency}}",
+    "selectCurrency": "اختر العملة",
+    "currencyLockedQatar": "تُعرض الأسعار في قطر بالريال القطري",
+    "currencies": {
+      "QAR": "رِيال قطري",
+      "SAR": "ريال سعودي",
+      "AED": "درهم إماراتي",
+      "KWD": "دينار كويتي",
+      "BHD": "دينار بحريني",
+      "OMR": "ريال عماني",
+      "EUR": "يورو",
+      "GBP": "جنيه إسترليني",
+      "USD": "دولار أمريكي"
     }
   },
   "header": {
@@ -50,7 +65,16 @@
     "shipTo": "الشحن إلى",
     "mainNavAria": "التنقل الرئيسي",
     "mobileNavAria": "قائمة التنقل للهاتف",
-    "profile": "الملف الشخصي"
+    "profile": "الملف الشخصي",
+    "searchCategory": "فئة البحث",
+    "searchGender": "الفئة",
+    "searchGenders": {
+      "men": "رجال",
+      "women": "نساء",
+      "kids": "أطفال"
+    },
+    "noProductsInCategory": "لا توجد منتجات في هذه الفئة حالياً.",
+    "tryAnotherCategory": "جرّب فئة أخرى."
   },
   "nav": {
     "jerseys": "القمصان",
@@ -656,7 +680,16 @@
     "clothesSizeChartAlt": "جدول مقاسات الملابس: القياسات لكل مقاس من 2XS إلى 5XL",
     "clothesSizeGuideIntro": "قارن قياساتك بالجدول لمعرفة مقاسك.",
     "openSizeChartFullSize": "فتح بالحجم الكامل",
-    "closeSizeGuide": "إغلاق دليل المقاسات"
+    "closeSizeGuide": "إغلاق دليل المقاسات",
+    "reels": {
+      "title": "شاهد وتسوّق",
+      "openVideo": "تشغيل الفيديو {{index}} من {{count}}",
+      "openPhoto": "عرض الصورة {{index}} من {{count}}",
+      "position": "الوسائط {{index}} من {{count}}",
+      "close": "إغلاق",
+      "previous": "السابق",
+      "next": "التالي"
+    }
   },
   "auth": {
     "signInTitle": "تسجيل الدخول",

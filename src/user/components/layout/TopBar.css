@@ -25,10 +25,38 @@
 
 .top-utility-left {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  gap: 14px;
+}
+
+/* Detected country (flag + name): information only, not a control */
+.top-utility-visitor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.top-utility-visitor .fi {
+  width: 16px;
+  height: 12px;
+  margin-inline-end: 0;
+}
+
+.top-utility-visitor-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Hairline between the country and the language switch */
+.top-utility-visitor + .top-utility-lang {
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .top-utility-right {
@@ -233,6 +261,50 @@
   margin-inline-start: 4px;
 }
 
+/* Currency selector (right side) */
+.currency-trigger-btn {
+  gap: 5px;
+  letter-spacing: 0.08em;
+}
+
+.currency-trigger-btn[aria-disabled='true'] {
+  cursor: default;
+}
+
+.currency-trigger-btn[aria-disabled='true']:hover {
+  opacity: 1;
+}
+
+.currency-code {
+  font-weight: var(--fw-semibold, 600);
+}
+
+.currency-dropdown-panel {
+  width: 230px;
+  max-height: none;
+  text-transform: none;
+}
+
+.currency-option {
+  gap: 8px;
+}
+
+.currency-option-code {
+  min-width: 34px;
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: 0.06em;
+}
+
+.currency-option-sep {
+  color: var(--color-text-muted, #6B6B6B);
+}
+
+html[lang="ar"] .top-utility-visitor,
+html[lang="ar"] .currency-option .country-option-name {
+  font-family: var(--font-arabic-body);
+  letter-spacing: 0;
+}
+
 /* Row 2: Shipping Announcement Bar */
 
 @media (max-width: 900px) {
@@ -250,7 +322,15 @@
   }
 
   .top-utility-left {
-    gap: 2px;
+    gap: 10px;
+  }
+
+  .top-utility-visitor + .top-utility-lang {
+    padding-inline-start: 10px;
+  }
+
+  .top-utility-visitor-name {
+    max-width: 110px;
   }
 }
 
@@ -261,7 +341,15 @@
   }
 
   .top-utility-left {
-    gap: 1px;
+    gap: 8px;
+  }
+
+  .top-utility-visitor + .top-utility-lang {
+    padding-inline-start: 8px;
+  }
+
+  .top-utility-visitor-name {
+    max-width: 72px;
   }
 
   .top-utility-lang {

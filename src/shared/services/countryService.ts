@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { apiRequest } from '../api/client'
 import { COUNTRIES, type Country } from '../data/countries'
+import { CALLING_CODES } from '../data/callingCodes'
 import { registerCurrencies } from './currencyService'
 
 /**
@@ -25,9 +26,14 @@ interface ApiCountry {
   currency: { code: string; symbol: string; exchangeRate: number; decimals: number }
 }
 
-type State = { status: 'loading' | 'loaded' | 'error'; countries: Country[] }
+type State = {
+  status: 'loading' | 'loaded' | 'error'
+  countries: Country[]
+  /** Admin › Settings › International Access: phone fields offer every country. Off until loaded. */
+  internationalAccess: boolean
+}
 
-let state: State = { status: 'loading', countries: [] }
+let state: State = { status: 'loading', countries: [], internationalAccess: false }
 const listeners = new Set<() => void>()
 const setState = (next: State) => {
   state = next
@@ -53,7 +59,7 @@ function toCountry(c: ApiCountry): Country {
 /** Loads the active countries (and their currencies) from the server. */
 export async function loadStorefrontCountries(): Promise<Country[]> {
   try {
-    const res = await apiRequest<{ data: { configured: boolean; countries: ApiCountry[] } }>('/api/settings/shipping/countries')
+    const res = await apiRequest<{ data: { configured: boolean; internationalAccess?: boolean; countries: ApiCountry[] } }>('/api/settings/shipping/countries')
     const list = res.data.countries
     registerCurrencies(
       list.map((c) => ({
@@ -64,10 +70,10 @@ export async function loadStorefrontCountries(): Promise<Country[]> {
       }))
     )
     const countries = list.map(toCountry)
-    setState({ status: 'loaded', countries })
+    setState({ status: 'loaded', countries, internationalAccess: res.data.internationalAccess === true })
     return countries
   } catch (err) {
-    setState({ status: 'error', countries: state.countries })
+    setState({ status: 'error', countries: state.countries, internationalAccess: state.internationalAccess })
     throw err
   }
 }
@@ -90,4 +96,63 @@ export function countryDisplayName(
 ): string {
   if (language === 'ar') return country.nameAr || t(`topBar.countries.${country.code}`, { defaultValue: country.name })
   return country.name
+}
+
+let worldCache: Country[] | null = null
+
+/**
+ * Every country with a calling code (shared/data/callingCodes.ts), named by
+ * the browser in English and Arabic, sorted by English name. Phone digit
+ * counts are known only for the built-in countries; the others use the
+ * general 7–15 digit check.
+ */
+function worldPhoneCountries(): Country[] {
+  if (worldCache) return worldCache
+  const names = (lang: string) => {
+    try {
+      return new Intl.DisplayNames([lang], { type: 'region' })
+    } catch {
+      return null
+    }
+  }
+  const en = names('en')
+  const ar = names('ar')
+  worldCache = Object.entries(CALLING_CODES)
+    .map(([code, dialCode]) => {
+      const known = COUNTRIES.find((k) => k.code === code)
+      const nameAr = ar?.of(code)
+      return {
+        name: en?.of(code) ?? code,
+        ...(nameAr && nameAr !== code ? { nameAr } : {}),
+        code,
+        flag: code.toLowerCase(),
+        currency: known?.currency ?? '',
+        dialCode,
+        ...(known?.dialCode === dialCode && known.phoneDigits !== undefined ? { phoneDigits: known.phoneDigits } : {}),
+      }
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+  return worldCache
+}
+
+/**
+ * Phone dial-code choices (phone sign-in, sign-up, checkout contact), one
+ * option per dial code (countries can share one): the countries the admin
+ * added first, then — when International Access is on — every other country.
+ * Only the phone fields use this; delivery countries, currencies and the
+ * shopping country stay the admin's list.
+ */
+export function phoneDialCountries(countries: Country[], internationalAccess = false): (Country & { dialCode: string })[] {
+  const seen = new Set<string>()
+  const codes = new Set<string>()
+  const out: (Country & { dialCode: string })[] = []
+  const add = (c: Country) => {
+    if (!c.dialCode || seen.has(c.dialCode) || codes.has(c.code)) return
+    seen.add(c.dialCode)
+    codes.add(c.code)
+    out.push(c as Country & { dialCode: string })
+  }
+  countries.forEach(add)
+  if (internationalAccess) worldPhoneCountries().forEach(add)
+  return out
 }

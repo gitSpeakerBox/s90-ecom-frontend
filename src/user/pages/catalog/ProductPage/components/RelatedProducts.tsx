@@ -11,7 +11,10 @@ interface Props {
   catalogPath: string
 }
 
-/** "You may also like": related products from the API (hidden when there are none). */
+/** Cards in the grid: one desktop row of six. */
+const SUGGESTED_PRODUCTS_SHOWN = 6
+
+/** "You may also like": related products from the API (hidden when there are none), at most six. */
 export function RelatedProducts({ related, productType, catalogPath }: Props) {
   const { t } = useLocale()
   if (related.products.length === 0) return null
@@ -29,7 +32,7 @@ export function RelatedProducts({ related, productType, catalogPath }: Props) {
         </Link>
       </div>
       <div className="ymal-products-grid">
-        {related.products.map((p) => (
+        {related.products.slice(0, SUGGESTED_PRODUCTS_SHOWN).map((p) => (
           <ProductCard
             key={p.id || p.slug}
             product={p}

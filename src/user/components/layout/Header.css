@@ -5,6 +5,24 @@
   left: 0;
   width: 100%;
   z-index: 100;
+
+  /*
+   * Navbar typography stays as it was: top bar, coupon bar, navigation,
+   * dropdowns, search and the mobile menu (all inside this wrapper) keep the
+   * original Bodoni Moda stacks while the page content uses the site font.
+   */
+  --font-headline: var(--font-classic-headline);
+  --font-body: var(--font-classic-body);
+  --font-nav: var(--font-classic-body);
+  --font-heading: var(--font-classic-headline);
+  --font-arabic-headline: var(--font-classic-headline);
+  --font-arabic-body: var(--font-classic-body);
+  --font-arabic-nav: var(--font-classic-body);
+  font-family: var(--font-classic-body);
+}
+
+html[lang="ar"] .site-header-wrapper {
+  font-family: var(--font-classic-body);
 }
 
 .site-header {
@@ -662,6 +680,22 @@ html[lang="ar"] .user-dropdown-item,
 .user-dropdown-item:hover {
   color: #000000;
   text-decoration: underline;
+}
+
+/* Profile and Sign In: never underlined (normal, hover, focus, active, visited) */
+.user-dropdown-profile,
+.user-dropdown-profile:hover,
+.user-dropdown-profile:focus,
+.user-dropdown-profile:focus-visible,
+.user-dropdown-profile:active,
+.user-dropdown-profile:visited,
+.user-dropdown-login-btn,
+.user-dropdown-login-btn:hover,
+.user-dropdown-login-btn:focus,
+.user-dropdown-login-btn:focus-visible,
+.user-dropdown-login-btn:active,
+.user-dropdown-login-btn:visited {
+  text-decoration: none;
 }
 
 .user-dropdown-signout {

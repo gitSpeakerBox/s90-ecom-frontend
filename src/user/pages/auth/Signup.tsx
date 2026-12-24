@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext'
 import { AuthError, authService, followUpOf } from '../../services/authService'
 import { useLocale } from '../../context/LocaleContext'
 import { COUNTRIES } from '../../../shared/data/countries'
+import { usePhoneDialCountries } from '../../hooks/usePhoneDialCountries'
 import {
   validateEmail,
   validatePassword,
@@ -52,6 +53,8 @@ export const Signup: React.FC = () => {
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [dialCode, setDialCode] = useState(() => country.dialCode || '+974')
+  // Only the countries the admin added (Settings › Shipping & Delivery).
+  const dialCountries = usePhoneDialCountries(dialCode, setDialCode)
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -85,6 +88,8 @@ export const Signup: React.FC = () => {
   // Active country definition for phone length
   const activeCountryObj =
     COUNTRIES.find((c) => c.dialCode === dialCode) ||
+    // A country offered through International Access (general 7–15 digit check).
+    dialCountries.find((c) => c.dialCode === dialCode) ||
     COUNTRIES.find((c) => c.name === country.name) ||
     country
 
@@ -527,9 +532,9 @@ export const Signup: React.FC = () => {
                 }}
                 aria-label="Country Dialing Code"
               >
-                {COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.dialCode || '+974'}>
-                    {c.code} ({c.dialCode || '+974'})
+                {dialCountries.map((c) => (
+                  <option key={c.code} value={c.dialCode}>
+                    {c.code} ({c.dialCode})
                   </option>
                 ))}
               </select>

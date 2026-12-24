@@ -229,6 +229,8 @@ export interface JerseyProduct extends BaseProduct {
 export interface ShoeProduct extends BaseProduct {
   productType: 'shoe';
   _type: 'shoeProduct';
+  /** Men's, women's or kids' as set in Admin › Products; unset when none was chosen. */
+  gender?: JerseySizeType;
   category: ShoeCategory;
   categories: ShoeCategory[];
   availableSizes: ShoeSize[];

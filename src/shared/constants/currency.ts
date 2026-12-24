@@ -19,7 +19,7 @@
 
 export const BASE_CURRENCY = 'QAR'
 
-export type SupportedCurrency = 'QAR' | 'SAR' | 'AED' | 'BHD' | 'OMR' | 'USD' | 'EUR' | 'GBP' | 'INR'
+export type SupportedCurrency = 'QAR' | 'SAR' | 'AED' | 'KWD' | 'BHD' | 'OMR' | 'USD' | 'EUR' | 'GBP' | 'INR'
 
 export interface CurrencyConfig {
   code: SupportedCurrency
@@ -51,6 +51,13 @@ export const CURRENCY_CONFIG: Record<SupportedCurrency, CurrencyConfig> = {
     name: 'UAE Dirham',
     rateFromBase: 1.0089, // 3.6725 / 3.64
     decimals: 2,
+  },
+  KWD: {
+    code: 'KWD',
+    symbol: 'KWD',
+    name: 'Kuwaiti Dinar',
+    rateFromBase: 0.0845, // ≈ 0.3075 / 3.64 (KWD is not pegged to the USD; display only)
+    decimals: 3,
   },
   BHD: {
     code: 'BHD',

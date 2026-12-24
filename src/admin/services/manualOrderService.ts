@@ -1,6 +1,6 @@
 import { allProducts } from '../../shared/data/products'
 import { COUNTRIES } from '../../shared/data/countries'
-import type { Product } from '../../shared/types/product'
+import { PRODUCT_TYPES, type Product, type ProductType } from '../../shared/types/product'
 import type { Order, OrderItemCustomization } from '../../shared/types/order'
 import { isProductBlocked } from '../../shared/services/productAvailability'
 import { getBadgeById } from '../../shared/services/badgeService'
@@ -44,13 +44,25 @@ export function findOrderableProduct(slug: string): Product | undefined {
   return orderableProducts().find((p) => p.slug === slug)
 }
 
-/** Products whose name (or team / brand) matches the query. */
-export function searchProducts(query: string, limit = 8): Product[] {
+/** Product type filter of the product search (the products' own type, as saved in the database). */
+export const PRODUCT_TYPE_FILTERS: readonly ProductType[] = PRODUCT_TYPES
+export const PRODUCT_TYPE_FILTER_LABEL: Record<ProductType, string> = { jersey: 'Jerseys', shoe: 'Shoes', clothes: 'Clothes' }
+
+/** Results listed when a type is chosen without a search text (the list scrolls). */
+export const TYPE_BROWSE_LIMIT = 50
+
+/**
+ * Products whose name (or team / brand) matches the query, optionally only
+ * those of one product type. With a type and no query: that type's products
+ * (up to TYPE_BROWSE_LIMIT), so the admin can pick without typing.
+ */
+export function searchProducts(query: string, limit = 8, type: ProductType | null = null): Product[] {
   const q = query.trim().toLowerCase()
-  if (!q) return []
+  if (!q && !type) return []
   return orderableProducts()
-    .filter((p) => [p.name, p.brandOrTeam].some((v) => v?.toLowerCase().includes(q)))
-    .slice(0, limit)
+    .filter((p) => !type || p.productType === type)
+    .filter((p) => !q || [p.name, p.brandOrTeam].some((v) => v?.toLowerCase().includes(q)))
+    .slice(0, q ? limit : TYPE_BROWSE_LIMIT)
 }
 
 /* ── Jersey options ── */

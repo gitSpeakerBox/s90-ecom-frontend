@@ -16,6 +16,21 @@
       "US": "USA",
       "GB": "UK",
       "IN": "India"
+    },
+    "visitorCountryAria": "Your location: {{country}}",
+    "currencySelectorAria": "Currency: {{currency}}",
+    "selectCurrency": "Select currency",
+    "currencyLockedQatar": "Prices in Qatar are shown in QAR",
+    "currencies": {
+      "QAR": "Qatari Riyal",
+      "SAR": "Saudi Riyal",
+      "AED": "UAE Dirham",
+      "KWD": "Kuwaiti Dinar",
+      "BHD": "Bahraini Dinar",
+      "OMR": "Omani Rial",
+      "EUR": "Euro",
+      "GBP": "British Pound",
+      "USD": "US Dollar"
     }
   },
   "header": {
@@ -42,7 +57,16 @@
     "shipTo": "Ship to",
     "mainNavAria": "Main Navigation",
     "mobileNavAria": "Mobile Navigation Menu",
-    "profile": "Profile"
+    "profile": "Profile",
+    "searchCategory": "Search category",
+    "searchGender": "Gender",
+    "searchGenders": {
+      "men": "Men",
+      "women": "Women",
+      "kids": "Kids"
+    },
+    "noProductsInCategory": "No products in this category yet.",
+    "tryAnotherCategory": "Try another category or gender."
   },
   "nav": {
     "jerseys": "JERSEYS",
@@ -625,7 +649,16 @@
     "clothesSizeChartAlt": "Clothes size chart: measurements for each size from 2XS to 5XL",
     "clothesSizeGuideIntro": "Compare your measurements with the chart to find your size.",
     "openSizeChartFullSize": "Open full size",
-    "closeSizeGuide": "Close size guide"
+    "closeSizeGuide": "Close size guide",
+    "reels": {
+      "title": "Watch & Shop",
+      "openVideo": "Play video {{index}} of {{count}}",
+      "openPhoto": "View photo {{index}} of {{count}}",
+      "position": "Media {{index}} of {{count}}",
+      "close": "Close",
+      "previous": "Previous",
+      "next": "Next"
+    }
   },
   "auth": {
     "signInTitle": "SIGN IN",

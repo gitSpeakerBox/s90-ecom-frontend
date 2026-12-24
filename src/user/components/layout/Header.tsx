@@ -19,7 +19,7 @@ import { useCart } from '../../context/CartContext'
 import { useCartDrawer } from '../../context/CartDrawerContext'
 import { useWishlist } from '../../context/WishlistContext'
 import { errorMessage } from '../../../shared/api/client'
-import type { Product } from '../../../shared/types/product'
+import type { JerseySizeType, Product, ProductType } from '../../../shared/types/product'
 import { searchStorefrontProducts } from '../../services/productService'
 import { COLLECTIONS_DATA, isCollectionPathActive } from '../../../shared/data/collections'
 import { useCollectionsVersion } from '../../../shared/services/collectionAvailability'
@@ -29,6 +29,8 @@ import { CouponAnnouncementBar } from './CouponAnnouncementBar'
 import { MegaNavItem } from './header/MegaMenu'
 import { useMegaMenu } from './header/useMegaMenu'
 import { MobileCategoryNav } from './header/MobileCategoryNav'
+import { SearchCategoryTabs } from './header/SearchCategoryTabs'
+import { typeHasGender } from './header/searchCategories'
 import { isNavSectionId, type NavSectionId } from './header/navCategories'
 import type { StorefrontCoupon } from '../../../shared/services/couponService'
 import './Header.css'
@@ -46,6 +48,9 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  // Search tabs: kept while the overlay is closed and reopened, until changed.
+  const [searchType, setSearchType] = useState<ProductType | null>(null)
+  const [searchGender, setSearchGender] = useState<JerseySizeType | null>(null)
   const [countryDropdownOpen, setCountryDropdownOpen] = useState(false)
   const [collectionsOpen, setCollectionsOpen] = useState(false)
   const [mobileCollectionsOpen, setMobileCollectionsOpen] = useState(false)
@@ -58,7 +63,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
   const { user, logout } = useAuth()
   // Collections menu: re-render when categories arrive from the backend.
   useCollectionsVersion()
-  // Language and country are changed only in the top bar (TopBar), not in the mobile drawer.
+  // Language and currency are changed only in the top bar (TopBar), not in the mobile drawer.
   const { language, t } = useLocale()
   const { activeSection } = useSection()
   const { cartCount, isCartBumped } = useCart()
@@ -78,9 +83,18 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
   const hasHero = propHasHero ?? HERO_ROUTES.has(normalizedPath)
 
   const trimmedSearch = searchQuery.trim()
+  // Gender applies to jerseys and shoes only (explicit per type in typeHasGender).
+  const searchGenderFilter = typeHasGender(searchType) ? searchGender : null
+  const searchFilters = useMemo(
+    () => ({ ...(searchType ? { type: searchType } : {}), ...(searchGenderFilter ? { gender: searchGenderFilter } : {}) }),
+    [searchType, searchGenderFilter]
+  )
+  // Words, a chosen category, or both: what the results below the tabs show.
+  const hasSearchInput = trimmedSearch.length > 0 || searchType !== null
+  const searchKey = `${trimmedSearch}|${searchType ?? ''}|${searchGenderFilter ?? ''}`
   const [searchNonce, setSearchNonce] = useState(0)
   const [searchState, setSearchState] = useState<{
-    query: string
+    key: string
     nonce: number
     status: 'loaded' | 'error'
     items: Product[]
@@ -88,15 +102,15 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
   } | null>(null)
 
   useEffect(() => {
-    if (!searchOpen || !trimmedSearch) return
+    if (!searchOpen || !hasSearchInput) return
 
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      searchStorefrontProducts(trimmedSearch, controller.signal, 24)
+      searchStorefrontProducts(trimmedSearch, controller.signal, 24, searchFilters)
         .then((items) => {
           if (controller.signal.aborted) return
           setSearchState({
-            query: trimmedSearch,
+            key: searchKey,
             nonce: searchNonce,
             status: 'loaded',
             items,
@@ -108,7 +122,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
             return
           }
           setSearchState({
-            query: trimmedSearch,
+            key: searchKey,
             nonce: searchNonce,
             status: 'error',
             items: [],
@@ -121,16 +135,16 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [searchOpen, trimmedSearch, searchNonce])
+  }, [searchOpen, hasSearchInput, trimmedSearch, searchFilters, searchKey, searchNonce])
 
   const activeSearchState =
-    trimmedSearch &&
-    searchState?.query === trimmedSearch &&
+    hasSearchInput &&
+    searchState?.key === searchKey &&
     searchState?.nonce === searchNonce
       ? searchState
       : null
 
-  const isSearching = Boolean(searchOpen && trimmedSearch && !activeSearchState)
+  const isSearching = Boolean(searchOpen && hasSearchInput && !activeSearchState)
   const searchError = activeSearchState?.status === 'error' ? activeSearchState.errorText : null
   const matchingProducts = useMemo(
     () => (activeSearchState?.status === 'loaded' ? activeSearchState.items : []),
@@ -331,6 +345,8 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Enter opens the best match for typed words (browsing a category alone does nothing).
+    if (!trimmedSearch) return
     if (matchingProducts.length > 0) {
       const topMatch = matchingProducts[0]
       setSearchOpen(false)
@@ -338,11 +354,10 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
       navigate(`/product/${topMatch.slug}`)
       return
     }
-    if (!trimmedSearch) return
     try {
-      const items = await searchStorefrontProducts(trimmedSearch, undefined, 24)
+      const items = await searchStorefrontProducts(trimmedSearch, undefined, 24, searchFilters)
       setSearchState({
-        query: trimmedSearch,
+        key: searchKey,
         nonce: searchNonce,
         status: 'loaded',
         items,
@@ -355,7 +370,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
       }
     } catch (err) {
       setSearchState({
-        query: trimmedSearch,
+        key: searchKey,
         nonce: searchNonce,
         status: 'error',
         items: [],
@@ -668,8 +683,19 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
                     </div>
                   </form>
 
+                  <SearchCategoryTabs
+                    type={searchType}
+                    gender={searchGenderFilter}
+                    onTypeChange={(next) => {
+                      setSearchType(next)
+                      // Men / Women / Kids carries over between jerseys and shoes; clothes have none.
+                      if (!typeHasGender(next)) setSearchGender(null)
+                    }}
+                    onGenderChange={setSearchGender}
+                  />
+
                   {/* Dynamic search results grid */}
-                  {trimmedSearch.length > 0 && (
+                  {hasSearchInput && (
                     <div
                       className="search-results-container"
                       role="region"
@@ -745,15 +771,19 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
                             aria-hidden="true"
                           />
                           <p className="search-no-results-title">
-                            {t('header.noProductsFound', {
-                              query: searchQuery,
-                              defaultValue: `No products found for "${searchQuery}"`,
-                            })}
+                            {trimmedSearch
+                              ? t('header.noProductsFound', {
+                                  query: searchQuery,
+                                  defaultValue: `No products found for "${searchQuery}"`,
+                                })
+                              : t('header.noProductsInCategory', { defaultValue: 'No products in this category yet.' })}
                           </p>
                           <p className="search-no-results-hint">
-                            {language === 'ar'
-                              ? 'جرّب البحث بكلمات أخرى أو تحقق من كتابة الكلمة'
-                              : 'Try searching with different keywords or check your spelling'}
+                            {trimmedSearch
+                              ? language === 'ar'
+                                ? 'جرّب البحث بكلمات أخرى أو تحقق من كتابة الكلمة'
+                                : 'Try searching with different keywords or check your spelling'
+                              : t('header.tryAnotherCategory', { defaultValue: 'Try another category or gender.' })}
                           </p>
                         </div>
                       )}
@@ -824,7 +854,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
                   <div className="user-dropdown-content">
                     <Link
                       to="/profile"
-                      className="user-dropdown-item"
+                      className="user-dropdown-item user-dropdown-profile"
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
                     >

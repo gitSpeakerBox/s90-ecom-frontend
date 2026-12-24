@@ -1,4 +1,4 @@
-import type { Product, ProductType } from '../../shared/types/product'
+import type { JerseySizeType, Product, ProductType } from '../../shared/types/product'
 import { ApiError, apiRequest } from '../../shared/api/client'
 import {
   mapApiProduct,
@@ -246,6 +246,8 @@ export interface StorefrontProductQuery {
   type?: ProductType
   category?: string
   q?: string
+  /** Men / women / kids: jerseys by size type, shoes by gender (as saved in Admin › Products). */
+  gender?: JerseySizeType
   sizes?: string[]
   teams?: string[]
   brands?: string[]
@@ -283,6 +285,7 @@ export async function fetchStorefrontProducts(
       type: query.type,
       category: query.category && query.category !== 'all' ? query.category : undefined,
       q: query.q?.trim() || undefined,
+      gender: query.gender,
       sizes: toCsvParam(query.sizes),
       teams: toCsvParam(query.teams),
       brands: toCsvParam(query.brands),
@@ -322,12 +325,17 @@ export async function fetchStorefrontProducts(
 export async function searchStorefrontProducts(
   query: string,
   signal?: AbortSignal,
-  limit: number = 24
+  limit: number = 24,
+  /** Header search tabs: product type and (jerseys / shoes) gender. */
+  filters: { type?: ProductType; gender?: JerseySizeType } = {}
 ): Promise<Product[]> {
   const trimmed = query.trim()
-  if (!trimmed) return []
+  // Without words, only a chosen category is browsed.
+  if (!trimmed && !filters.type) return []
   const result = await fetchStorefrontProducts({
-    q: trimmed,
+    q: trimmed || undefined,
+    type: filters.type,
+    gender: filters.gender,
     page: 1,
     limit,
     view: 'card',

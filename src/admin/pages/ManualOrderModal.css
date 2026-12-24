@@ -37,6 +37,34 @@
   width: 100%;
 }
 
+/* Product type filter + search, side by side (stacked on phones). */
+.adm-mo-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.adm-mo-search-row .adm-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.adm-mo-type {
+  flex: 0 0 150px;
+  width: 150px;
+}
+
+@media (max-width: 560px) {
+  .adm-mo-search-row {
+    flex-direction: column;
+  }
+
+  .adm-mo-type {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
 .adm-mo-results {
   list-style: none;
   margin: 6px 0 0;

@@ -224,6 +224,8 @@ export interface ProductFormValues {
   type: ProductType | ''
   /** Jerseys: men's, women's or kids' sizes; '' until chosen (unused for shoes and clothes). */
   sizeType: JerseySizeType | ''
+  /** Shoes: men's, women's or kids' (optional; '' = none). Unused for jerseys and clothes. */
+  gender: JerseySizeType | ''
   category: string
   description: string
   descriptionAr: string
@@ -255,6 +257,7 @@ export function emptyFormValues(): ProductFormValues {
     nameAr: '',
     type: '',
     sizeType: '',
+    gender: '',
     category: '',
     description: '',
     descriptionAr: '',
@@ -287,6 +290,7 @@ export function valuesForType(values: ProductFormValues, type: ProductType | '')
     ...values,
     type,
     sizeType: '',
+    gender: '',
     category: '',
     sizes: type === 'clothes' ? [...CLOTHES_SIZE_OPTIONS] : [],
     unavailableSizes: [],
@@ -338,6 +342,7 @@ export function toFormValues(p: Product): ProductFormValues {
     nameAr: p.nameAr || (ar.name !== p.name ? ar.name : ''),
     type: p.productType,
     sizeType: p.productType === 'jersey' ? (p.sizeType ?? 'men') : '',
+    gender: p.productType === 'shoe' ? (p.gender ?? '') : '',
     category: productCategoryId(p),
     description: p.description,
     descriptionAr: p.descriptionAr || (ar.description && ar.description !== p.description ? ar.description : ''),
@@ -573,6 +578,7 @@ export async function createAdminProduct(v: ProductFormValues): Promise<Product>
   const buildPayload = (nextSlug: string, nextSku: string) => ({
     type,
     ...(type === 'jersey' ? { sizeType: v.sizeType } : {}),
+    ...(type === 'shoe' && v.gender ? { gender: v.gender } : {}),
     status: 'active',
     slug: nextSlug,
     sku: nextSku,
@@ -671,6 +677,8 @@ export async function updateAdminProduct(product: Product, v: ProductFormValues)
     type,
     // Jerseys keep their size type; shoes and clothes have none (null clears it).
     sizeType: type === 'jersey' ? v.sizeType : null,
+    // Shoes keep their gender (optional); jerseys and clothes have none (null clears it).
+    gender: type === 'shoe' && v.gender ? v.gender : null,
     name: { en: v.name.trim(), ar: v.nameAr.trim() },
     description,
     variants: buildVariantsPayload(type, v, product),
@@ -810,6 +818,7 @@ export function parseProductApiError(err: unknown): {
       else if (path === 'name.ar') fieldErrors.nameAr = issue.message
       else if (path === 'type') fieldErrors.type = issue.message
       else if (path === 'sizeType') fieldErrors.sizeType = issue.message
+      else if (path === 'gender') fieldErrors.gender = issue.message
       else if (path.startsWith('categoryIds')) fieldErrors.category = issue.message
       else if (path.startsWith('badgeIds')) fieldErrors.badge = issue.message
       else if (path === 'price' || path === 'originalPrice') fieldErrors.price = issue.message
