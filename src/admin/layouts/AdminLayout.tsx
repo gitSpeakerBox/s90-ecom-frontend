@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { CircleAlert, CircleCheck, LogOut, Menu, Store, X } from 'lucide-react'
+import { CircleAlert, CircleCheck, LogOut, Menu, X } from 'lucide-react'
 import { ADMIN_NAV, adminPath } from '../routes/navConfig'
 import { useAdminAuth } from '../context/AdminAuthContext'
 import { useAdminData } from '../context/AdminDataContext'
 import { useNewOrders } from '../hooks/useNewOrders'
+import { NotificationBell } from '../components/NotificationBell'
 import { initials } from '../utils/format'
 import { BRAND_LOGO, BRAND_NAME } from '../../shared/constants/brand'
 import './AdminLayout.css'
@@ -166,10 +167,7 @@ export function AdminLayout() {
             <span className="adm-topbar__current">{current}</span>
           </div>
           <div className="adm-topbar__right">
-            <Link to="/" className="adm-btn adm-btn--sm adm-topbar__store">
-              <Store size={15} aria-hidden="true" />
-              <span>HOME</span>
-            </Link>
+            <NotificationBell />
           </div>
         </header>
 

@@ -14,7 +14,7 @@
  *   - EUR / USD = ~1.08 (1 QAR = ~0.2544 EUR)
  *   - GBP / USD = ~1.28 (1 QAR = ~0.2146 GBP)
  * - Reference source: Official Central Bank exchange pegs and standard international FX reference rates.
- * - Strategy: Fixed peg configuration with safe 1.0 fallback. Ready for future dynamic API feed injection.
+ * - Strategy: Fixed peg configuration. Rates of the countries configured in Admin › Settings take precedence (currencyService).
  */
 
 export const BASE_CURRENCY = 'QAR'
@@ -104,15 +104,9 @@ export const CURRENCY_CONFIG: Record<SupportedCurrency, CurrencyConfig> = {
 }
 
 /**
- * Fallback rate if an unsupported or unknown currency is requested.
+ * Rate getExchangeRate() uses when a currency has no known rate. Prices are
+ * never shown under such a currency: formatPrice() keeps the original amount
+ * and currency instead (see canConvertCurrency()).
  */
 export const DEFAULT_FALLBACK_RATE = 1.0
-
-/**
- * Standard checkout payment currency rule:
- * In accordance with client requirements:
- * - Browsing display currency follows user country selection (or QAR default).
- * - Qatar checkout settlement is standard USD client requirement (or customizable per market).
- */
-export const CHECKOUT_PAYMENT_CURRENCY: SupportedCurrency = 'USD'
 

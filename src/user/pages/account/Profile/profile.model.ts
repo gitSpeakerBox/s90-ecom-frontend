@@ -14,17 +14,18 @@ export type Translate = (key: string, options?: Record<string, unknown>) => stri
 
 /* ───────────── Sections (/profile/:section) ───────────── */
 
-export type ProfileSectionId = 'overview' | 'personal' | 'security' | 'support'
+export type ProfileSectionId = 'overview' | 'personal' | 'rewards' | 'security' | 'support'
 
 /** URL segment of each section; the overview is /profile itself. */
 const SECTION_SEGMENTS: Record<ProfileSectionId, string | null> = {
   overview: null,
   personal: 'personal',
+  rewards: 'rewards',
   security: 'security',
   support: 'support',
 }
 
-export const PROFILE_SECTION_IDS: ProfileSectionId[] = ['overview', 'personal', 'security', 'support']
+export const PROFILE_SECTION_IDS: ProfileSectionId[] = ['overview', 'personal', 'rewards', 'security', 'support']
 
 export function profilePath(section: ProfileSectionId): string {
   const segment = SECTION_SEGMENTS[section]

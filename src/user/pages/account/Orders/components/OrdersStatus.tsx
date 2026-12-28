@@ -26,12 +26,12 @@ export const OrdersTopNav: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 }
 
 /** Coloured dot and translated status. */
-export const OrderStatusBadge: React.FC<{ status: OrderStatus }> = ({ status }) => {
+export const OrderStatusBadge: React.FC<{ status: OrderStatus; cancelled?: boolean }> = ({ status, cancelled }) => {
   const { t } = useLocale()
   return (
     <div className="orders-status-badge">
-      <span className="status-dot" style={{ backgroundColor: STATUS_COLOR_MAP[status] }} />
-      <span className="status-label">{orderStatusLabel(status, t)}</span>
+      <span className="status-dot" style={{ backgroundColor: cancelled ? '#dc2626' : STATUS_COLOR_MAP[status] }} />
+      <span className="status-label">{cancelled ? t('orders.status.cancelled') : orderStatusLabel(status, t)}</span>
     </div>
   )
 }

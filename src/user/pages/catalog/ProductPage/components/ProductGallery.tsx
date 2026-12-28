@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { ProductImage } from '../../../../../shared/components/ProductImage/ProductImage'
 import type { ProductPageController } from '../useProductPage'
+import { useLocale } from '../../../../context/LocaleContext'
+import { useDialogFocus } from '../../../../hooks/useDialogFocus'
 
 interface Props {
   gallery: ProductPageController['gallery']
@@ -9,6 +11,7 @@ interface Props {
 
 /** Main image (opens the full-screen viewer) and the thumbnails strip. */
 export function ProductGallery({ gallery, productName }: Props) {
+  const { t } = useLocale()
   return (
     <>
       {/* Main Product Image Container */}
@@ -17,7 +20,7 @@ export function ProductGallery({ gallery, productName }: Props) {
         onClick={gallery.openZoom}
         role="button"
         tabIndex={0}
-        aria-label="Zoom product image"
+        aria-label={t('productDetail.viewer.zoom')}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
@@ -32,13 +35,16 @@ export function ProductGallery({ gallery, productName }: Props) {
             className="product-main-image"
             placeholderClassName=""
             iconSize={64}
+            requestWidths={[600, 900, 1200]}
+            sizes="(max-width: 900px) 100vw, 50vw"
+            fetchPriority="high"
             loading="eager"
           />
         </div>
       </div>
 
       {/* Horizontal Thumbnails Row */}
-      <div className="product-thumbnails-strip" role="tablist" aria-label="Product thumbnails">
+      <div className="product-thumbnails-strip" role="tablist" aria-label={t('productDetail.viewer.thumbnails')}>
         {gallery.images.map((imgSrc, idx) => {
           const isSelected = idx === gallery.selectedIndex
           return (
@@ -50,7 +56,8 @@ export function ProductGallery({ gallery, productName }: Props) {
               className={`product-thumbnail-btn ${isSelected ? 'is-active' : ''}`}
               onClick={() => gallery.select(idx)}
             >
-              <ProductImage src={imgSrc} alt={`${productName} thumbnail ${idx + 1}`} iconSize={20} />
+              {/* Fixed 68 × 68 / 58 × 58 buttons: thumbnails scrolled out of the strip load when needed. */}
+              <ProductImage src={imgSrc} alt={`${productName} thumbnail ${idx + 1}`} iconSize={20} requestWidth={160} loading="lazy" decoding="async" />
             </button>
           )
         })}
@@ -61,20 +68,24 @@ export function ProductGallery({ gallery, productName }: Props) {
 
 /** Full-screen image viewer (arrows when there is more than one image). */
 export function ProductImageViewer({ gallery, productName }: Props) {
+  const { t } = useLocale()
+  // Focus moves to the close button, Tab stays in the viewer, focus returns to the main image.
+  const viewerRef = useDialogFocus<HTMLDivElement>(gallery.isZoomOpen)
   if (!gallery.isZoomOpen) return null
   return (
     <div
+      ref={viewerRef}
       className="product-fullscreen-viewer"
       onClick={gallery.closeZoom}
       role="dialog"
       aria-modal="true"
-      aria-label="Full screen image viewer"
+      aria-label={t('productDetail.viewer.dialog')}
     >
       <button
         type="button"
         className="fullscreen-viewer-close-btn"
         onClick={gallery.closeZoom}
-        aria-label="Close full screen view"
+        aria-label={t('productDetail.viewer.close')}
       >
         <X size={26} />
       </button>
@@ -87,7 +98,7 @@ export function ProductImageViewer({ gallery, productName }: Props) {
             e.stopPropagation()
             gallery.prev()
           }}
-          aria-label="Previous product image"
+          aria-label={t('productDetail.viewer.previous')}
         >
           <ChevronLeft size={30} />
         </button>
@@ -113,7 +124,7 @@ export function ProductImageViewer({ gallery, productName }: Props) {
             e.stopPropagation()
             gallery.next()
           }}
-          aria-label="Next product image"
+          aria-label={t('productDetail.viewer.next')}
         >
           <ChevronRight size={30} />
         </button>

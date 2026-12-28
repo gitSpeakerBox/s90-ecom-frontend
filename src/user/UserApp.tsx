@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { AppRoutes } from './routes/AppRoutes'
+import { AppRoutes, prefetchLikelyPages } from './routes/AppRoutes'
 import { LocaleProvider } from './context/LocaleContext'
 import { ToastProvider } from './context/ToastContext'
 import { AuthProvider } from './context/AuthContext'
@@ -11,9 +11,8 @@ import { CartDrawer } from './components/cart/CartDrawer'
 import { QuickAddModal } from './components/common/QuickAddModal'
 import { Toast } from './components/common/Toast'
 import { ScrollToTop } from './components/common/ScrollToTop'
-import { loadStorefrontCategories } from '../shared/services/categoryService'
-import { loadStorefrontBanners } from '../shared/services/bannerService'
-import { loadShippingSettings } from '../shared/services/shippingService'
+// No catalogue download at startup: each page asks the server only for the products it shows.
+import { StartupData } from './components/common/StartupData'
 import './App.css'
 
 /**
@@ -24,21 +23,26 @@ import './App.css'
  */
 export function UserApp() {
   useEffect(() => {
-    // No catalogue download here: each page asks the server only for the products it shows.
-    void loadStorefrontCategories().catch(() => {
-      // Without categories the menus stay empty; collection pages still query the API by slug.
-    })
-    void loadStorefrontBanners().catch(() => {
-      // Without banners the hero sliders and banner rows are simply not shown.
-    })
-    void loadShippingSettings().catch(() => {
-      // The cart and checkout still ask the server for the shipping charge of the delivery country.
-    })
+    // Once the page has loaded and the browser is idle: download Checkout and Login in the
+    // background, so they open without waiting (they are separate chunks, see AppRoutes).
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 2000))
+    const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout
+    let handle: number | undefined
+    const schedule = () => {
+      handle = idle(() => prefetchLikelyPages())
+    }
+    if (document.readyState === 'complete') schedule()
+    else window.addEventListener('load', schedule, { once: true })
+    return () => {
+      window.removeEventListener('load', schedule)
+      if (handle !== undefined) cancelIdle(handle)
+    }
   }, [])
 
   return (
     <LocaleProvider>
       <ToastProvider>
+        <StartupData />
         <AuthProvider>
           <SectionProvider>
             <CartProvider>

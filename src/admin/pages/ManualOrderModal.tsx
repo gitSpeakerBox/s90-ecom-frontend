@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Check, CircleAlert, Link2, LoaderCircle, Minus, PackageSearch, Plus, Search, Trash } from 'lucide-react'
+import { Check, CircleAlert, Link2, LoaderCircle, Minus, PackageSearch, Pencil, Plus, Search, Trash } from 'lucide-react'
 import type { Order } from '../../shared/types/order'
 import { Dialog } from '../components/Dialog'
 import { useAdminData } from '../context/AdminDataContext'
@@ -16,6 +16,7 @@ import {
   manualOrderTotals,
   manualShippingAvailable,
   newLine,
+  putLine,
   placeManualOrder,
   priceLine,
   regionsFor,
@@ -23,11 +24,20 @@ import {
   phoneHint,
   validateManualPhone,
   searchProducts,
+  searchTerm,
+  orderContact,
+  accountCanBeLinked,
+  RESULT_LIMIT,
+  MIN_SEARCH_LENGTH,
+  MAX_SEARCH_LENGTH,
   PRODUCT_TYPE_FILTERS,
   PRODUCT_TYPE_FILTER_LABEL,
   validateManualOrder,
+  automaticCurrency,
+  manualCurrencyOptions,
 } from '../services/manualOrderService'
 import type {
+  CustomerAccount,
   ManualOrderCustomer,
   ManualOrderErrors,
   ManualOrderLine,
@@ -37,7 +47,8 @@ import type {
 import { authenticOptionFor, selectableSizes, shortsOptionFor, stadiumOffered, trackOptionFor } from '../../shared/services/productOptions'
 import { money } from '../utils/format'
 import { ProductImage } from '../../shared/components/ProductImage/ProductImage'
-import type { ProductType } from '../../shared/types/product'
+import type { Product, ProductType } from '../../shared/types/product'
+import { ManualOrderAccount } from './ManualOrderAccount'
 import './ManualOrderModal.css'
 
 /** Product type shown on a product / order line (explicit per type). */
@@ -55,21 +66,33 @@ export function ManualOrderModal({ open, onClose, onCreated }: Props) {
   return <ManualOrderDialog onClose={onClose} onCreated={onCreated} />
 }
 
+/** Pause after the last keystroke before the server is asked. */
+const SEARCH_DELAY_MS = 300
+
 const EMPTY_CUSTOMER: ManualOrderCustomer = { name: '', email: '', country: '', region: '', phoneCountry: '', phone: '', city: '', address: '', postalCode: '' }
 
 function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
-  const { commit } = useAdminData()
+  const { commitOrders } = useAdminData()
   const formId = useId()
   const [customer, setCustomer] = useState<ManualOrderCustomer>(EMPTY_CUSTOMER)
   const [lines, setLines] = useState<ManualOrderLine[]>([])
   const [payment, setPayment] = useState<ManualPaymentMethod | ''>('')
   const [couponCode, setCouponCode] = useState('')
+  // '' = automatic. A chosen currency stays when the phone number changes.
+  const [currency, setCurrency] = useState('')
   const [query, setQuery] = useState('')
-  // Product type filter of the search (null: all types, as before).
+  // The product type is chosen first; the search only covers that type.
   const [typeFilter, setTypeFilter] = useState<ProductType | null>(null)
+  // The product being configured; `replaceKey` when an order line is being changed.
+  const [draft, setDraft] = useState<{ line: ManualOrderLine; replaceKey: string | null; error?: string } | null>(null)
+  // The last answer of the server, with the type and keyword it belongs to.
+  const [search, setSearch] = useState<{ key: string; items: Product[]; more: boolean; failed: boolean } | null>(null)
+  const [retry, setRetry] = useState(0)
   const [errors, setErrors] = useState<ManualOrderErrors>({})
   const [submitting, setSubmitting] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  // The account the Admin linked; it counts only while the typed email / phone still match it.
+  const [account, setAccount] = useState<CustomerAccount | null>(null)
   // Synchronous guard: extra clicks before React re-renders never start a second save.
   const inFlight = useRef(false)
 
@@ -77,8 +100,44 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
   // Before saving, totals carry no coupon discount: the server checks the code and calculates it.
   const totals = manualOrderTotals(lines, null, customer.country)
   const hasCouponCode = couponCode.trim().length > 0
-  const results = searchProducts(query, 8, typeFilter)
-  const showResults = Boolean(query.trim()) || typeFilter !== null
+  const contact = orderContact(customer)
+  const linked = account && accountCanBeLinked(account, contact) ? account : null
+  const term = searchTerm(query)
+  const searching = typeFilter !== null && term.length >= MIN_SEARCH_LENGTH
+  const searchKey = searching ? `${typeFilter}|${term}|${retry}` : ''
+  // Only the answer to exactly what is typed now is shown; anything older is not.
+  const found = searching && search?.key === searchKey ? search : null
+  const results = found?.items ?? []
+  const showResults = typeFilter !== null && !draft
+
+  useEffect(() => {
+    if (!searchKey || !typeFilter) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      searchProducts(term, typeFilter, controller.signal).then(
+        ({ items, more }) => {
+          if (!controller.signal.aborted) setSearch({ key: searchKey, items, more, failed: false })
+        },
+        () => {
+          if (!controller.signal.aborted) setSearch({ key: searchKey, items: [], more: false, failed: true })
+        },
+      )
+    }, SEARCH_DELAY_MS)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [searchKey, term, typeFilter])
+  const draftPriced = draft ? priceLine(draft.line) : null
+  const units = priced.reduce((sum, p) => sum + p.line.quantity, 0)
+  // Why the order cannot be placed yet (the button stays disabled until there is no reason).
+  const problems = validateManualOrder({ customer, lines, payment, couponCode, currency })
+  const blocker = draft
+    ? 'Add or cancel the product being configured.'
+    : ((['name', 'email', 'country', 'region', 'phone', 'city', 'address', 'postalCode', 'products'] as const).map((k) => problems[k]).find(Boolean) ??
+      Object.values(problems.lines ?? {})[0] ??
+      problems.payment ??
+      problems.couponCode)
   const typeName = typeFilter ? PRODUCT_TYPE_FILTER_LABEL[typeFilter] : ''
 
   const setField = <K extends keyof ManualOrderCustomer>(key: K, value: string) => {
@@ -100,18 +159,42 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
       phone: check && next.phone.trim() ? validateManualPhone(next.phoneCountry, next.phone) : undefined,
     }))
   }
-  const updateLine = (key: string, patch: Partial<ManualOrderLine>) => {
-    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
-    setErrors((e) => ({ ...e, lines: e.lines ? { ...e.lines, [key]: '' } : undefined }))
-  }
+  const clearLineError = (key: string) => setErrors((e) => ({ ...e, lines: e.lines ? { ...e.lines, [key]: '' } : undefined }))
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
-  const addProduct = (slug: string) => {
+  const configure = (slug: string) => {
     const product = findOrderableProduct(slug)
     if (!product) return
-    setLines((ls) => [...ls, newLine(product)])
-    setErrors((e) => ({ ...e, products: undefined }))
+    const sizes = selectableSizes(product)
+    setDraft({ line: { ...newLine(product), size: sizes.length === 1 ? sizes[0]! : '' }, replaceKey: null })
+  }
+  const edit = (line: ManualOrderLine) => setDraft({ line: { ...line }, replaceKey: line.key })
+  const changeDraft = (patch: Partial<ManualOrderLine>) => setDraft((d) => (d ? { ...d, line: { ...d.line, ...patch }, error: undefined } : d))
+  const commitDraft = () => {
+    if (!draft || !draftPriced) return
+    if (!draft.line.size || !selectableSizes(draftPriced.product).includes(draft.line.size)) {
+      setDraft({ ...draft, error: 'Choose a size.' })
+      return
+    }
+    const result = putLine(lines, draft.line, draft.replaceKey)
+    if (result.error) {
+      setDraft({ ...draft, error: result.error })
+      return
+    }
+    setLines(result.lines)
+    setErrors((e) => ({ ...e, products: undefined, lines: undefined }))
+    setDraft(null)
     setQuery('')
+  }
+  /** Plus / minus on a summary row (worked out from the latest state, so quick clicks all count). */
+  const stepQuantity = (key: string, delta: number) => {
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, quantity: Math.max(1, Math.min(MAX_QUANTITY, l.quantity + delta)) } : l)))
+    clearLineError(key)
+  }
+  const removeLine = (key: string) => {
+    setLines((ls) => ls.filter((l) => l.key !== key))
+    setDraft((d) => (d?.replaceKey === key ? null : d))
+    clearLineError(key)
   }
 
   const close = () => {
@@ -122,7 +205,7 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
     e.preventDefault()
     if (inFlight.current) return // no duplicate submissions
     setSaveError(null)
-    const input = { customer, lines, payment, couponCode }
+    const input = { customer, lines, payment, couponCode, currency, ...(linked ? { customerId: linked.id } : {}) }
     const errs = validateManualOrder(input)
     setErrors(errs)
     if (hasErrors(errs)) {
@@ -144,7 +227,7 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
     try {
       const order = await placeManualOrder(input)
       // Success is shown only now that the order is saved.
-      commit(() => {}, 'Manual order created successfully!')
+      commitOrders('Manual order created successfully!')
       onCreated(order)
     } catch (err) {
       // A refusal about one product or the coupon is also shown next to it.
@@ -184,13 +267,19 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
               <CircleAlert size={16} aria-hidden="true" /> {saveError}
             </p>
           )}
+          {blocker && !submitting && (
+            <p className="adm-mo-footer__hint" id={`${formId}-blocker`}>
+              {blocker}
+            </p>
+          )}
           <span className="adm-mo-footer__total">
-            Total <strong className="adm-num">{money(totals.finalTotal)}</strong>
+            <span className="adm-num">{units}</span> {units === 1 ? 'item' : 'items'} · {hasCouponCode ? 'Total before discount' : 'Total'}{' '}
+            <strong className="adm-num">{money(totals.finalTotal)}</strong>
           </span>
           <button type="button" className="adm-btn" onClick={close} disabled={submitting}>
             Cancel
           </button>
-          <button type="submit" form={formId} className="adm-btn adm-btn--primary adm-mo-place" disabled={submitting} aria-busy={submitting}>
+          <button type="submit" form={formId} className="adm-btn adm-btn--primary adm-mo-place" disabled={submitting || Boolean(blocker)} aria-busy={submitting} aria-describedby={blocker ? `${formId}-blocker` : undefined}>
             {submitting ? (
               <>
                 <LoaderCircle size={16} className="adm-mo-spin" aria-hidden="true" /> Placing order…
@@ -283,6 +372,15 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
               </div>
               {errors.phone ? err('phone') : customer.phoneCountry ? <span className="adm-hint">{phoneHint(customer.phoneCountry)}</span> : null}
             </div>
+            <ManualOrderAccount
+              contact={contact}
+              linked={linked}
+              onLink={(chosen) => {
+                setAccount(chosen)
+                if (chosen.email) setField('email', chosen.email)
+              }}
+              onUnlink={() => setAccount(null)}
+            />
             <label className="adm-field">
               <span className="adm-label">City {req}</span>
               <input className="adm-input" name="city" value={customer.city} autoComplete="off" onChange={(e) => setField('city', e.target.value)} {...aria('city')} />
@@ -310,9 +408,16 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
                 name="productType"
                 value={typeFilter ?? ''}
                 aria-label="Product type"
-                onChange={(e) => setTypeFilter((e.target.value || null) as ProductType | null)}
+                onChange={(e) => {
+                  setTypeFilter((e.target.value || null) as ProductType | null)
+                  setQuery('')
+                  setSearch(null)
+                  setDraft(null)
+                }}
               >
-                <option value="">All types</option>
+                <option value="" disabled>
+                  Select product type
+                </option>
                 {PRODUCT_TYPE_FILTERS.map((t) => (
                   <option key={t} value={t}>
                     {PRODUCT_TYPE_FILTER_LABEL[t]}
@@ -326,74 +431,144 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
                   name="productSearch"
                   type="search"
                   value={query}
-                  placeholder={typeFilter ? `Search ${typeName.toLowerCase()} by name…` : 'Search products by name…'}
-                  aria-label={typeFilter ? `Search ${typeName} by name` : 'Search products by name'}
+                  disabled={!typeFilter}
+                  placeholder={typeFilter ? 'Search products by name, team or brand...' : 'Choose a product type first'}
+                  aria-label={typeFilter ? `Search ${typeName}` : 'Search products'}
                   aria-describedby={errors.products ? 'mo-products-error' : undefined}
                   autoComplete="off"
-                  onChange={(e) => setQuery(e.target.value)}
+                  maxLength={MAX_SEARCH_LENGTH}
+                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    if (searchTerm(e.target.value).length < MIN_SEARCH_LENGTH) setSearch(null)
+                    setDraft(null)
+                  }}
                 />
               </span>
             </div>
             {showResults && (
-              <ul className="adm-mo-results" aria-label={typeFilter ? `Matching ${typeName.toLowerCase()}` : 'Matching products'}>
-                {results.length === 0 && (
+              <ul className="adm-mo-results" aria-label={`Matching ${typeName.toLowerCase()}`} aria-live="polite" aria-busy={(searching && !found) || undefined}>
+                {!searching ? (
                   <li className="adm-mo-results__empty">
-                    <PackageSearch size={16} aria-hidden="true" />{' '}
-                    {query.trim()
-                      ? `No ${typeFilter ? typeName.toLowerCase() : 'products'} match “${query.trim()}”.`
-                      : `No ${typeName.toLowerCase()} available to order.`}
+                    <Search size={16} aria-hidden="true" /> {term ? `Type at least ${MIN_SEARCH_LENGTH} characters to search.` : 'Search for a product to see results.'}
                   </li>
-                )}
+                ) : !found ? (
+                  <li className="adm-mo-results__empty">
+                    <LoaderCircle size={16} className="adm-mo-spin" aria-hidden="true" /> Searching…
+                  </li>
+                ) : found.failed ? (
+                  <li className="adm-mo-results__empty" role="alert">
+                    <CircleAlert size={16} aria-hidden="true" /> The search failed.
+                    <button type="button" className="adm-btn adm-btn--sm" onClick={() => setRetry((n) => n + 1)}>
+                      Try again
+                    </button>
+                  </li>
+                ) : results.length === 0 ? (
+                  <li className="adm-mo-results__empty">
+                    <PackageSearch size={16} aria-hidden="true" /> No matching products found. Try another keyword.
+                  </li>
+                ) : null}
                 {results.map((p) => (
                   <li key={p.slug}>
-                    <button type="button" className="adm-mo-result" onClick={() => addProduct(p.slug)}>
-                      <ProductImage src={p.images[0]} alt="" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
+                    <button type="button" className="adm-mo-result" onClick={() => configure(p.slug)}>
+                      <ProductImage src={p.images[0]} requestWidth={120} alt="" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
                       <span className="adm-mo-result__name">
-                        {p.name}
-                        <span className="adm-cell-secondary">
-                          {LINE_TYPE_LABEL[p.productType]} · {p.brandOrTeam}
-                        </span>
+                        <span dir="auto">{p.name}</span>
+                        <span className="adm-cell-secondary">{[LINE_TYPE_LABEL[p.productType], p.category, p.brandOrTeam].filter(Boolean).join(' · ')}</span>
                       </span>
                       <span className="adm-num adm-mo-result__price">{money(p.price)}</span>
                       <span className="adm-mo-result__add" aria-hidden="true">
-                        <Plus size={14} /> Add
+                        Select
                       </span>
                     </button>
                   </li>
                 ))}
+                {found?.more && <li className="adm-mo-results__empty">Showing the first {RESULT_LIMIT} matches. Type more to narrow the list.</li>}
               </ul>
+            )}
+            {draft && draftPriced && (
+              <ConfigPanel
+                priced={draftPriced}
+                editing={draft.replaceKey !== null}
+                error={draft.error}
+                onChange={changeDraft}
+                onConfirm={commitDraft}
+                onCancel={() => setDraft(null)}
+                toggle={toggle}
+              />
             )}
           </div>
           {err('products')}
+        </fieldset>
 
-          {lines.length > 0 && (
-            <ul className="adm-mo-lines" aria-label="Selected products">
-              {lines.map((line) => {
-                const p = priceLine(line)
-                const remove = () => setLines((ls) => ls.filter((l) => l.key !== line.key))
-                return p ? (
-                  <LineEditor
-                    key={line.key}
-                    priced={p}
-                    error={errors.lines?.[line.key]}
-                    onChange={(patch) => updateLine(line.key, patch)}
-                    onRemove={remove}
-                    toggle={toggle}
-                  />
-                ) : (
-                  // The product was blocked / removed after it was added.
-                  <li key={line.key} className="adm-mo-line adm-mo-line--gone" data-line={line.key}>
-                    <span className="adm-field-error" role="alert">
-                      A selected product is no longer available. Remove it to continue.
-                    </span>
-                    <button type="button" className="adm-btn adm-btn--sm" onClick={remove}>
-                      <Trash size={14} aria-hidden="true" /> Remove
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+        <fieldset className="adm-mo-section" disabled={submitting}>
+          <legend className="adm-dialog-section__title">Order summary</legend>
+          {lines.length === 0 ? (
+            <p className="adm-muted adm-mo-summary-empty">No products selected yet.</p>
+          ) : (
+            <>
+              <div className="adm-mo-row adm-mo-row--head" aria-hidden="true">
+                <span className="adm-mo-row__product">Product</span>
+                <span className="adm-mo-row__qty">Quantity</span>
+                <span className="adm-mo-row__unit">Unit price</span>
+                <span className="adm-mo-row__total">Total</span>
+              </div>
+              <ul className="adm-mo-rows" aria-label="Selected products">
+                {lines.map((line) => {
+                  const p = priceLine(line)
+                  return p ? (
+                    <SummaryRow
+                      key={line.key}
+                      priced={p}
+                      editing={draft?.replaceKey === line.key}
+                      error={errors.lines?.[line.key] || problems.lines?.[line.key]}
+                      onStep={(delta) => stepQuantity(line.key, delta)}
+                      onEdit={() => edit(line)}
+                      onRemove={() => removeLine(line.key)}
+                    />
+                  ) : (
+                    // The product was blocked / removed after it was added.
+                    <li key={line.key} className="adm-mo-row adm-mo-row--gone" data-line={line.key}>
+                      <span className="adm-field-error" role="alert">
+                        A selected product is no longer available. Remove it to continue.
+                      </span>
+                      <button type="button" className="adm-btn adm-btn--sm" onClick={() => removeLine(line.key)}>
+                        <Trash size={14} aria-hidden="true" /> Remove
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
           )}
+          <div className="adm-order-totals adm-num adm-mo-totals">
+            <div>
+              <span>Subtotal</span>
+              <span>{money(totals.subtotal)}</span>
+            </div>
+            <div>
+              <span>Shipping</span>
+              <span>
+                {priced.length === 0
+                  ? money(0)
+                  : customer.country && !manualShippingAvailable(customer.country)
+                    ? 'Not available for this country'
+                    : totals.isFreeShipping
+                      ? `Free (${money(0)})`
+                      : money(totals.shippingCost)}
+              </span>
+            </div>
+            {hasCouponCode && (
+              <div>
+                <span>Discount ({couponCode.trim().toUpperCase()})</span>
+                <span className="adm-muted">Calculated on save</span>
+              </div>
+            )}
+            <div className="is-total">
+              <span>{hasCouponCode ? 'Total before discount' : 'Total'}</span>
+              <span>{money(totals.finalTotal)}</span>
+            </div>
+          </div>
         </fieldset>
 
         <fieldset className="adm-mo-section" disabled={submitting}>
@@ -428,6 +603,25 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
                 ) : null)}
             </label>
             <label className="adm-field">
+              <span className="adm-label">Customer currency</span>
+              <select className="adm-select" name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                <option value="">Automatic ({automaticCurrency(customer.phoneCountry) ?? 'delivery country'})</option>
+                {currency && !manualCurrencyOptions(customer.phoneCountry).includes(currency) && (
+                  <option value={currency} disabled>
+                    {currency} (not available for this phone number — choose another)
+                  </option>
+                )}
+                {manualCurrencyOptions(customer.phoneCountry).map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+              <span className="adm-hint">
+                The customer is quoted in this currency at today's configured rate, saved with the order. Amounts in this form are in QAR.
+              </span>
+            </label>
+            <label className="adm-field">
               <span className="adm-label">Coupon Code</span>
               <input
                 className="adm-input"
@@ -447,69 +641,13 @@ function ManualOrderDialog({ onClose, onCreated }: Omit<Props, 'open'>) {
           </div>
         </fieldset>
 
-        <section className="adm-mo-section" aria-label="Order summary">
-          <h3 className="adm-dialog-section__title">Order summary</h3>
-          {priced.length === 0 ? (
-            <p className="adm-muted adm-mo-summary-empty">No products selected yet.</p>
-          ) : (
-            <ul className="adm-mo-summary">
-              {priced.map((p) => (
-                <li key={p.line.key} className="adm-mo-summary__item">
-                  <div className="adm-mo-summary__name">{p.product.name}</div>
-                  <dl className="adm-mo-summary__opts">
-                    {summaryOptions(p).map(([label, value]) => (
-                      <div key={label}>
-                        <dt>{label}:</dt>
-                        <dd className={value ? undefined : 'adm-muted'}>{value || 'Not selected yet'}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <div className="adm-mo-summary__price adm-num">
-                    <span className="adm-mo-summary__qty">
-                      Qty {p.line.quantity} × {money(p.unitPrice)}
-                    </span>
-                    <span className="adm-mo-summary__line-total">{money(p.lineTotal)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="adm-order-totals adm-num adm-mo-totals">
-            <div>
-              <span>Subtotal</span>
-              <span>{money(totals.subtotal)}</span>
-            </div>
-            <div>
-              <span>Shipping</span>
-              <span>
-                {priced.length === 0
-                  ? money(0)
-                  : customer.country && !manualShippingAvailable(customer.country)
-                    ? 'Not available for this country'
-                    : totals.isFreeShipping
-                      ? `Free (${money(0)})`
-                      : money(totals.shippingCost)}
-              </span>
-            </div>
-            {hasCouponCode && (
-              <div>
-                <span>Discount ({couponCode.trim().toUpperCase()})</span>
-                <span className="adm-muted">Calculated on save</span>
-              </div>
-            )}
-            <div className="is-total">
-              <span>{hasCouponCode ? 'Total before discount' : 'Total'}</span>
-              <span>{money(totals.finalTotal)}</span>
-            </div>
-          </div>
-        </section>
       </form>
     </Dialog>
   )
 }
 
 /**
- * Order summary rows for one product, one option per line, in this order:
+ * Options of one order line, one option per line, in this order:
  * Size, Jersey Version, Badges, Sponsor, Matching Shorts, Matching Track.
  * Only options the admin selected are listed (the version only when the
  * jersey offers versions); Size is always listed because it is required.
@@ -542,17 +680,22 @@ function ChoiceCard({ selected, title, price, onClick, label }: { selected: bool
   )
 }
 
-function LineEditor({
+/** Size, quantity and options of the product being added or changed. */
+function ConfigPanel({
   priced,
+  editing,
   error,
   onChange,
-  onRemove,
+  onConfirm,
+  onCancel,
   toggle,
 }: {
   priced: PricedLine
+  editing: boolean
   error?: string
   onChange: (patch: Partial<ManualOrderLine>) => void
-  onRemove: () => void
+  onConfirm: () => void
+  onCancel: () => void
   toggle: (list: string[], id: string) => string[]
 }) {
   const { line, product, isJersey } = priced
@@ -564,21 +707,20 @@ function LineEditor({
   const version = authentic && (line.version === 'authentic' || !stadium) ? 'authentic' : 'stadium'
   const options = isJersey ? jerseyBadgeOptions(product) : null
   const setQty = (q: number) => onChange({ quantity: Math.max(1, Math.min(MAX_QUANTITY, Math.round(q) || 1)) })
-  const errorId = `mo-line-${line.key}-error`
+  const errorId = 'mo-config-error'
 
   return (
-    <li className="adm-mo-line" data-line={line.key} aria-label={product.name}>
+    <div className="adm-mo-line adm-mo-config" role="group" aria-label={`Configure ${product.name}`}>
       <div className="adm-mo-line__head">
-        <ProductImage src={product.images[0]} alt="" className="adm-thumb" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
+        <ProductImage src={product.images[0]} requestWidth={120} alt="" className="adm-thumb" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
         <div className="adm-mo-line__name">
-          <div className="adm-cell-primary">{product.name}</div>
+          <div className="adm-cell-primary" dir="auto">
+            {product.name}
+          </div>
           <div className="adm-cell-secondary">
             {LINE_TYPE_LABEL[product.productType]} · {money(product.price)}
           </div>
         </div>
-        <button type="button" className="adm-icon-btn adm-btn--danger" onClick={onRemove} aria-label={`Remove ${product.name}`} title="Remove">
-          <Trash size={16} />
-        </button>
       </div>
 
       <div className="adm-mo-line__controls">
@@ -697,7 +839,7 @@ function LineEditor({
         </div>
       )}
 
-      {/* Line total: bottom-right of the card, updated on every change. */}
+      {/* Price of this item as configured, updated on every change. */}
       <div className="adm-mo-line__total" aria-live="polite">
         {priced.unitPrice !== product.price || line.quantity > 1 ? (
           <span className="adm-cell-secondary adm-num">
@@ -705,10 +847,78 @@ function LineEditor({
           </span>
         ) : null}
         <span className="adm-mo-line__total-label">Line total</span>
-        <strong className="adm-num" data-testid="line-total">
+        <strong className="adm-num" data-testid="config-total">
           {money(priced.lineTotal)}
         </strong>
       </div>
+      <div className="adm-mo-config__actions">
+        <button type="button" className="adm-btn" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="adm-btn adm-btn--primary adm-mo-add" onClick={onConfirm}>
+          {editing ? 'Update item' : 'Add to order'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** One compact line of the order summary. */
+function SummaryRow({
+  priced,
+  editing,
+  error,
+  onStep,
+  onEdit,
+  onRemove,
+}: {
+  priced: PricedLine
+  editing: boolean
+  error?: string
+  onStep: (delta: number) => void
+  onEdit: () => void
+  onRemove: () => void
+}) {
+  const { line, product } = priced
+  return (
+    <li className={`adm-mo-row${editing ? ' is-editing' : ''}`} data-line={line.key} aria-label={product.name}>
+      <ProductImage src={product.images[0]} requestWidth={120} alt="" className="adm-thumb adm-mo-row__thumb" placeholderClassName="adm-thumb adm-thumb--placeholder adm-mo-row__thumb" iconSize={16} />
+      <div className="adm-mo-row__info">
+        <div className="adm-mo-row__name" dir="auto">
+          {product.name}
+        </div>
+        <div className="adm-mo-row__opts">
+          {summaryOptions(priced).map(([label, value]) => (
+            <span key={label}>
+              {label}: <b>{value || 'Not selected'}</b>
+            </span>
+          ))}
+        </div>
+        <button type="button" className="adm-mo-row__edit" onClick={onEdit} aria-label={`Edit options of ${product.name}`}>
+          <Pencil size={12} aria-hidden="true" /> Edit options
+        </button>
+        {error && (
+          <span className="adm-field-error" role="alert">
+            {error}
+          </span>
+        )}
+      </div>
+      <div className="adm-mo-qty adm-mo-row__qty">
+        <button type="button" className="adm-icon-btn" onClick={() => onStep(-1)} disabled={line.quantity <= 1} aria-label={`Decrease quantity of ${product.name}`}>
+          <Minus size={14} />
+        </button>
+        <output className="adm-mo-row__count adm-num" aria-live="polite">
+          {line.quantity}
+        </output>
+        <button type="button" className="adm-icon-btn" onClick={() => onStep(1)} disabled={line.quantity >= MAX_QUANTITY} aria-label={`Increase quantity of ${product.name}`}>
+          <Plus size={14} />
+        </button>
+      </div>
+      <span className="adm-mo-row__unit adm-num">{money(priced.unitPrice)}</span>
+      <strong className="adm-mo-row__total adm-num">{money(priced.lineTotal)}</strong>
+      <button type="button" className="adm-icon-btn adm-btn--danger adm-mo-row__remove" onClick={onRemove} aria-label={`Remove ${product.name}`} title="Remove">
+        <Trash size={15} />
+      </button>
     </li>
   )
 }

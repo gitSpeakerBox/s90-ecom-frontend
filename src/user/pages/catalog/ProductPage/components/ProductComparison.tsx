@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useLocale } from '../../../../context/LocaleContext'
 import { ProductImage } from '../../../../../shared/components/ProductImage/ProductImage'
 import type { ProductPageController } from '../useProductPage'
+import { useDialogFocus } from '../../../../hooks/useDialogFocus'
 
 type Comparison = ProductPageController['comparison']
 
@@ -48,12 +49,17 @@ function ComparisonColumn({ comparison, src, label, summary, className }: Column
 /** Stadium vs Authentic comparison dialog and its enlarged photo. */
 export function ProductComparison({ comparison }: { comparison: Comparison }) {
   const { t } = useLocale()
+  // Focus in on open, Tab kept inside, focus back to the opener on close. The
+  // comparison's trap pauses while its image zoom (opened on top of it) is shown.
+  const comparisonRef = useDialogFocus<HTMLDivElement>(comparison.isOpen, { trap: !comparison.zoomImage })
+  const zoomRef = useDialogFocus<HTMLDivElement>(Boolean(comparison.zoomImage))
   return (
     <>
       {/* ================= MODAL: STADIUM VS AUTHENTIC COMPARISON ================= */}
       {comparison.isOpen && (
         <div className="zoom-modal-backdrop" onClick={comparison.close}>
           <div
+            ref={comparisonRef}
             className="comparison-modal-content"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
@@ -65,7 +71,7 @@ export function ProductComparison({ comparison }: { comparison: Comparison }) {
                 type="button"
                 className="comparison-modal-close-btn"
                 onClick={comparison.close}
-                aria-label="Close comparison"
+                aria-label={t('productDetail.comparison.close')}
               >
                 <X size={18} />
               </button>
@@ -101,12 +107,19 @@ export function ProductComparison({ comparison }: { comparison: Comparison }) {
       {/* ================= MODAL: COMPARISON IMAGE LIGHTBOX ZOOM ================= */}
       {comparison.zoomImage && (
         <div className="zoom-modal-backdrop" onClick={comparison.closeZoom}>
-          <div className="zoom-modal-content" onClick={(e) => e.stopPropagation()}>
+          <div
+            ref={zoomRef}
+            className="zoom-modal-content"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('productDetail.comparison.title')}
+          >
             <button
               type="button"
               className="zoom-close-btn"
               onClick={comparison.closeZoom}
-              aria-label="Close comparison zoom"
+              aria-label={t('productDetail.comparison.closeZoom')}
             >
               <X size={24} />
             </button>

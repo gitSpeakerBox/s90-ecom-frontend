@@ -257,3 +257,26 @@
     transition: none;
   }
 }
+
+/* My Rewards: progress or "reward available" at the end of its link. */
+/* Tighter, so the label and its badge stay on one line. */
+.profile-sidebar__link:has(.profile-sidebar__reward) {
+  gap: 8px;
+}
+
+.profile-sidebar__reward {
+  margin-inline-start: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background-color: #ececec;
+  color: #333333;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.profile-sidebar__reward.is-available {
+  background-color: #f6e7b8;
+  color: #5c4408;
+}

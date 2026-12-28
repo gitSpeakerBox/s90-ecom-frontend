@@ -125,3 +125,24 @@
   .paylink-card { padding: 18px; }
   .paylink-title { font-size: 22px; }
 }
+
+/* Online payment buttons (payment link and payment return pages). */
+.paylink-btn {
+  display: block;
+  width: 100%;
+  padding: 13px 18px;
+  border: 1px solid #111111;
+  border-radius: 8px;
+  background: #111111;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.paylink-btn--secondary { background: #ffffff; color: #111111; }
+.paylink-btn:disabled { opacity: 0.6; cursor: default; }

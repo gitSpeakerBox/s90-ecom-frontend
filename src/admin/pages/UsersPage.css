@@ -20,6 +20,17 @@
   min-width: 190px;
 }
 
+.adm-users-role {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-users-rolenote {
+  margin: 12px 0;
+}
+
 /* Keep addresses on one line in the table; in cards they may wrap. */
 .adm-users-email {
   white-space: nowrap;

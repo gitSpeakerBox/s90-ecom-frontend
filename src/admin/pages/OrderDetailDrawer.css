@@ -106,3 +106,22 @@
   background: var(--adm-surface-2);
   box-shadow: inset 0 0 0 1px var(--adm-border-strong);
 }
+
+/* Admin-only payment actions (release, resolve review). */
+.adm-pay-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 12px;
+}
+
+.adm-pay-actions .adm-field {
+  justify-self: stretch;
+}
+
+.adm-pay-actions__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}

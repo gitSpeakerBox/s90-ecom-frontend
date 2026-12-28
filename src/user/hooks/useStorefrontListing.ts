@@ -11,6 +11,7 @@ import {
   type ProductFacets,
   type ProductFilterOptions,
 } from '../services/productService'
+import { parsePriceFilter } from '../components/products/filterConfig'
 
 const FILTER_KEYS = ['team', 'brand', 'season', 'type', 'size', 'color', 'price'] as const
 const EMPTY_FILTER_STATE: ProductFilterOptions = {
@@ -25,6 +26,8 @@ const EMPTY_FILTER_STATE: ProductFilterOptions = {
 
 interface ListingFetchState {
   requestKey: string
+  /** Product type and category of the result: earlier products are only kept within the same listing. */
+  scope: string
   status: 'loaded' | 'error'
   result: PaginatedResult<Product>
   errorMessage: string | null
@@ -125,33 +128,6 @@ function toFilterArray(value: string | string[] | number | undefined): string[] 
   return items.length > 0 ? items : undefined
 }
 
-function parsePriceRange(price: string | undefined): { minPrice?: number; maxPrice?: number } {
-  if (!price || price === 'all') return {}
-  if (price === 'under-150') return { maxPrice: 149.99 }
-  if (price === 'over-200') return { minPrice: 200.01 }
-
-  const underMatch = /^under-(\d+(?:\.\d+)?)$/.exec(price)
-  if (underMatch) {
-    return { maxPrice: Number(underMatch[1]) }
-  }
-
-  const overMatch = /^over-(\d+(?:\.\d+)?)$/.exec(price)
-  if (overMatch) {
-    return { minPrice: Number(overMatch[1]) }
-  }
-
-  const rangeMatch = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(price)
-  if (rangeMatch) {
-    const min = Number(rangeMatch[1])
-    const max = Number(rangeMatch[2])
-    if (Number.isFinite(min) && Number.isFinite(max) && min <= max) {
-      return { minPrice: min, maxPrice: max }
-    }
-  }
-
-  return {}
-}
-
 export function useStorefrontListing({
   productType,
   fixedCategory,
@@ -172,7 +148,7 @@ export function useStorefrontListing({
   const currentPage = useMemo(() => parsePageFromParams(searchParams), [searchParams])
 
   const querySpec = useMemo(() => {
-    const priceRange = parsePriceRange(filterState.price)
+    const priceRange = parsePriceFilter(filterState.price)
     return {
       type: productType,
       category: fixedCategory && fixedCategory !== 'all' ? fixedCategory : undefined,
@@ -180,8 +156,10 @@ export function useStorefrontListing({
       brands: toFilterArray(filterState.brand),
       sizes: toFilterArray(filterState.size),
       colors: toFilterArray(filterState.color),
-      minPrice: priceRange.minPrice,
-      maxPrice: priceRange.maxPrice,
+      seasons: toFilterArray(filterState.season),
+      styles: toFilterArray(filterState.type),
+      minPrice: priceRange.min,
+      maxPrice: priceRange.max,
       sort,
       page: currentPage,
       limit,
@@ -193,6 +171,8 @@ export function useStorefrontListing({
     filterState.brand,
     filterState.size,
     filterState.color,
+    filterState.season,
+    filterState.type,
     filterState.price,
     sort,
     currentPage,
@@ -203,6 +183,8 @@ export function useStorefrontListing({
     () => `${JSON.stringify(querySpec)}:${retryNonce}`,
     [querySpec, retryNonce]
   )
+
+  const scope = `${querySpec.type ?? ''}|${querySpec.category ?? ''}`
 
   useEffect(() => {
     if (!enabled) return
@@ -217,6 +199,7 @@ export function useStorefrontListing({
         if (controller.signal.aborted) return
         setFetchState({
           requestKey,
+          scope,
           status: 'loaded',
           result,
           errorMessage: null,
@@ -226,24 +209,23 @@ export function useStorefrontListing({
         if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
           return
         }
-        setFetchState({
+        // A failed request keeps the products already shown for this listing.
+        setFetchState((previous) => ({
           requestKey,
+          scope,
           status: 'error',
-          result: {
-            items: [],
-            total: 0,
-            totalPages: 1,
-            page: querySpec.page,
-            limit: querySpec.limit,
-          },
+          result:
+            previous && previous.scope === scope
+              ? previous.result
+              : { items: [], total: 0, totalPages: 1, page: querySpec.page, limit: querySpec.limit },
           errorMessage: errorMessage(err),
-        })
+        }))
       })
 
     return () => {
       controller.abort()
     }
-  }, [enabled, querySpec, requestKey])
+  }, [enabled, querySpec, requestKey, scope])
 
   const isCurrentReady = fetchState !== null && fetchState.requestKey === requestKey
   const isLoading = enabled && !isCurrentReady
@@ -274,14 +256,10 @@ export function useStorefrontListing({
     if (isCurrentReady && fetchState.status === 'loaded') {
       return fetchState.result
     }
-    return {
-      items: [],
-      total: fetchState?.result.total ?? 0,
-      totalPages: fetchState?.result.totalPages ?? 1,
-      page: currentPage,
-      limit,
-    }
-  }, [isCurrentReady, fetchState, currentPage, limit])
+    // While the next page or filter loads, the previous products stay on screen.
+    if (fetchState && fetchState.scope === scope) return { ...fetchState.result, page: currentPage }
+    return { items: [], total: 0, totalPages: 1, page: currentPage, limit }
+  }, [isCurrentReady, fetchState, scope, currentPage, limit])
 
   const filterOptionProducts = useMemo(() => {
     void catalogVersion
@@ -360,6 +338,21 @@ export function useStorefrontListing({
       return buildListingSearchParams(prevParams, EMPTY_FILTER_STATE, currentSort, 1, defaultSort)
     })
   }, [defaultSort, setSearchParams])
+
+  // A page number past the end (old link, or products removed) goes to the last page.
+  const lastPage = isPageShown && fetchState.result.total > 0 ? fetchState.result.totalPages : null
+  useEffect(() => {
+    if (lastPage === null || currentPage <= lastPage) return
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        if (lastPage > 1) next.set('page', String(lastPage))
+        else next.delete('page')
+        return next
+      },
+      { replace: true }
+    )
+  }, [lastPage, currentPage, setSearchParams])
 
   const retry = useCallback(() => {
     setRetryNonce((n) => n + 1)

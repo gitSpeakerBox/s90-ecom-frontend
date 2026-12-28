@@ -20,18 +20,6 @@ export const heroTitleKey = (slide: LandingHeroSlideItem): string =>
   (slide.customTitle ? slide.titleKey : '') ||
   (slide.categorySlug && ALL_COLLECTION_CONFIGS.find((c) => c.slug === slide.categorySlug)?.titleKey) || slide.titleKey
 
-export const getLandingHeroSlides = (): LandingHeroSlideItem[] => {
-  return landingHeroSlides
-}
-
-export const getLandingShoesHeroSlides = (): LandingHeroSlideItem[] => {
-  return landingShoesHeroSlides
-}
-
-export const getLandingClothesHeroSlides = (): LandingHeroSlideItem[] => {
-  return landingClothesHeroSlides
-}
-
 /**
  * The ONE Home page slider: Jerseys, Shoes and Clothes slides together, in
  * section order (Jerseys → Shoes → Clothes), each section's slides in their

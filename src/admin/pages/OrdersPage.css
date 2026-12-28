@@ -99,3 +99,26 @@
 
 /* Narrow boxes (small laptops with the sidebar, tablets, phones): each order is a card,
    built by DataTable (cardBelow on the Orders page; roles on the columns). */
+
+/* Payments that need a person's attention. */
+.adm-attention__title {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.adm-attention {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.adm-attention li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}

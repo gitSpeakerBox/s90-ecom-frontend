@@ -2,7 +2,7 @@
  * Currency conversion service for S90 Ecommerce.
  *
  * Provides pure, deterministic currency conversion functions between
- * base product catalog currency (QAR) and target display/settlement currencies.
+ * base product catalog currency (QAR) and target display currencies.
  */
 
 import {
@@ -51,7 +51,20 @@ export function currencyDecimals(code: string): number {
 }
 
 /**
+ * True when both currencies have a known rate (or are the same), so an
+ * amount can really be converted between them.
+ */
+export function canConvertCurrency(targetCurrency: string, baseCurrency: string = BASE_CURRENCY): boolean {
+  if (String(targetCurrency).toUpperCase() === String(baseCurrency).toUpperCase()) return true
+  const target = currencyInfo(targetCurrency)
+  const base = currencyInfo(baseCurrency)
+  return !!target && !!base && target.rateFromBase > 0 && base.rateFromBase > 0
+}
+
+/**
  * Returns the exchange rate from base currency (QAR) to the target currency.
+ * When either currency has no known rate this is DEFAULT_FALLBACK_RATE (1):
+ * check canConvertCurrency() before showing the result under the target currency.
  */
 export function getExchangeRate(
   targetCurrency: string,

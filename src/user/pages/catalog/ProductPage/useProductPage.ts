@@ -83,7 +83,7 @@ function useRelatedProducts(rawProduct: Product | undefined): Product[] {
     const controller = new AbortController()
     const key = relatedKeyFor(rawProduct)
 
-    fetchRelatedStorefrontProducts(rawProduct.productType, rawProduct.slug, controller.signal, 6)
+    fetchRelatedStorefrontProducts(rawProduct.productType, rawProduct.slug, controller.signal, 6, rawProduct.categorySlug)
       .then((items) => {
         if (controller.signal.aborted) return
         setRelatedState({ productKey: key, items })

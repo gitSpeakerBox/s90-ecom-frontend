@@ -80,6 +80,14 @@ export interface SubmittedOrder {
   /** Total as the order summary showed it in the customer's currency. */
   displayTotal?: string
   currency: string
+  /** Payment status the server saved the order with. */
+  paymentStatus: 'pending'
+  /** Online payment is available for this order. */
+  online: boolean
+  /** The browser is leaving for the payment page. */
+  redirecting?: boolean
+  /** Translation key: why the payment page could not be opened (the order is saved). */
+  paymentError?: 'payment.startFailed' | 'payment.couponUnavailable'
   contactEmail: string
   contactPhone: string
   recipientName: string

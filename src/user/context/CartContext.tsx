@@ -18,6 +18,8 @@ import { ensureStorefrontProducts, fetchStorefrontProductBySlug, findProductBySl
 import { quoteCartLines, type CartSelection } from '../services/cartPricingService'
 import { useToast } from './ToastContext'
 import { useAuth } from './AuthContext'
+import { useProductRefreshSignal } from '../hooks/useProductRefreshSignal'
+import { useLocation } from 'react-router-dom'
 import {
   addCartLine,
   clearServerCart,
@@ -80,6 +82,7 @@ export interface CartContextType {
   isCartBumped: boolean
   // Quick Add Modal state
   quickAddProduct: Product | null
+  quickAddLoadingSlug: string | null
   isQuickAddOpen: boolean
   quickAddTriggerElement: HTMLElement | null
   openQuickAdd: (product: Product, triggerElement?: HTMLElement | null) => void
@@ -366,6 +369,10 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
   // Quick Add Modal
   const [quickAddProduct, setQuickAddProduct] = useState<Product | null>(null)
+  /** Product whose options are being loaded for Quick Add. */
+  const [quickAddLoading, setQuickAddLoading] = useState<{ slug: string; pathname: string } | null>(null)
+  const quickAddRequest = useRef<{ slug: string } | null>(null)
+  const { pathname } = useLocation()
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false)
   const [quickAddTriggerElement, setQuickAddTriggerElement] =
     useState<HTMLElement | null>(null)
@@ -446,6 +453,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const openQuickAdd = useCallback(
     (product: Product, triggerElement?: HTMLElement | null) => {
       const open = (full: Product) => {
+        quickAddRequest.current = null
+        setQuickAddLoading(null)
         setQuickAddProduct(full)
         setQuickAddTriggerElement(triggerElement ?? null)
         setIsQuickAddOpen(true)
@@ -460,11 +469,27 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         open(loaded)
         return
       }
+      if (quickAddRequest.current?.slug === product.slug) return
+      // Only the latest request may open the dialog.
+      const request = { slug: product.slug }
+      quickAddRequest.current = request
+      setQuickAddLoading({ slug: product.slug, pathname })
+      // Without the full product its options cannot be chosen, so the dialog does not open.
+      const fail = (key: string) => {
+        if (quickAddRequest.current !== request) return
+        quickAddRequest.current = null
+        setQuickAddLoading(null)
+        showGlobalToast(key, { type: 'error' })
+      }
       fetchStorefrontProductBySlug(product.slug)
-        .then((full) => open(full ?? product))
-        .catch(() => open(product))
+        .then((full) => {
+          if (quickAddRequest.current !== request) return
+          if (full) open(full)
+          else fail('toast.quickAddUnavailable')
+        })
+        .catch(() => fail('toast.quickAddFailed'))
     },
-    []
+    [showGlobalToast, pathname]
   )
 
   const closeQuickAdd = useCallback(() => {
@@ -555,9 +580,15 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   // The products of the cart lines (names in both languages, type, images) are
   // loaded by slug when they are not known yet; nothing else is downloaded.
   const cartSlugsKey = [...new Set(items.map((item) => item.productSlug))].sort().join('\n')
+  const refreshSignal = useProductRefreshSignal()
   useEffect(() => {
     if (cartSlugsKey) void ensureStorefrontProducts(cartSlugsKey.split('\n'))
-  }, [cartSlugsKey])
+  }, [cartSlugsKey, refreshSignal])
+
+  // Leaving the page drops a Quick Add that is still loading.
+  useEffect(() => {
+    quickAddRequest.current = null
+  }, [pathname])
 
   // Re-render when the admin blocks/unblocks a product (also across tabs).
   useSyncExternalStore(subscribeProductAvailability, getProductAvailabilityVersion)
@@ -576,6 +607,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         clearCart,
         isCartBumped,
         quickAddProduct,
+        quickAddLoadingSlug: quickAddLoading?.pathname === pathname ? quickAddLoading.slug : null,
         isQuickAddOpen,
         quickAddTriggerElement,
         openQuickAdd,

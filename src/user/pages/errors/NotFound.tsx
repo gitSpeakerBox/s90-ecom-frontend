@@ -1,9 +1,12 @@
 import { useLocale } from '../../context/LocaleContext'
 import { Button } from '../../components/common/Button'
+import { usePageMeta, pageTitle } from '../../hooks/usePageMeta'
 import './NotFound.css'
 
 export const NotFound = () => {
   const { t } = useLocale()
+  // An unknown address is not a page: never indexed.
+  usePageMeta({ title: pageTitle(t('common.pageNotFound')), noindex: true })
 
   return (
     <div className="not-found">

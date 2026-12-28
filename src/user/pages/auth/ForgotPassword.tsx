@@ -4,7 +4,6 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  ChevronRight,
   Clock,
   RefreshCw,
   Mail,
@@ -24,6 +23,8 @@ import {
 } from '../../../shared/utils/authValidation'
 import { BRAND_NAME } from '../../../shared/constants/brand'
 import { BrandText } from '../../../shared/components/BrandName/BrandName'
+import { PASSWORD_RESET_AVAILABLE } from '../../services/authService'
+import { AuthBreadcrumb } from './AuthBreadcrumb'
 import './AuthCommon.css'
 import './ForgotPassword.css'
 
@@ -272,28 +273,12 @@ export const ForgotPassword: React.FC = () => {
   return (
     <div className="auth-page">
       {/* Breadcrumb Navigation */}
-      <nav
-        className="auth-breadcrumb"
-        aria-label={t('common.breadcrumb', { defaultValue: 'Breadcrumb' })}
-      >
-        <ol className="auth-breadcrumb-list">
-          <li className="auth-breadcrumb-item">
-            <Link to="/">{t('common.home', { defaultValue: 'Home' })}</Link>
-          </li>
-          <li className="auth-breadcrumb-sep" aria-hidden="true">
-            <ChevronRight size={12} />
-          </li>
-          <li className="auth-breadcrumb-item">
-            <Link to="/login">{t('auth.signInTitle', { defaultValue: 'Account' })}</Link>
-          </li>
-          <li className="auth-breadcrumb-sep" aria-hidden="true">
-            <ChevronRight size={12} />
-          </li>
-          <li className="auth-breadcrumb-item auth-breadcrumb-current" aria-current="page">
-            {t('auth.forgotPasswordTitle', { defaultValue: 'FORGOT PASSWORD' })}
-          </li>
-        </ol>
-      </nav>
+      <AuthBreadcrumb
+        crumbs={[
+          { label: t('auth.signInTitle', { defaultValue: 'Account' }), to: '/login' },
+          { label: t('auth.forgotPasswordTitle', { defaultValue: 'FORGOT PASSWORD' }) },
+        ]}
+      />
 
       {/* Main Password Recovery Card */}
       <div className="auth-card">
@@ -305,13 +290,31 @@ export const ForgotPassword: React.FC = () => {
           <h1 className="auth-title">
             {t('auth.forgotPasswordTitle', { defaultValue: 'FORGOT PASSWORD' })}
           </h1>
-          <p className="auth-subtitle">
-            {t('auth.forgotPasswordSubtitle', {
-              defaultValue:
-                'Enter your registered email or phone number to recover your account.',
-            })}
-          </p>
+          {PASSWORD_RESET_AVAILABLE && (
+            <p className="auth-subtitle">
+              {t('auth.forgotPasswordSubtitle', {
+                defaultValue:
+                  'Enter your registered email or phone number to recover your account.',
+              })}
+            </p>
+          )}
         </header>
+
+        {/* Reset not available yet: say so up front instead of showing forms that can only fail. */}
+        {!PASSWORD_RESET_AVAILABLE && (
+          <div className="auth-banner auth-banner--error" role="status">
+            <AlertCircle size={16} className="auth-banner-icon" />
+            <span>
+              {t('auth.errors.api.passwordResetUnavailable', {
+                defaultValue:
+                  'Password reset is not available online yet. Please contact S90 Stores customer service to recover your account.',
+              })}
+            </span>
+          </div>
+        )}
+
+        {PASSWORD_RESET_AVAILABLE && (
+        <>
 
         {/* Global Error Banner */}
         {generalError && (
@@ -833,6 +836,9 @@ export const ForgotPassword: React.FC = () => {
               </div>
             )}
           </div>
+        )}
+
+        </>
         )}
 
         {/* Back to Login Footer Link */}

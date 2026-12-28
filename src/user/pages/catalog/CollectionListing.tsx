@@ -15,6 +15,8 @@ import type { ProductFilterOptions } from '../../services/productService'
 import { getCollectionBySlug, isCollectionSlugActive } from '../../../shared/data/collections'
 import { useCollectionsVersion } from '../../../shared/services/collectionAvailability'
 import { NotFound } from '../errors/NotFound'
+import { usePageMeta, pageTitle } from '../../hooks/usePageMeta'
+import { metaDescription } from '../../../shared/utils/pageMeta'
 import './CollectionListing.css'
 
 /** Inactive collections (Admin › Collections) are not available to customers. */
@@ -100,6 +102,11 @@ const CollectionListingContent: React.FC<{ categoriesVersion: number }> = ({ cat
     return getLocalizedCategory(collectionInfo.category, language)
   }, [collectionInfo.titleKey, collectionInfo.category, language, t])
 
+  usePageMeta({
+    title: pageTitle(collectionTitle),
+    description: metaDescription(t('footer.brandDescription')),
+  })
+
   const isRTL = language === 'ar'
   const ChevronIcon = isRTL ? ChevronLeft : ChevronRight
 
@@ -158,6 +165,7 @@ const CollectionListingContent: React.FC<{ categoriesVersion: number }> = ({ cat
             emptyMessage={t('filters.emptyMessage')}
             onClearAll={handleClearAll}
             onRetry={retry}
+            eagerCount={4}
           />
 
           {/* Working Pagination */}

@@ -1,6 +1,9 @@
 import { useMemo, useCallback } from 'react'
 import type { AppliedFilterChip } from '../components/products'
 import type { ProductFilterOptions } from '../services/productService'
+import { parsePriceFilter } from '../components/products/filterConfig'
+import { BASE_CURRENCY } from '../../shared/constants/currency'
+import { canConvertCurrency, getExchangeRate } from '../../shared/services/currencyService'
 
 export interface UseProductFilterChipsProps {
   filterState: Omit<ProductFilterOptions, 'category'>
@@ -41,26 +44,20 @@ export function useProductFilterChips({
           list.push({ key, label: `${keyLabel}: ${displayVal}`, value: String(v) })
         })
       } else if (key === 'price') {
+        // The filter holds QAR amounts: shown in the visitor's currency.
         const pr = String(val)
-        let displayVal = pr
-        if (pr === 'under-150') {
-          displayVal = t('filters.underPrice', { price: `${currency} 150` })
-        } else if (pr === '150-200') {
-          displayVal = t('filters.priceRange', { min: `${currency} 150`, max: '200' })
-        } else if (pr === 'over-200') {
-          displayVal = t('filters.overPrice', { price: `${currency} 200` })
-        } else if (pr === 'under-500') {
-          displayVal = t('filters.underPrice', { price: `${currency} 500` })
-        } else if (pr === '500-1000') {
-          displayVal = t('filters.priceRange', { min: `${currency} 500`, max: '1,000' })
-        } else if (pr === '1000-2500') {
-          displayVal = t('filters.priceRange', { min: `${currency} 1,000`, max: '2,500' })
-        } else if (pr === 'over-2500') {
-          displayVal = t('filters.overPrice', { price: `${currency} 2,500` })
-        } else if (pr.includes('-')) {
-          const [min, max] = pr.split('-')
-          displayVal = t('filters.priceRange', { min: `${currency} ${min}`, max })
-        }
+        const { min, max } = parsePriceFilter(pr)
+        const priceCurrency = canConvertCurrency(currency) ? currency : BASE_CURRENCY
+        const rate = getExchangeRate(priceCurrency)
+        const amount = (qar: number) => Math.round(qar * rate).toLocaleString('en-US')
+        const displayVal =
+          min !== undefined && max !== undefined
+            ? t('filters.priceRange', { min: `${priceCurrency} ${amount(min)}`, max: amount(max) })
+            : min !== undefined
+              ? t('filters.overPrice', { price: `${priceCurrency} ${amount(min)}` })
+              : max !== undefined
+                ? t('filters.underPrice', { price: `${priceCurrency} ${amount(max)}` })
+                : pr
         list.push({ key, label: `${keyLabel}: ${displayVal}`, value: pr })
       } else {
         const strVal = String(val)

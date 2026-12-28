@@ -2,9 +2,6 @@ import React, { useState } from 'react'
 import { Truck } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import type { DeliveryDays } from '../../../shared/services/shippingService'
-import visaLogo from '../../assets/payment/visa.svg'
-import mastercardLogo from '../../assets/payment/mastercard.svg'
-import applePayLogo from '../../assets/payment/apple-pay.svg'
 import './CheckoutSummaryExtras.css'
 
 /**
@@ -40,26 +37,5 @@ export const DeliveryEstimateCard: React.FC<{ days: DeliveryDays }> = ({ days })
         <span className="checkout-delivery-card__duration">{duration}</span>
       </div>
     </div>
-  )
-}
-
-// The checkout takes card payments (Visa, Mastercard) and Apple Pay (see the order API's paymentMethod).
-const ACCEPTED = [
-  { name: 'Apple Pay', src: applePayLogo },
-  { name: 'Visa', src: visaLogo },
-  { name: 'Mastercard', src: mastercardLogo },
-]
-
-/** Small row of the accepted payment methods' logos (information only, not selectable). */
-export const AcceptedPaymentLogos: React.FC = () => {
-  const { t } = useLocale()
-  return (
-    <ul className="checkout-accepted-payments" aria-label={t('checkout.acceptedPaymentMethods', { defaultValue: 'Accepted Payment Methods' })}>
-      {ACCEPTED.map((m) => (
-        <li key={m.name} className="checkout-accepted-payments__item">
-          <img src={m.src} alt={m.name} title={m.name} loading="lazy" draggable={false} />
-        </li>
-      ))}
-    </ul>
   )
 }

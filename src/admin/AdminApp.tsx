@@ -3,6 +3,7 @@ import { useLayoutEffect } from 'react'
 // the routes) come later in the cascade and can refine them.
 import './styles/admin.css'
 import { ADMIN_TITLE } from '../shared/constants/brand'
+import { applyPageMeta, resetPageMeta } from '../shared/utils/pageMeta'
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext'
 import { AdminDataProvider } from './context/AdminDataContext'
 import { AdminLoginPage, AdminSessionLoading } from './pages/AdminLoginPage'
@@ -37,10 +38,12 @@ export default function AdminApp() {
     const previous = { lang: html.lang, dir: html.dir, title: document.title }
     html.lang = 'en'
     html.dir = 'ltr'
-    document.title = ADMIN_TITLE
+    // Never indexed: robots noindex, no canonical / link-preview tags.
+    applyPageMeta({ title: ADMIN_TITLE, noindex: true })
     return () => {
       html.lang = previous.lang
       html.dir = previous.dir
+      resetPageMeta()
       document.title = previous.title
     }
   }, [])

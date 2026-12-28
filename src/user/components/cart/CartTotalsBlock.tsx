@@ -23,13 +23,8 @@ import {
   type CouponDefinition,
 } from '../../../shared/services/cartTotals'
 import { applyCouponCode, couponCodeErrorMessage, orderLineChoices } from '../../services/checkoutCouponService'
-import visaLogo from '../../assets/payment/visa.svg'
-import mastercardLogo from '../../assets/payment/mastercard.svg'
-import applePayLogo from '../../assets/payment/apple-pay.svg'
-import tabbyLogo from '../../assets/payment/tabby.svg'
-import tamaraLogo from '../../assets/payment/tamara.svg'
 import { CartItem } from './CartItem'
-import { AcceptedPaymentLogos, DeliveryEstimateCard } from './CheckoutSummaryExtras'
+import { DeliveryEstimateCard } from './CheckoutSummaryExtras'
 import { findProductBySlug } from '../../services/productService'
 import { PRODUCT_TYPE_META } from '../../../shared/data/productTypes'
 import './CartTotalsBlock.css'
@@ -45,6 +40,8 @@ export interface CartTotalsBlockProps {
   showItems?: boolean
   showActions?: boolean
   showLogos?: boolean
+  /** Shown at the bottom of the page variant's summary card. */
+  footerSlot?: React.ReactNode
   appliedCoupon?: CouponDefinition | null
   onCouponChange?: (coupon: CouponDefinition | null) => void
   /** Checkout: the coupon dropdown shown in place of the promo-code field. */
@@ -72,6 +69,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   showItems = false,
   showActions = true,
   showLogos = true,
+  footerSlot,
   appliedCoupon: controlledCoupon,
   onCouponChange,
   onTotalsChange,
@@ -156,8 +154,10 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
   }
   const money = (amount: number) => formatPrice(amount, language, currency, { alreadyConverted: true })
   const shippingDisplay = feeInCurrency(shipping, currency)
-  const finalTotalDisplay = Math.max(0, inDisplay(subtotal) + shippingDisplay)
-  const finalTotalWithDiscountDisplay = Math.max(0, inDisplay(subtotal - discountAmount) + shippingDisplay)
+  // Totals keep two effective decimals, which is all a three-decimal currency (KWD, BHD, OMR) can be charged.
+  const chargeable = (amount: number) => Math.round(Math.max(0, amount) * 100) / 100
+  const finalTotalDisplay = chargeable(inDisplay(subtotal) + shippingDisplay)
+  const finalTotalWithDiscountDisplay = chargeable(inDisplay(subtotal - discountAmount) + shippingDisplay)
   const shippingText =
     shipping.status === 'unavailable'
       ? t('cart.shippingUnavailable', { defaultValue: 'Not available for this country' })
@@ -578,9 +578,6 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
           </div>
         </div>
 
-        {/* Accepted payment methods (card and Apple Pay at checkout); information only, not selectable */}
-        {!showLogos && <AcceptedPaymentLogos />}
-
         {/* ── Place Order Action ────────────────────────────────────────── */}
         {showActions && (
           <div className="checkout-actions-wrap">
@@ -605,7 +602,7 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
           </div>
         )}
 
-        {/* ── Security Information & Accepted Payment Methods ───────────── */}
+        {/* ── Security information (no payment method logos: no payment is collected online yet) ── */}
         {showLogos && (
           <div className="checkout-trust-badges">
             <div className="checkout-security-row">
@@ -626,81 +623,10 @@ export const CartTotalsBlock: React.FC<CartTotalsBlockProps> = ({
                 </span>
               </div>
             </div>
-
-            <div
-              className="checkout-payment-methods-strip"
-              aria-label={t('checkout.acceptedPaymentMethods', {
-                defaultValue: 'Accepted Payment Methods',
-              })}
-            >
-              <span
-                className="checkout-payment-badge checkout-payment-badge--visa"
-                title="Visa"
-              >
-                <img
-                  src={visaLogo}
-                  alt="Visa"
-                  className="checkout-payment-logo"
-                  width="50"
-                  height="30"
-                  loading="lazy"
-                />
-              </span>
-              <span
-                className="checkout-payment-badge checkout-payment-badge--mastercard"
-                title="Mastercard"
-              >
-                <img
-                  src={mastercardLogo}
-                  alt="Mastercard"
-                  className="checkout-payment-logo"
-                  width="44"
-                  height="30"
-                  loading="lazy"
-                />
-              </span>
-              <span
-                className="checkout-payment-badge checkout-payment-badge--applepay"
-                title="Apple Pay"
-              >
-                <img
-                  src={applePayLogo}
-                  alt="Apple Pay"
-                  className="checkout-payment-logo"
-                  width="52"
-                  height="30"
-                  loading="lazy"
-                />
-              </span>
-              <span
-                className="checkout-payment-badge checkout-payment-badge--tabby"
-                title="Tabby"
-              >
-                <img
-                  src={tabbyLogo}
-                  alt="Tabby"
-                  className="checkout-payment-logo"
-                  width="54"
-                  height="30"
-                  loading="lazy"
-                />
-              </span>
-              <span
-                className="checkout-payment-badge checkout-payment-badge--tamara"
-                title="Tamara"
-              >
-                <img
-                  src={tamaraLogo}
-                  alt="Tamara"
-                  className="checkout-payment-logo"
-                  width="58"
-                  height="30"
-                  loading="lazy"
-                />
-              </span>
-            </div>
           </div>
         )}
+
+        {footerSlot}
       </div>
     </div>
   )

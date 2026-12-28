@@ -1,5 +1,6 @@
 import { useState, type ImgHTMLAttributes } from 'react'
 import { Image as ImageIcon, type LucideIcon } from 'lucide-react'
+import { imageSrcSet, sizedImageUrl } from '../../utils/imageUrl'
 import './ProductImage.css'
 
 export interface ProductImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'onError'> {
@@ -9,6 +10,10 @@ export interface ProductImageProps extends Omit<ImgHTMLAttributes<HTMLImageEleme
   placeholderClassName?: string
   iconSize?: number
   icon?: LucideIcon
+  /** Width to request from Cloudinary (about twice the displayed CSS width). */
+  requestWidth?: number
+  /** Widths offered to the browser (with `sizes`), for images whose size follows the layout. */
+  requestWidths?: readonly number[]
 }
 
 /**
@@ -26,6 +31,8 @@ export function ProductImage({
   placeholderClassName,
   iconSize = 24,
   icon: Icon = ImageIcon,
+  requestWidth,
+  requestWidths,
   ...imgProps
 }: ProductImageProps) {
   const url = typeof src === 'string' ? src.trim() : ''
@@ -44,5 +51,8 @@ export function ProductImage({
     )
   }
 
-  return <img {...imgProps} src={url} alt={alt} className={className} onError={() => setFailedUrl(url)} />
+  const srcSet = requestWidths ? imageSrcSet(url, requestWidths) : undefined
+  const sizedWidth = requestWidth ?? requestWidths?.[requestWidths.length - 1]
+  // `srcSet` comes before `src`, so the browser does not fetch `src` first.
+  return <img {...imgProps} srcSet={srcSet} src={sizedWidth ? sizedImageUrl(url, sizedWidth) : url} alt={alt} className={className} onError={() => setFailedUrl(url)} />
 }

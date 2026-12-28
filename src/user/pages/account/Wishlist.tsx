@@ -15,7 +15,8 @@ const ITEMS_PER_PAGE = 12
 
 export const Wishlist: React.FC = () => {
   const { t } = useLocale()
-  const { items: wishlistSlugs, removeFromWishlist, isLoading, loadFailed, retryLoad } = useWishlist()
+  const { items: wishlistSlugs, unavailableItems, savedName, removeFromWishlist, isLoading, loadFailed, retryLoad } = useWishlist()
+  const { language } = useLocale()
   const [searchParams, setSearchParams] = useSearchParams()
 
   // Track items fading/collapsing (200ms)
@@ -107,7 +108,8 @@ export const Wishlist: React.FC = () => {
     [removeFromWishlist]
   )
 
-  const isEmpty = activeCount === 0 && removingSlugs.size === 0
+  const savedCount = activeCount + unavailableItems.length
+  const isEmpty = savedCount === 0 && removingSlugs.size === 0
 
   return (
     <div className="wishlist-page">
@@ -120,12 +122,12 @@ export const Wishlist: React.FC = () => {
             </h1>
             <span className="wishlist-count">
               {t(
-                activeCount === 1
+                savedCount === 1
                   ? 'wishlist.itemCount_one'
                   : 'wishlist.itemCount_other',
                 {
-                  count: activeCount,
-                  defaultValue: `${activeCount} ${activeCount === 1 ? 'item' : 'items'}`,
+                  count: savedCount,
+                  defaultValue: `${savedCount} ${savedCount === 1 ? 'item' : 'items'}`,
                 }
               )}
             </span>
@@ -194,6 +196,22 @@ export const Wishlist: React.FC = () => {
                 />
               ))}
             </div>
+
+            {unavailableItems.length > 0 && (
+              <ul className="wishlist-unavailable">
+                {unavailableItems.map((slug) => (
+                  <li key={slug} className="wishlist-unavailable-item">
+                    <div>
+                      <p className="wishlist-unavailable-name">{savedName(slug)?.[language === 'ar' ? 'ar' : 'en'] ?? slug.replace(/-/g, ' ')}</p>
+                      <p className="wishlist-unavailable-note">{t('wishlist.unavailable')}</p>
+                    </div>
+                    <button type="button" className="wishlist-empty-btn" onClick={() => removeFromWishlist(slug)}>
+                      {t('wishlist.remove')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {/* Pagination: hidden when 12 or fewer items */}
             {totalPages > 1 && (

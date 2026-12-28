@@ -197,6 +197,7 @@ const RemoveItemModal: React.FC<RemoveItemModalProps> = ({
           <div className="remove-item-preview">
             <ProductImage
               src={item.image}
+              requestWidth={160}
               alt={item.name}
               className="remove-item-thumb"
               iconSize={18}
@@ -310,7 +311,7 @@ export const CartItem: React.FC<CartItemProps> = ({
   const usesBrand = lineType === 'shoe' || lineType === 'clothes'
 
   // The line's own image, else its product's; none shows the neutral placeholder.
-  const displayImage = item.image || rawProduct?.images?.[0] || ''
+  const displayImage = rawProduct?.images?.[0] || item.image || ''
 
   const displayName = localizedProduct?.name || item.name || item.productSlug
 
@@ -429,7 +430,7 @@ export const CartItem: React.FC<CartItemProps> = ({
     return (
       <div className="cart-summary-line" role="listitem">
         <Link to={`/product/${item.productSlug}`} className="cart-summary-line__thumb" aria-label={displayName}>
-          <ProductImage src={displayImage} alt="" loading="lazy" iconSize={18} />
+          <ProductImage src={displayImage} requestWidth={240} alt="" loading="lazy" iconSize={18} />
         </Link>
         <div className="cart-summary-line__info">
           <div className="cart-summary-line__head">
@@ -503,6 +504,7 @@ export const CartItem: React.FC<CartItemProps> = ({
       >
         <ProductImage
           src={displayImage}
+          requestWidth={240}
           alt={displayName}
           className="cart-item-thumb-img"
           loading="lazy"

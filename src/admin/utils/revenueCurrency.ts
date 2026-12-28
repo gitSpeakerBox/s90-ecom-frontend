@@ -93,13 +93,13 @@ export function formatRevenue(baseAmount: number, currency: RevenueCurrency): Re
   if (kind === 'peg') {
     return {
       formatted,
-      rateNote: `${rateText} (fixed peg)`,
+      rateNote: `Estimate at current rates · ${rateText} (fixed peg)`,
       rateDetail: `Converted from ${formatPrice(baseAmount, 'en', BASE_CURRENCY)} using the fixed USD-peg rate in src/shared/constants/currency.ts.`,
     }
   }
   return {
     formatted: formatted,
-    rateNote: `≈ ${rateText} (approx.)`,
+    rateNote: `Estimate at current rates · ≈ ${rateText} (approx.)`,
     rateDetail: `Approximate: GBP is not pegged, and the project has no live exchange-rate source. This uses the static reference rate in src/shared/constants/currency.ts. Original amount: ${formatPrice(baseAmount, 'en', BASE_CURRENCY)}.`,
   }
 }

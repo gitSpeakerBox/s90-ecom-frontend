@@ -13,6 +13,19 @@ export interface PaginationProps {
   scrollTargetId?: string
 }
 
+/** Page numbers to show: all up to 7 pages, else first, last and the neighbours of the current one ('gap' between). */
+function paginationItems(current: number, total: number): (number | 'gap')[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+  const start = Math.max(2, Math.min(current - 1, total - 4))
+  const end = Math.min(total - 1, Math.max(current + 1, 5))
+  const items: (number | 'gap')[] = [1]
+  if (start > 2) items.push('gap')
+  for (let page = start; page <= end; page++) items.push(page)
+  if (end < total - 1) items.push('gap')
+  items.push(total)
+  return items
+}
+
 export const Pagination: React.FC<PaginationProps> = ({
   currentPage,
   totalPages,
@@ -27,7 +40,7 @@ export const Pagination: React.FC<PaginationProps> = ({
     return null
   }
 
-  const pages = Array.from({ length: totalPages }, (_, i) => i + 1)
+  const pages = paginationItems(currentPage, totalPages)
 
   const handlePageClick = (page: number) => {
     if (page >= 1 && page <= totalPages && page !== currentPage) {
@@ -61,7 +74,14 @@ export const Pagination: React.FC<PaginationProps> = ({
       </button>
 
       <div className="pagination-pages-group">
-        {pages.map((pageNum) => {
+        {pages.map((pageNum, index) => {
+          if (pageNum === 'gap') {
+            return (
+              <span key={`gap-${index}`} className="pagination-gap" aria-hidden="true">
+                …
+              </span>
+            )
+          }
           const displayNum = formatPaginationNumber(pageNum, language)
           return (
             <button

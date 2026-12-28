@@ -73,7 +73,7 @@ export const NAV_SECTIONS: Record<NavSectionId, NavSection> = {
   },
 }
 
-export const NAV_SECTION_ORDER: NavSectionId[] = ['jerseys', 'shoes', 'clothes']
+export const NAV_SECTION_ORDER: NavSectionId[] = ['shoes', 'clothes', 'jerseys']
 
 export const isNavSectionId = (id: string): id is NavSectionId =>
   Object.prototype.hasOwnProperty.call(NAV_SECTIONS, id)

@@ -32,6 +32,50 @@
   box-sizing: border-box;
 }
 
+/* A new page or filter is loading: the previous products stay, dimmed. */
+.listing-results {
+  position: relative;
+}
+
+.listing-results-grid {
+  transition: opacity 0.15s ease;
+}
+
+.listing-results-grid.is-loading {
+  opacity: 0.55;
+}
+
+/* Over the grid, so it does not move the products. */
+.listing-results-loading {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 8px 16px;
+  white-space: nowrap;
+  background-color: #ffffff;
+  border: 1px solid #e5e5e5;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--color-text-muted, #6B6B6B);
+}
+
+.listing-results-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+.listing-results-error .product-grid-empty-clear-btn {
+  margin-top: 0;
+}
+
 .product-grid-empty-text {
   font-family: var(--font-body);
   font-size: 14px;

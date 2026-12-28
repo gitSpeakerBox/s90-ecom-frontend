@@ -2,6 +2,7 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Clock, CreditCard, MapPin, Package } from 'lucide-react'
 import { useLocale } from '../../../../context/LocaleContext'
+import { useOnlinePayment } from '../../../../services/paymentService'
 import type { Order, OrderItem } from '../../../../../shared/types/order'
 import { formatPrice } from '../../../../../shared/utils/formatters'
 import { ProductImage } from '../../../../../shared/components/ProductImage/ProductImage'
@@ -10,10 +11,12 @@ import {
   canPayNow,
   formatOrderDate,
   itemOptionsText,
+  orderMoney,
   orderStatusLabel,
   paymentStatusKey,
   stepIndexOf,
 } from '../orders.model'
+import type { OrderMoney } from '../orders.model'
 import type { OrderItemsScroll } from '../useOrderItemsScroll'
 
 type ItemsState = Omit<OrderItemsScroll, 'scrollRef'>
@@ -27,7 +30,7 @@ export const OrderDetail: React.FC<{
 }> = ({ order, items, itemsScrollRef }) => (
   <>
     <OrderDetailHeader order={order} />
-    <OrderTimeline order={order} />
+    {!order.cancelled && <OrderTimeline order={order} />}
 
     {/* Main Grid: Items and Summary */}
     <div className="orders-detail-grid">
@@ -58,7 +61,7 @@ const OrderDetailHeader: React.FC<{ order: Order }> = ({ order }) => {
           </span>
         </div>
       </div>
-      <OrderStatusBadge status={order.status} />
+      <OrderStatusBadge status={order.status} cancelled={order.cancelled} />
     </div>
   )
 }
@@ -111,6 +114,8 @@ const OrderItemsCard: React.FC<{
 }> = ({ order, items, scrollRef }) => {
   const { t } = useLocale()
   const totalItems = order.items.length
+  // Line amounts in the customer's currency at checkout (Qatar: QAR), with the order's own rate.
+  const money = orderMoney(order)
 
   return (
     <section className="orders-card orders-items-card" aria-label={t('orders.itemsTitle')}>
@@ -136,7 +141,7 @@ const OrderItemsCard: React.FC<{
           <div className="orders-items-table">
             <div className={`orders-items-primary ${totalItems <= 3 ? 'all-items' : ''}`}>
               {order.items.slice(0, 3).map((item, i) => (
-                <OrderItemRow key={`${item.productSlug}-${i}`} item={item} currency={order.currency} />
+                <OrderItemRow key={`${item.productSlug}-${i}`} item={item} money={money} />
               ))}
             </div>
 
@@ -144,7 +149,7 @@ const OrderItemsCard: React.FC<{
               <div className={`orders-items-collapsible ${items.expanded ? 'expanded' : ''}`}>
                 <div className="orders-items-collapsible-inner">
                   {order.items.slice(3).map((item, i) => (
-                    <OrderItemRow key={`${item.productSlug}-${i + 3}`} item={item} currency={order.currency} />
+                    <OrderItemRow key={`${item.productSlug}-${i + 3}`} item={item} money={money} />
                   ))}
                 </div>
               </div>
@@ -174,7 +179,7 @@ const OrderItemsCard: React.FC<{
   )
 }
 
-const OrderItemRow: React.FC<{ item: OrderItem; currency: string }> = ({ item, currency }) => {
+const OrderItemRow: React.FC<{ item: OrderItem; money: OrderMoney }> = ({ item, money }) => {
   const { t, language } = useLocale()
   return (
     <div className="orders-item-row">
@@ -194,7 +199,7 @@ const OrderItemRow: React.FC<{ item: OrderItem; currency: string }> = ({ item, c
         </div>
         {item.customization && <p className="orders-item-options">{itemOptionsText(item.customization, t)}</p>}
       </div>
-      <div className="orders-item-price">{formatPrice(item.price * item.quantity, language, currency)}</div>
+      <div className="orders-item-price">{formatPrice(money.amount(item.price * item.quantity), language, money.currency, { alreadyConverted: true })}</div>
     </div>
   )
 }
@@ -223,6 +228,10 @@ const OrderShippingAddress: React.FC<{ order: Order }> = ({ order }) => {
 
 const OrderPayment: React.FC<{ order: Order }> = ({ order }) => {
   const { t } = useLocale()
+  const online = useOnlinePayment()
+  // An unpaid checkout order can be paid online; a payment-link order is paid on its link page.
+  const payOnline =
+    online === true && !order.cancelled && !order.paymentLink && order.source !== 'admin-manual' && order.paymentStatus === 'pending' && !/cash on delivery/i.test(order.paymentMethod)
   return (
     <section className="orders-card" aria-label={t('orders.paymentMethod')}>
       <h2 className="orders-section-heading">
@@ -243,12 +252,20 @@ const OrderPayment: React.FC<{ order: Order }> = ({ order }) => {
           {t('orders.payNow')}
         </a>
       )}
+      {payOnline && (
+        <Link className="orders-pay-link" to={`/checkout/return?order=${encodeURIComponent(order.id)}`}>
+          {t('orders.payNow')}
+        </Link>
+      )}
     </section>
   )
 }
 
 const OrderPriceSummary: React.FC<{ order: Order }> = ({ order }) => {
   const { t, language } = useLocale()
+  // In the customer's currency at checkout (Qatar: QAR), with the order's own rate.
+  const money = orderMoney(order)
+  const show = (stored: number) => formatPrice(money.amount(stored), language, money.currency, { alreadyConverted: true })
   return (
     <section className="orders-card" aria-label={t('orders.priceSummary')}>
       <h2 className="orders-section-heading">
@@ -257,19 +274,19 @@ const OrderPriceSummary: React.FC<{ order: Order }> = ({ order }) => {
       <div className="orders-price-rows">
         <div className="price-row">
           <span>{t('orders.subtotal')}</span>
-          <span>{formatPrice(order.subtotal, language, order.currency)}</span>
+          <span>{show(order.subtotal)}</span>
         </div>
         <div className="price-row">
           <span>{t('orders.shipping')}</span>
           <span>
             {order.shippingFee === 0
               ? t('orders.freeShipping')
-              : formatPrice(order.shippingFee, language, order.currency)}
+              : formatPrice(money.shippingFee, language, money.currency, { alreadyConverted: true })}
           </span>
         </div>
         <div className="price-row total-row">
           <span>{t('orders.total')}</span>
-          <span className="price-total-val">{formatPrice(order.total, language, order.currency)}</span>
+          <span className="price-total-val">{formatPrice(money.total, language, money.currency, { alreadyConverted: true })}</span>
         </div>
       </div>
     </section>

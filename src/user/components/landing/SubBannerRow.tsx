@@ -1,3 +1,4 @@
+import { responsiveImage } from '../../../shared/utils/imageUrl'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -838,7 +839,7 @@ export const SubBannerRow = (props: SubBannerRowProps | SubBannerItem[]) => {
                 }}
               >
                 <img
-                  src={prevCard.image}
+                  {...responsiveImage(prevCard.image, [400, 600, 900, 1200], '(max-width: 768px) 80vw, 33vw')}
                   alt={prevCard.alt || getLocalizedTitle(prevCard)}
                   className="sub-banner-image"
                   loading="eager"
@@ -865,7 +866,7 @@ export const SubBannerRow = (props: SubBannerRowProps | SubBannerItem[]) => {
                   }}
                 >
                   <img
-                    src={card.image}
+                    {...responsiveImage(card.image, [400, 600, 900, 1200], '(max-width: 768px) 80vw, 33vw')}
                     alt={card.alt || localizedTitle}
                     className="sub-banner-image"
                     loading={index < layout.visible ? 'eager' : 'lazy'}
@@ -896,7 +897,7 @@ export const SubBannerRow = (props: SubBannerRowProps | SubBannerItem[]) => {
                     }}
                   >
                     <img
-                      src={card.image}
+                      {...responsiveImage(card.image, [400, 600, 900, 1200], '(max-width: 768px) 80vw, 33vw')}
                       alt={card.alt || localizedTitle}
                       className="sub-banner-image"
                       loading="lazy"

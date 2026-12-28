@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Award, Check, Plus, X } from 'lucide-react'
 import { badgeDisplayName, type SelectableBadge } from '../../../shared/services/badgeService'
 import { formatPrice } from '../../../shared/utils/formatters'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 import './BadgeSelector.css'
 
 interface BadgeSelectorProps {
@@ -129,6 +130,8 @@ function BadgePreviewModal({
   t: BadgeSelectorProps['t']
 }) {
   const actionRef = useRef<HTMLButtonElement>(null)
+  // Tab stays inside the preview (focus in / back is handled below, as before).
+  const dialogRef = useDialogFocus<HTMLDivElement>(true, { initialFocus: false, restore: false })
 
   // Lock page scroll, close on Escape, focus the main action; restore focus on close.
   useEffect(() => {
@@ -153,6 +156,7 @@ function BadgePreviewModal({
   return createPortal(
     <div className="badge-preview-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="badge-preview"
         role="dialog"
         aria-modal="true"

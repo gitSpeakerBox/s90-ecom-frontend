@@ -31,7 +31,8 @@
       "EUR": "Euro",
       "GBP": "British Pound",
       "USD": "US Dollar"
-    }
+    },
+    "currencyLockedIndia": "Prices in India are shown in USD"
   },
   "header": {
     "searchPlaceholder": "Search jerseys, shoes, collections...",
@@ -348,16 +349,15 @@
     "backToContact": "← Back to Contact",
     "backToDelivery": "← Back to Delivery",
     "edit": "Edit",
-    "completeOrderAndPay": "COMPLETE ORDER & PAY",
-    "securePaymentNomod": "Secure encrypted payment gateway via Nomod",
-    "cardOrApplePay": "Credit / Debit Card / Apple Pay",
-    "encrypted": "Encrypted",
-    "nomodRedirectNotice": "After clicking \"Complete Order & Pay\", you will be safely redirected to the official encrypted checkout gateway to finalize your payment.",
-    "encryptionGuarantee": "Your transaction and personal information are protected with end-to-end industry encryption.",
-    "orderSuccessTitle": "Order Placed Successfully!",
-    "orderSuccessMessage": "Thank you for your order. We have received it and will keep you updated by email.",
+    "paymentNotCollectedSubtitle": "No payment is collected at this step",
+    "paymentPendingTitle": "Payment Pending",
+    "onlinePaymentUnavailableNotice": "Online card and Apple Pay payment is not available yet, so you will not be charged now. Your order will be placed with its payment pending, and our team will contact you to arrange payment.",
+    "orderSuccessTitle": "Order Placed Successfully",
+    "orderSuccessMessage": "Thank you for your order. We have received it.",
+    "paymentStatusLabel": "Payment",
+    "paymentNotCollectedNotice": "No payment has been collected for this order yet. Our team will contact you to arrange payment.",
     "orderIdLabel": "Order Reference",
-    "processingPayment": "Processing Secure Payment...",
+    "placingOrder": "Placing your order…",
     "showOrderSummary": "Show order summary",
     "hideOrderSummary": "Hide order summary",
     "emailRequired": "Email address is required",
@@ -405,7 +405,6 @@
       "durationRange": "Delivery in {{min}}–{{max}} days",
       "durationExact": "Delivery in {{count}} days"
     },
-    "acceptedPaymentMethods": "Accepted Payment Methods",
     "countryRequired": "Country is required"
   },
   "pagination": {
@@ -439,7 +438,10 @@
     "searching": "Searching products...",
     "searchError": "Unable to search products",
     "retry": "Try again",
-    "errorLoadingProduct": "Unable to load product"
+    "errorLoadingProduct": "Unable to load product",
+    "renderErrorTitle": "Something went wrong",
+    "renderErrorDesc": "This page could not be displayed. Please try again, or return to the home page.",
+    "loadingPage": "Loading…"
   },
   "collections": {
     "headings": {
@@ -485,6 +487,7 @@
     "quantity": "Qty",
     "progressTrackerAria": "Order progress tracker",
     "status": {
+      "cancelled": "Cancelled",
       "all": "All",
       "processing": "Processing",
       "packed": "Packed",
@@ -527,6 +530,8 @@
     "payNow": "Open payment link"
   },
   "wishlist": {
+    "unavailable": "Currently unavailable",
+    "remove": "Remove",
     "title": "My Wishlist",
     "loading": "Loading your wishlist…",
     "loadError": "We couldn't load your wishlist. Please check your connection and try again.",
@@ -544,6 +549,9 @@
     "shopClothes": "Shop Clothes"
   },
   "toast": {
+    "quickAddFailed": "The product could not be loaded. Please try again.",
+    "quickAddUnavailable": "This product is not available at the moment.",
+    "storeLoadFailed": "Some parts of the store could not load. Please check your connection.",
     "cartRemoved": "Product removed from cart.",
     "quantityUpdated": "Quantity updated.",
     "cartItemChanged": "An item in your bag is no longer available with the chosen options and was removed.",
@@ -635,7 +643,9 @@
       "stadiumLabel": "FAN VERSION (STADIUM)",
       "authenticLabel": "PLAYER VERSION (AUTHENTIC)",
       "stadiumSummary": "Features a slightly thicker fabric and a comfortable, regular fit, making it ideal for everyday wear and match days. Designed for fans who prefer a classic football jersey style with a relaxed, comfortable feel.",
-      "authenticSummary": "Features the same on-field jersey design worn by players during matches, with lightweight performance fabric and a slim, athletic fit. Designed for a streamlined look and greater freedom of movement."
+      "authenticSummary": "Features the same on-field jersey design worn by players during matches, with lightweight performance fabric and a slim, athletic fit. Designed for a streamlined look and greater freedom of movement.",
+      "close": "Close comparison",
+      "closeZoom": "Close comparison zoom"
     },
     "badgePicker": {
       "selected": "Selected",
@@ -658,6 +668,14 @@
       "close": "Close",
       "previous": "Previous",
       "next": "Next"
+    },
+    "viewer": {
+      "dialog": "Full screen image viewer",
+      "close": "Close full screen view",
+      "previous": "Previous product image",
+      "next": "Next product image",
+      "zoom": "Zoom product image",
+      "thumbnails": "Product thumbnails"
     }
   },
   "auth": {
@@ -738,7 +756,8 @@
         "ACCOUNT_LINK_UNAVAILABLE_apple": "An account already exists with a different sign-in method. Sign in with that account's usual method.",
         "APPLE_EMAIL_MISSING": "Your Apple ID did not share an email address, so an account cannot be created with it. Please sign in another way.",
         "AUTH_PROVIDER_UNAVAILABLE": "Sign-in is temporarily unavailable. Please try again in a moment.",
-        "INTERNAL_ERROR": "Something went wrong on our side. Please try again."
+        "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
+        "REQUEST_TIMEOUT": "The server is taking too long to respond. Please try again."
       },
       "firstNameRequired": "First name is required (min 2 characters)",
       "lastNameRequired": "Last name is required (min 2 characters)",
@@ -798,13 +817,47 @@
     "title": "Your Account Has Been Blocked",
     "message": "Your account access has been restricted. Please contact the store administrator for assistance."
   },
+  "payment": {
+    "couponUnavailable": "Your discount code is no longer available, so this order cannot be paid online at this price. Please contact us.",
+    "title": "Payment",
+    "checking": "Checking your payment…",
+    "payNow": "Pay now",
+    "tryAgain": "Try payment again",
+    "redirecting": "Taking you to the secure payment page…",
+    "checkAgain": "Check payment status",
+    "viewOrder": "View order",
+    "notFound": "We could not show this order here. If you have an account, sign in; otherwise contact us with your order number.",
+    "loadError": "We could not check the payment right now. You have not been asked to pay again.",
+    "stepSubtitle": "You pay on a secure payment page",
+    "onlineTitle": "Secure online payment",
+    "onlineNotice": "After placing your order you will be taken to the secure payment page of our payment provider. We never see your card details.",
+    "placeAndPay": "PLACE ORDER & PAY",
+    "acceptedMethods": "Accepted payment methods",
+    "startFailed": "We could not open the payment page, so you have not paid. Your order is saved — use “Pay now” to try again.",
+    "savedPayNow": "Your order is saved. Complete the payment to confirm it.",
+    "state": {
+      "none": "This order has not been paid yet.",
+      "open": "Payment has not been completed yet.",
+      "processing": "Your payment is being processed. This can take a few minutes — please do not pay again.",
+      "paid": "Payment received. Thank you.",
+      "failed": "The payment did not go through. You can try again. If the payment page does not let you, wait about 40 minutes and start again here.",
+      "cancelled": "The payment was cancelled. You can try again.",
+      "expired": "The payment page expired. You can start a new payment.",
+      "review": "We are checking a payment for this order and will contact you. Please do not pay again.",
+      "closed": "This order is not awaiting payment.",
+      "action_required": "Your payment still needs your confirmation (for example from your bank). Continue on the payment page to finish it.",
+      "unconfirmed": "We could not confirm the result of your payment. Please do not pay again — check again later or contact us with your order number."
+    },
+    "continuePayment": "Continue payment"
+  },
   "payLink": {
     "title": "Order payment",
     "loading": "Loading your payment details…",
     "notFound": "This payment link is not valid. Please check the link or contact us.",
     "loadError": "We couldn't load this payment link. Please try again.",
     "order": "Order {{number}}",
-    "greeting": "Hi {{name}}, here is the summary of your order.",
+    "intro": "Here is the summary of your order.",
+    "reopen": "Please open your payment link again to continue.",
     "qty": "Qty {{count}}",
     "size": "Size {{size}}",
     "subtotal": "Subtotal",
@@ -821,7 +874,7 @@
     },
     "paidMessage": "This order has been paid. Thank you!",
     "closedMessage": "This payment link is no longer valid. Please contact us for a new link.",
-    "pendingMessage": "Online payment for this link is being set up. Our team will contact you to complete the payment — your order stays reserved until then."
+    "pendingMessage": "Online payment for this link is being set up. Our team will contact you to complete the payment — your order stays open until then."
   },
   "coupons": {
     "off": "OFF",
@@ -849,10 +902,45 @@
     "notAdded": "Not added",
     "saving": "Saving…",
     "cancel": "Cancel",
+    "rewards": {
+      "description": "Complete {{total}} qualifying orders and unlock your next reward.",
+      "completed": "{{done}} of {{total}} orders completed",
+      "remaining_one": "{{count}} more order to unlock your {{amount}} reward!",
+      "remaining_other": "{{count}} more orders to unlock your {{amount}} reward!",
+      "ordersRemaining": "Orders remaining",
+      "nextReward": "Next reward",
+      "totalOrders": "Qualifying orders",
+      "rules": "Paid orders placed on the website count; cancelled, unpaid and refunded orders do not. Enter a voucher code at checkout. One code per order.",
+      "congratulations": "Congratulations!",
+      "unlocked": "You've unlocked your reward.",
+      "discount": "{{amount}} discount",
+      "copy": "Copy Code",
+      "copied": "Code copied.",
+      "copyFailed": "Could not copy. Select the code and copy it.",
+      "milestone": "Earned with your {{order}} order",
+      "earnedOn": "Earned on {{date}}",
+      "loading": "Loading your rewards…",
+      "loadError": "We could not load your rewards.",
+      "status": {
+        "available": "Available",
+        "reserved": "Applied to an unpaid order",
+        "redeemed": "Redeemed",
+        "expired": "Expired",
+        "unavailable": "On hold"
+      },
+      "reached": "Milestone reached: {{orders}} orders completed. Your next cycle towards order {{next}} has started.",
+      "off": "{{amount}} OFF",
+      "ready": "Your voucher is ready to use.",
+      "copyVoucher": "Copy Voucher Code",
+      "availableVouchers": "Available vouchers",
+      "history": "Voucher history",
+      "badge": "Reward Available"
+    },
     "nav": {
       "label": "Account",
       "overview": "Account Overview",
       "personal": "Personal Information",
+      "rewards": "My Rewards",
       "security": "Security",
       "support": "Help & Support",
       "open": "Open account menu",
@@ -954,5 +1042,11 @@
     "expand": "Show {{name}} categories",
     "collapse": "Hide {{name}} categories",
     "categoriesAria": "{{name}} categories"
+  },
+  "apiErrors": {
+    "network": "Could not reach the server. Check your connection and try again.",
+    "timeout": "The server is taking too long to respond. Please try again.",
+    "server": "The server could not complete the request ({{status}}). Please try again.",
+    "unknown": "Something went wrong. Please try again."
   }
 }

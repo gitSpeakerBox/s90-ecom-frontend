@@ -115,12 +115,6 @@ export function isCatalogLoaded(): boolean {
   return catalogLoaded;
 }
 
-export function setCatalogLoaded(loaded: boolean): void {
-  if (catalogLoaded === loaded) return;
-  catalogLoaded = loaded;
-  notifyCatalog();
-}
-
 /**
  * Replaces the whole in-memory catalog with products loaded from the backend
  * (storefront: active products; Admin: every status). The arrays and lookup

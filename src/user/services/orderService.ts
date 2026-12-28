@@ -1,5 +1,5 @@
 import type { Order } from '../../shared/types/order'
-import { fromApiOrder, type ApiCustomerOrder } from '../../shared/services/orderMapping'
+import { fromApiOrder, fromCustomerApiOrder, type ApiCustomerOrder } from '../../shared/services/orderMapping'
 import { ApiError, apiRequest } from '../../shared/api/client'
 import { ensureStorefrontProductsById, findProductBySlug } from './productService'
 import { PRODUCT_TYPE_META } from '../../shared/data/productTypes'
@@ -50,7 +50,7 @@ export async function getOrders(): Promise<Order[]> {
   await ensureStorefrontProductsById(received.flatMap((o) => o.items.map((item) => item.productId)))
   const orders: Order[] = []
   for (const o of received) {
-    const mapped = fromApiOrder(o)
+    const mapped = fromCustomerApiOrder(o)
     if (mapped) orders.push(hydrateOrder(mapped))
   }
   return orders
@@ -67,7 +67,7 @@ export async function getOrderById(id: string): Promise<Order | null> {
   try {
     const res = await apiRequest<{ data: ApiCustomerOrder }>(`/api/account/orders/${encodeURIComponent(orderNumber.toUpperCase())}`)
     await ensureStorefrontProductsById(res.data.items.map((item) => item.productId))
-    const mapped = fromApiOrder(res.data)
+    const mapped = fromCustomerApiOrder(res.data)
     return mapped ? hydrateOrder(mapped) : null
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return null
@@ -94,7 +94,7 @@ export interface CheckoutOrderRequest {
   /** Coupon applied by typing its code (sent instead of couponId); re-checked by the server likewise. */
   couponCode?: string
   paymentMethod: 'card' | 'apple_pay'
-  /** Currency the customer was shopping in (informational; amounts are in QAR). */
+  /** Currency the customer is shopping in: the server prices the payment in it (Qatar deliveries: QAR). */
   displayCurrency?: string
 }
 
@@ -107,6 +107,11 @@ export interface PlacedOrder {
   total: number
   currency: string
   paymentStatus: 'pending'
+  /** What the customer pays, in the currency they were shown. */
+  displayCurrency?: string
+  displayTotal?: number
+  /** Guests only: proves this browser placed the order, to pay it online. */
+  accessToken?: string
 }
 
 /**
@@ -122,8 +127,13 @@ export async function placeOrder(request: CheckoutOrderRequest, idempotencyKey?:
   const res = await apiRequest<{ data: Omit<PlacedOrder, 'id'> & { orderNumber: string } }>('/api/checkout/orders', {
     method: 'POST',
     body: request,
+    // More time than other requests (the server may prepare the online payment); never
+    // retried automatically. After a time-out, "Place order" again sends the same
+    // Idempotency-Key, so the server answers the order it may already have placed.
+    timeoutMs: 60_000,
     ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
   })
+  if (!res?.data?.orderNumber) throw new Error('Unexpected answer to the order request.')
   const { orderNumber, ...rest } = res.data
   return { id: orderNumber, ...rest }
 }

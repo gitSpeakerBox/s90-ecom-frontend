@@ -1,10 +1,5 @@
-import { CreditCard, Lock, ShieldCheck } from 'lucide-react'
+import { Clock, Lock } from 'lucide-react'
 import { useLocale } from '../../../context/LocaleContext'
-import visaLogo from '../../../assets/payment/visa.svg'
-import mastercardLogo from '../../../assets/payment/mastercard.svg'
-import applePayLogo from '../../../assets/payment/apple-pay.svg'
-import tabbyLogo from '../../../assets/payment/tabby.svg'
-import tamaraLogo from '../../../assets/payment/tamara.svg'
 import type { CheckoutController } from '../useCheckout'
 import { CheckoutFieldError } from './CheckoutFieldError'
 
@@ -15,17 +10,15 @@ interface Props {
   itemCount: number
 }
 
-const PAYMENT_LOGOS = [
-  { src: visaLogo, name: 'Visa', width: '48' },
-  { src: mastercardLogo, name: 'Mastercard', width: '42' },
-  { src: applePayLogo, name: 'Apple Pay', width: '48' },
-  { src: tabbyLogo, name: 'Tabby', width: '50' },
-  { src: tamaraLogo, name: 'Tamara', width: '54' },
-]
-
-/** Step 3: payment gateway notice and the Complete Order & Pay button. */
+/**
+ * Step 3: places the order. With online payment the customer then continues to
+ * the provider's payment page; without it the order is saved with its payment
+ * pending and this step says so. The server alone marks an order paid.
+ */
 export function PaymentStep({ steps, payment, itemCount }: Props) {
   const { t, language } = useLocale()
+  const online = payment.online === true
+  const buttonLabel = online ? t('payment.placeAndPay') : t('checkout.placeOrder', { defaultValue: 'PLACE ORDER' })
 
   return (
     <section
@@ -44,9 +37,11 @@ export function PaymentStep({ steps, payment, itemCount }: Props) {
               {t('checkout.step3Title', { defaultValue: 'Payment' })}
             </h2>
             <span className="checkout-step-subtitle">
-              {t('checkout.securePaymentNomod', {
-                defaultValue: 'Secure encrypted payment gateway via Nomod',
-              })}
+              {online
+                ? t('payment.stepSubtitle')
+                : t('checkout.paymentNotCollectedSubtitle', {
+                    defaultValue: 'No payment is collected at this step',
+                  })}
             </span>
           </div>
         </div>
@@ -54,79 +49,49 @@ export function PaymentStep({ steps, payment, itemCount }: Props) {
 
       {steps.current === 3 ? (
         <div className="checkout-payment-box-wrapper">
-          {/* Encrypted Gateway Box */}
+          {/* How this order is paid */}
           <div className="checkout-payment-box">
             <div className="checkout-payment-box-header">
               <div className="checkout-payment-box-title-wrap">
-                <CreditCard size={18} className="checkout-payment-card-icon" />
+                {online ? <Lock size={18} className="checkout-payment-card-icon" /> : <Clock size={18} className="checkout-payment-card-icon" />}
                 <span className="checkout-payment-box-heading">
-                  {t('checkout.cardOrApplePay', {
-                    defaultValue: 'Credit / Debit Card / Apple Pay',
-                  })}
+                  {online ? t('payment.onlineTitle') : t('checkout.paymentPendingTitle', { defaultValue: 'Payment Pending' })}
                 </span>
               </div>
-
-              <span className="checkout-encrypted-badge">
-                <ShieldCheck size={14} className="checkout-encrypted-shield" />
-                <span>{t('checkout.encrypted', { defaultValue: 'Encrypted' })}</span>
-              </span>
             </div>
-
             <p className="checkout-payment-box-desc">
-              {t('checkout.nomodRedirectNotice', {
-                defaultValue:
-                  'After clicking "Complete Order & Pay", you will be safely redirected to the official encrypted checkout gateway to finalize your payment.',
-              })}
+              {online
+                ? t('payment.onlineNotice')
+                : t('checkout.onlinePaymentUnavailableNotice', {
+                    defaultValue:
+                      'Online card and Apple Pay payment is not available yet, so you will not be charged now. Your order will be placed with its payment pending, and our team will contact you to arrange payment.',
+                  })}
             </p>
-
-            {/* Payment Brand Logos */}
-            <div
-              className="checkout-payment-logos-row"
-              aria-label={t('checkout.acceptedPaymentMethods', {
-                defaultValue: 'Accepted Payment Methods',
-              })}
-            >
-              {PAYMENT_LOGOS.map((logo) => (
-                <span key={logo.name} className="checkout-brand-badge" title={logo.name}>
-                  <img
-                    src={logo.src}
-                    alt={logo.name}
-                    className="checkout-brand-img"
-                    width={logo.width}
-                    height="28"
-                    loading="lazy"
-                  />
-                </span>
-              ))}
-            </div>
           </div>
 
           <CheckoutFieldError message={payment.orderError} />
 
-          {/* COMPLETE ORDER & PAY */}
+          {/* PLACE ORDER */}
           <button
             type="button"
             className="checkout-complete-order-btn"
             onClick={payment.onCompleteOrder}
-            disabled={payment.isSubmitting || itemCount === 0}
-            aria-label={`${t('checkout.completeOrderAndPay', { defaultValue: 'COMPLETE ORDER & PAY' })} (${payment.buttonTotalDisplay})`}
+            disabled={payment.isSubmitting || payment.online === null || itemCount === 0}
+            aria-label={`${buttonLabel} (${payment.buttonTotalDisplay})`}
           >
             {payment.isSubmitting ? (
               <>
                 <div className="checkout-btn-spinner" aria-hidden="true" />
                 <span>
-                  {t('checkout.processingPayment', {
-                    defaultValue: 'Processing Secure Payment...',
+                  {t('checkout.placingOrder', {
+                    defaultValue: 'Placing your order…',
                   })}
                 </span>
               </>
             ) : (
               <>
-                <Lock size={16} strokeWidth={2.2} />
                 <span>
-                  {t('checkout.completeOrderAndPay', {
-                    defaultValue: 'COMPLETE ORDER & PAY',
-                  })}{' '}
+                  {buttonLabel}{' '}
                   ({payment.buttonTotalDisplay})
                 </span>
               </>
@@ -148,21 +113,13 @@ export function PaymentStep({ steps, payment, itemCount }: Props) {
               })}
             </button>
           </div>
-
-          {/* Security Guarantee Note */}
-          <p className="checkout-encryption-note">
-            {t('checkout.encryptionGuarantee', {
-              defaultValue:
-                'Your transaction and personal information are protected with end-to-end industry encryption.',
-            })}
-          </p>
         </div>
       ) : (
         <div className="checkout-step-locked-note">
           <p>
             {language === 'ar'
-              ? 'سيتم تفعيل خيارات الدفع فور اكتمال معلومات التوصيل.'
-              : 'Payment options will become available once delivery information is completed.'}
+              ? 'ستتمكن من تقديم طلبك فور اكتمال معلومات التوصيل.'
+              : 'You can place your order once delivery information is completed.'}
           </p>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { responsiveImage } from '../../../shared/utils/imageUrl'
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useLocale } from '../../context/LocaleContext'
@@ -503,7 +504,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
                 aria-hidden={!isActive}
               >
                 <img
-                  src={slide.image}
+                  {...responsiveImage(slide.image, [640, 960, 1280, 1920], '(max-width: 768px) 150vw, 100vw')}
                   alt={slide.imageAlt || slide.title.replace('\n', ' ')}
                   className="hero-slider-image category-hero-image"
                   loading={logicalIdx === 0 ? 'eager' : 'lazy'}

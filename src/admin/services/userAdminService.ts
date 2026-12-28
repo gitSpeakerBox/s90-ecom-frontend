@@ -7,6 +7,7 @@ import type { SignInMethod } from '../../shared/types/auth'
  * that registration and sign-in write to):
  * - GET   /api/admin/users?kind=customers|staff
  * - PATCH /api/admin/users/:id/status { status: 'active' | 'blocked' } (admin role)
+ * - PATCH /api/admin/users/:id/role   { role: 'customer' | 'admin' }    (admin role)
  * Blocking is enforced by the server on every storefront request.
  */
 
@@ -75,6 +76,18 @@ export async function setCustomerStatus(id: string, status: AccountStatus): Prom
     method: 'PATCH',
     scope: 'admin',
     body: { status },
+  })
+  return toAdminUser(res.data)
+}
+
+export type AssignableRole = 'customer' | 'admin'
+
+/** Makes an account Customer or Admin; resolves only once the server has saved it. */
+export async function setUserRole(id: string, role: AssignableRole): Promise<AdminUser> {
+  const res = await apiRequest<{ data: AdminUserResponse }>(`/api/admin/users/${encodeURIComponent(id)}/role`, {
+    method: 'PATCH',
+    scope: 'admin',
+    body: { role },
   })
   return toAdminUser(res.data)
 }

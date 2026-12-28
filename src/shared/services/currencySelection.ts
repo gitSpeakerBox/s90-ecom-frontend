@@ -44,6 +44,11 @@ const EXTRA_COUNTRY_CURRENCIES: Record<string, SelectableCurrency> = { KW: 'KWD'
  * admin's countries, then the built-in countries, when that currency is one
  * of the options; otherwise (unknown country or currency) → QAR, the store
  * currency, as before.
+ *
+ * The server decides each country's customer currency (displayCurrencyFor in
+ * the backend's setting.service: Qatar QAR, India USD, others as configured)
+ * and sends it with the country list, so `adminCountries` already carry it;
+ * the India / Qatar lines only cover the time before that list has loaded.
  */
 export function defaultCurrencyFor(visitorCountry: string | null, adminCountries: Country[]): SelectableCurrency {
   const code = visitorCountry?.toUpperCase() ?? null
@@ -57,9 +62,12 @@ export function defaultCurrencyFor(visitorCountry: string | null, adminCountries
 }
 
 /**
- * Qatar customers always see QAR (never AED or another currency): visitors
- * detected in Qatar, and customers who chose Qatar as their delivery country.
+ * The one currency of a shopping market, or null where the customer may choose:
+ * shoppers in Qatar always see and pay QAR, shoppers in India USD. The market
+ * is the visitor's country only — a delivery country chosen at checkout never
+ * changes the shopping currency.
  */
-export function isQatarCustomer(visitorCountry: string | null, shoppingCountry: string, shoppingCountryChosen: boolean): boolean {
-  return visitorCountry === 'QA' || (shoppingCountryChosen && shoppingCountry === 'QA')
+export function marketCurrency(visitorCountry: string | null): SelectableCurrency | null {
+  const code = visitorCountry?.toUpperCase()
+  return code === 'QA' ? 'QAR' : code === 'IN' ? 'USD' : null
 }

@@ -35,3 +35,28 @@
   margin-bottom: 28px;
 }
 
+
+/* Rendering error fallback (pages/errors/ErrorBoundary.tsx), same look as the 404 page. */
+.render-error-title {
+  font-size: 40px;
+}
+
+.render-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.render-error .render-error-home,
+.render-error .render-error-home:hover {
+  background-color: transparent;
+  color: var(--color-text-main);
+  border-color: var(--color-text-main);
+}
+
+@media (max-width: 600px) {
+  .render-error-title {
+    font-size: 30px;
+  }
+}

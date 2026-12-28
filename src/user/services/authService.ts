@@ -66,6 +66,14 @@ export class AuthError extends Error {
 const PASSWORD_RESET_UNAVAILABLE_MESSAGE =
   'Password reset is not available online yet. Please contact S90 Stores customer service to recover your account.'
 
+/**
+ * Password recovery is not available yet: the server has no reset endpoints and
+ * no email / SMS delivery. The Forgot Password page shows the notice up front
+ * while this is false (instead of forms that can only fail). Set it to true only
+ * when the reset endpoints below are implemented.
+ */
+export const PASSWORD_RESET_AVAILABLE = false
+
 /** Password recovery: the server has no reset endpoints yet, so every step fails honestly. */
 function passwordResetUnavailable(): never {
   throw new AuthError(
@@ -120,6 +128,7 @@ const TRANSLATED_CODES = new Set([
   'EMAIL_TAKEN',
   'PHONE_TAKEN',
   'NETWORK_ERROR',
+  'REQUEST_TIMEOUT',
   'VALIDATION_ERROR',
   'CSRF_TOKEN_INVALID',
   'ORIGIN_NOT_ALLOWED',
@@ -298,6 +307,7 @@ const KEEP_PENDING = new Set([
   'LINK_PASSWORD_INVALID',
   'VALIDATION_ERROR',
   'NETWORK_ERROR',
+  'REQUEST_TIMEOUT',
   'TOO_MANY_REQUESTS',
   'INTERNAL_ERROR',
 ])

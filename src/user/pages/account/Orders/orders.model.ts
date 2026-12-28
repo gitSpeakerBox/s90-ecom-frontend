@@ -1,4 +1,5 @@
 import type { Order, OrderItemCustomization, OrderStatus } from '../../../../shared/types/order'
+import { currencyDecimals } from '../../../../shared/services/currencyService'
 
 /**
  * Customer Orders page (/orders, /track-order and their /:orderId details):
@@ -126,16 +127,17 @@ export function filterByTabAndSearch(orders: Order[], tab: OrderCategoryTab, sea
 export function statusCounts(orders: Order[]): Record<OrderStatusFilter, number> {
   return {
     all: orders.length,
-    Processing: orders.filter((o) => o.status === 'Processing').length,
-    Packed: orders.filter((o) => o.status === 'Packed').length,
-    Shipped: orders.filter((o) => o.status === 'Shipped').length,
-    'Out for delivery': orders.filter((o) => o.status === 'Out for delivery').length,
-    Delivered: orders.filter((o) => o.status === 'Delivered').length,
+    Processing: filterByStatus(orders, 'Processing').length,
+    Packed: filterByStatus(orders, 'Packed').length,
+    Shipped: filterByStatus(orders, 'Shipped').length,
+    'Out for delivery': filterByStatus(orders, 'Out for delivery').length,
+    Delivered: filterByStatus(orders, 'Delivered').length,
   }
 }
 
 export function filterByStatus(orders: Order[], status: OrderStatusFilter): Order[] {
-  return status === 'all' ? orders : orders.filter((order) => order.status === status)
+  // Cancelled orders are listed under "All" only.
+  return status === 'all' ? orders : orders.filter((order) => !order.cancelled && order.status === status)
 }
 
 /* ── Pagination ───────────────────────────────────────────────────────── */
@@ -205,7 +207,7 @@ export function paymentStatusKey(order: Order): string {
 
 /** "Pay now" is offered while the payment link is active and the order is unpaid. */
 export const canPayNow = (order: Order): boolean =>
-  order.paymentLink?.status === 'active' && order.paymentStatus === 'pending'
+  !order.cancelled && order.paymentLink?.status === 'active' && order.paymentStatus === 'pending'
 
 /** "Authentic · Shorts · Track · Badges: UEFA, Qatar Airways" for a jersey line. */
 export function itemOptionsText(c: OrderItemCustomization, t: Translate): string {
@@ -218,6 +220,54 @@ export function itemOptionsText(c: OrderItemCustomization, t: Translate): string
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+/* ── Amounts in the customer's currency at checkout ──────────────────── */
+
+export interface OrderMoney {
+  /** Currency the order's amounts are shown in. */
+  currency: string
+  /** An amount of the order (stored in `order.currency`, QAR) in `currency`, rounded as at checkout. */
+  amount: (stored: number) => number
+  /** The order total in `currency`, worked out as the checkout summary showed it. */
+  total: number
+  /** The delivery charge in `currency`. */
+  shippingFee: number
+}
+
+/**
+ * How the customer's order pages show an order's amounts: in the currency the
+ * customer saw at checkout, with the rate saved on that order (never the
+ * visitor's current currency or today's rate). Qatar orders, orders without a
+ * saved currency or rate, and orders already in QAR are shown as stored.
+ * India orders are shown in USD only: an older India order saved with another
+ * currency (e.g. INR, before India moved to USD) is shown as stored, since
+ * its USD amount was never recorded. Display only: stored amounts are unchanged.
+ */
+export function orderMoney(order: Order): OrderMoney {
+  const stored = order.currency
+  const shown = order.displayCurrency?.toUpperCase()
+  const rate = order.exchangeRate
+  const country = order.shippingAddress.country
+  const convertible =
+    // Without a saved display total, a Qatar delivery keeps the earlier rule: shown in QAR.
+    (country !== 'QA' || order.displayTotal !== undefined) &&
+    // A saved display total is what that customer was shown, whatever the currency.
+    (country !== 'IN' || shown === 'USD' || order.displayTotal !== undefined) &&
+    !!shown &&
+    /^[A-Z]{3}$/.test(shown) &&
+    shown !== stored.toUpperCase() &&
+    typeof rate === 'number' &&
+    Number.isFinite(rate) &&
+    rate > 0
+  if (!convertible) return { currency: stored, amount: (value) => value, total: order.total, shippingFee: order.shippingFee }
+
+  const factor = 10 ** currencyDecimals(shown)
+  const amount = (value: number) => Math.round(value * rate * factor) / factor
+  // The saved amounts when the order has them; otherwise as the checkout summary: products after the discount, plus delivery.
+  const shippingFee = order.displayShippingFee ?? amount(order.shippingFee)
+  const total = order.displayTotal ?? Math.max(0, amount(order.subtotal - (order.discount ?? 0)) + shippingFee)
+  return { currency: shown, amount, total, shippingFee }
 }
 
 /* ── Links (the list's filters travel in the query string) ────────────── */

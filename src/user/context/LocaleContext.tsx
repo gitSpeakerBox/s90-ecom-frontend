@@ -14,13 +14,13 @@ import {
   DEFAULT_COUNTRY,
   findCountryByCodeOrName,
 } from '../../shared/data/countries'
-import { BASE_CURRENCY, CHECKOUT_PAYMENT_CURRENCY } from '../../shared/constants/currency'
+import { BASE_CURRENCY } from '../../shared/constants/currency'
 import { loadStorefrontCountries, useStorefrontCountries } from '../../shared/services/countryService'
 import { currencyInfo } from '../../shared/services/currencyService'
 import {
   STORAGE_KEY_CURRENCY,
   defaultCurrencyFor,
-  isQatarCustomer,
+  marketCurrency,
   readSavedCurrency,
   saveCurrency,
   type SelectableCurrency,
@@ -67,8 +67,6 @@ export interface LocaleContextType {
   currencySymbol: string
   /** Canonical base currency of product data in catalog (QAR) */
   baseCurrency: string
-  /** Settlement/checkout payment currency (USD per requirement) */
-  paymentCurrency: string
   /** Countries the admin added and enabled (Admin › Settings › Shipping & Delivery). */
   countries: Country[]
   /** True once the country list has been loaded from the server. */
@@ -159,9 +157,6 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
 
   // Track whether the country was manually chosen by the user
   const isManualRef = useRef<boolean>(isManualCountry())
-  // The same, for rendering (a chosen Qatar delivery locks prices to QAR).
-  const [countryChosen, setCountryChosen] = useState<boolean>(isManualCountry)
-
   // ── Display currency (top bar dropdown) ──
   const [savedCurrency, setSavedCurrency] = useState<SelectableCurrency | null>(readSavedCurrency)
 
@@ -241,14 +236,12 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
       // ignore
     }
     setSelectedCode(newCountry.code)
-    setCountryChosen(true)
   }
 
-  // Independent of the delivery country; Qatar customers always see QAR.
-  const currencyLocked = isQatarCustomer(visitorCountry, country.code, countryChosen)
-  const currency: string = currencyLocked
-    ? BASE_CURRENCY
-    : (savedCurrency ?? defaultCurrencyFor(visitorCountry, storefront.countries))
+  // Independent of the delivery country; Qatar shoppers always see QAR and India shoppers USD.
+  const lockedCurrency = marketCurrency(visitorCountry)
+  const currencyLocked = lockedCurrency !== null
+  const currency: string = lockedCurrency ?? savedCurrency ?? defaultCurrencyFor(visitorCountry, storefront.countries)
   const currencySymbol = currencyInfo(currency)?.symbol || currency
 
   const setCurrency = (code: SelectableCurrency) => {
@@ -257,7 +250,6 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
     saveCurrency(code)
   }
   const baseCurrency = BASE_CURRENCY
-  const paymentCurrency = CHECKOUT_PAYMENT_CURRENCY
 
   const t = (key: string, options?: Record<string, unknown>): string => {
     return i18n.t(key, { lng: language, ...options })
@@ -277,7 +269,6 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
         currencyLocked,
         currencySymbol,
         baseCurrency,
-        paymentCurrency,
         // Until the list loads (or if it cannot), only the current country is offered.
         countries: storefront.countries.length > 0 ? storefront.countries : [country],
         countriesLoaded,

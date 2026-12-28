@@ -64,11 +64,6 @@ export function resolvePreset(
   }
 }
 
-export function isInRange(iso: string, range: DateRange): boolean {
-  const d = parseISODate(iso)
-  return d >= range.start && d <= range.end
-}
-
 export function describeRange(range: DateRange): string {
   const fmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
   const a = fmt.format(range.start)

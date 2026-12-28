@@ -1,3 +1,4 @@
+import { sizedImageUrl } from '../../shared/utils/imageUrl'
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Crop, GalleryHorizontalEnd, ImagePlus, Pencil, Plus, Trash, Upload } from 'lucide-react'
@@ -65,7 +66,7 @@ export function HeroBannersPage() {
       header: 'Image',
       render: (r) => (
         <span className="adm-hero-thumb">
-          <img src={r.image} alt={r.name} loading="lazy" />
+          <img src={sizedImageUrl(r.image, 400)} alt={r.name} loading="lazy" />
         </span>
       ),
     },

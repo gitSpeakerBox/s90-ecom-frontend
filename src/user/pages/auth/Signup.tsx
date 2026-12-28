@@ -4,7 +4,6 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  ChevronRight,
   CheckCircle2,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -22,6 +21,7 @@ import {
 } from '../../../shared/utils/authValidation'
 import { GoogleIcon } from './Login'
 import { SignInFollowUp } from './SignInFollowUp'
+import { AuthBreadcrumb } from './AuthBreadcrumb'
 import { AppleSignInButton } from './AppleSignIn'
 import { useAppleSignIn } from './useAppleSignIn'
 import { BRAND_NAME } from '../../../shared/constants/brand'
@@ -319,28 +319,12 @@ export const Signup: React.FC = () => {
   return (
     <div className="auth-page">
       {/* Breadcrumb Navigation */}
-      <nav
-        className="auth-breadcrumb"
-        aria-label={t('common.breadcrumb', { defaultValue: 'Breadcrumb' })}
-      >
-        <ol className="auth-breadcrumb-list">
-          <li className="auth-breadcrumb-item">
-            <Link to="/">{t('common.home', { defaultValue: 'Home' })}</Link>
-          </li>
-          <li className="auth-breadcrumb-sep" aria-hidden="true">
-            <ChevronRight size={12} />
-          </li>
-          <li className="auth-breadcrumb-item">
-            <Link to="/login">{t('auth.signInTitle', { defaultValue: 'Account' })}</Link>
-          </li>
-          <li className="auth-breadcrumb-sep" aria-hidden="true">
-            <ChevronRight size={12} />
-          </li>
-          <li className="auth-breadcrumb-item auth-breadcrumb-current" aria-current="page">
-            {t('auth.signUpTitle', { defaultValue: 'CREATE ACCOUNT' })}
-          </li>
-        </ol>
-      </nav>
+      <AuthBreadcrumb
+        crumbs={[
+          { label: t('auth.signInTitle', { defaultValue: 'Account' }), to: '/login' },
+          { label: t('auth.signUpTitle', { defaultValue: 'CREATE ACCOUNT' }) },
+        ]}
+      />
 
       {/* Main Registration Card */}
       <div className="auth-card">

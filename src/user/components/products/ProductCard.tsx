@@ -1,6 +1,6 @@
 import React, { useRef, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, Plus, Trash2 } from 'lucide-react'
+import { Heart, Plus, Loader2, Trash2 } from 'lucide-react'
 import { useLocale } from '../../context/LocaleContext'
 import { useCart } from '../../context/CartContext'
 import { useWishlist } from '../../context/WishlistContext'
@@ -11,9 +11,13 @@ import { visibleBadgesFor } from '../../../shared/services/badgeService'
 import { ProductImage } from '../../../shared/components/ProductImage/ProductImage'
 import './ProductCard.css'
 
+const CARD_IMAGE_WIDTHS = [300, 400, 600, 800] as const
+
 export interface ProductCardProps {
   product: Product
   isWishlistPage?: boolean
+  /** Visible without scrolling: its image is requested at once. */
+  priority?: 'eager' | 'high'
   onRemoveFromWishlist?: (product: Product) => void
   isRemoving?: boolean
   onNavigate?: () => void
@@ -22,12 +26,14 @@ export interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   isWishlistPage = false,
+  priority,
   onRemoveFromWishlist,
   isRemoving = false,
   onNavigate,
 }) => {
   const { t, language, currency } = useLocale()
-  const { openQuickAdd } = useCart()
+  const { openQuickAdd, quickAddLoadingSlug } = useCart()
+  const isQuickAddLoading = quickAddLoadingSlug === product.slug
   const { isInWishlist, toggleWishlist } = useWishlist()
   const quickAddBtnRef = useRef<HTMLButtonElement | null>(null)
   const fullWidthAddBtnRef = useRef<HTMLButtonElement | null>(null)
@@ -145,7 +151,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             /* Prevent layout shift */
             width={800}
             height={800}
-            loading="lazy"
+            requestWidths={CARD_IMAGE_WIDTHS}
+            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority === 'high' ? 'high' : undefined}
             decoding="async"
           />
         </Link>
@@ -199,10 +208,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             type="button"
             className="product-card-quick-add-btn"
             onClick={handleQuickAddClick}
+            disabled={isQuickAddLoading}
+            aria-busy={isQuickAddLoading}
             aria-label={t('quickAdd.cardButtonAria', { defaultValue: 'Add to cart' })}
             title={t('quickAdd.cardButtonAria', { defaultValue: 'Add to cart' })}
           >
-            <Plus size={18} strokeWidth={2} aria-hidden="true" />
+            {isQuickAddLoading ? (
+              <Loader2 size={18} strokeWidth={2} className="product-card-spinner" aria-hidden="true" />
+            ) : (
+              <Plus size={18} strokeWidth={2} aria-hidden="true" />
+            )}
           </button>
         )}
       </div>
@@ -253,6 +268,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 type="button"
                 className="product-card-action-btn"
                 onClick={handleFullWidthAddClick}
+                disabled={isQuickAddLoading}
+                aria-busy={isQuickAddLoading}
                 aria-label={t('wishlist.addToCart', { defaultValue: 'ADD TO CART' })}
               >
                 {t('wishlist.addToCart', { defaultValue: 'ADD TO CART' })}

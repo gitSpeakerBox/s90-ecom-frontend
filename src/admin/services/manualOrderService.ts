@@ -13,6 +13,9 @@ import type { CartTotals, CouponDefinition } from '../../shared/services/cartTot
 import { ApiError, apiRequest } from '../../shared/api/client'
 import { fromApiOrder, type ApiCustomerOrder } from '../../shared/services/orderMapping'
 import { addSavedOrder } from './orderAdminService'
+import { adoptProducts } from './productAdminService'
+import type { ApiPaginatedResponse, ApiProductResponse } from '../../shared/api/productMapper'
+import { CURRENCY_CONFIG } from '../../shared/constants/currency'
 
 /**
  * Admin › Orders › Manual Order.
@@ -48,21 +51,34 @@ export function findOrderableProduct(slug: string): Product | undefined {
 export const PRODUCT_TYPE_FILTERS: readonly ProductType[] = PRODUCT_TYPES
 export const PRODUCT_TYPE_FILTER_LABEL: Record<ProductType, string> = { jersey: 'Jerseys', shoe: 'Shoes', clothes: 'Clothes' }
 
-/** Results listed when a type is chosen without a search text (the list scrolls). */
-export const TYPE_BROWSE_LIMIT = 50
+/** Matches listed at once (the list scrolls); typing more narrows them. */
+export const RESULT_LIMIT = 50
+/** Shortest keyword that is searched. */
+export const MIN_SEARCH_LENGTH = 2
+/** Longest keyword the product API accepts. */
+export const MAX_SEARCH_LENGTH = 100
+
+/** The keyword as searched: trimmed, single spaces. */
+export const searchTerm = (query: string) => query.trim().replace(/\s+/g, ' ')
 
 /**
- * Products whose name (or team / brand) matches the query, optionally only
- * those of one product type. With a type and no query: that type's products
- * (up to TYPE_BROWSE_LIMIT), so the admin can pick without typing.
+ * Orderable products of ONE product type matching a keyword, searched by the
+ * server (GET /api/admin/products: every word, in the English or Arabic name,
+ * team, brand or SKU). Nothing is listed without a type and a keyword of at
+ * least MIN_SEARCH_LENGTH characters. Blocked products are left out.
  */
-export function searchProducts(query: string, limit = 8, type: ProductType | null = null): Product[] {
-  const q = query.trim().toLowerCase()
-  if (!q && !type) return []
-  return orderableProducts()
-    .filter((p) => !type || p.productType === type)
-    .filter((p) => !q || [p.name, p.brandOrTeam].some((v) => v?.toLowerCase().includes(q)))
-    .slice(0, q ? limit : TYPE_BROWSE_LIMIT)
+export async function searchProducts(query: string, type: ProductType, signal?: AbortSignal): Promise<{ items: Product[]; more: boolean }> {
+  const q = searchTerm(query)
+  if (q.length < MIN_SEARCH_LENGTH) return { items: [], more: false }
+  const res = await apiRequest<ApiPaginatedResponse<ApiProductResponse>>('/api/admin/products', {
+    query: { type, q, limit: RESULT_LIMIT },
+    scope: 'admin',
+    signal,
+  })
+  return {
+    items: adoptProducts(res.data).filter((p) => p.productType === type && !isProductBlocked(p)),
+    more: res.pagination.total > res.data.length,
+  }
 }
 
 /* ── Jersey options ── */
@@ -109,6 +125,8 @@ export interface ManualOrderLine {
 }
 
 export const MAX_QUANTITY = 99
+/** Most order lines the order API accepts. */
+export const MAX_LINES = 50
 
 export function newLine(product: Product): ManualOrderLine {
   return {
@@ -177,6 +195,41 @@ export function priceLine(line: ManualOrderLine): PricedLine | null {
   }
   unit = Math.round(unit * 100) / 100
   return { line, product, isJersey, unitPrice: unit, lineTotal: Math.round(unit * line.quantity * 100) / 100, options, customization }
+}
+
+/**
+ * What makes two lines the same item: the product and every chosen option that
+ * can change what is sent or charged. Options the product does not offer are
+ * ignored (they are not sent); the order of ticking badges does not matter.
+ */
+export function configurationKey(line: ManualOrderLine): string {
+  const product = findOrderableProduct(line.productSlug)
+  if (!product || product.productType !== 'jersey') return JSON.stringify([line.productSlug, line.size])
+  const chosen = priceLine(line)?.customization
+  const offered = jerseyBadgeOptions(product)
+  const badges = [...offered.badges, ...offered.sponsors]
+    .map((b) => b.id)
+    .filter((id) => line.badgeIds.includes(id) || line.sponsorIds.includes(id))
+    .sort()
+  return JSON.stringify([line.productSlug, line.size, chosen?.version, chosen?.shorts, chosen?.track, badges])
+}
+
+/**
+ * Puts a configured line into the order. An identical configuration already
+ * there gets its quantity raised instead of a second line. `replaceKey` is the
+ * line being edited: it is updated in place, or merged into its twin.
+ */
+export function putLine(lines: ManualOrderLine[], line: ManualOrderLine, replaceKey: string | null = null): { lines: ManualOrderLine[]; error?: string } {
+  const key = configurationKey(line)
+  const twin = lines.find((l) => l.key !== replaceKey && configurationKey(l) === key)
+  if (twin) {
+    const quantity = twin.quantity + line.quantity
+    if (quantity > MAX_QUANTITY) return { lines, error: `At most ${MAX_QUANTITY} of one item: the order already has ${twin.quantity}.` }
+    return { lines: lines.filter((l) => l.key !== replaceKey).map((l) => (l.key === twin.key ? { ...l, quantity } : l)) }
+  }
+  if (replaceKey) return { lines: lines.map((l) => (l.key === replaceKey ? { ...line, key: replaceKey } : l)) }
+  if (lines.length >= MAX_LINES) return { lines, error: `An order can have at most ${MAX_LINES} different items.` }
+  return { lines: [...lines, line] }
 }
 
 /* ── Totals (existing cart rule) ── */
@@ -297,6 +350,62 @@ export interface ManualOrderInput {
   lines: ManualOrderLine[]
   payment: ManualPaymentMethod | ''
   couponCode: string
+  /** Currency the Admin chose for the customer; empty or absent: automatic. */
+  currency?: string
+  /** Registered account the Admin linked the order to (the server checks it). */
+  customerId?: string
+}
+
+/* ── Customer account ── */
+
+/** The form's email and phone, each only once it is complete ('' otherwise). */
+export interface OrderContact {
+  email: string
+  /** "+97433000000" */
+  phone: string
+}
+
+export interface CustomerAccount {
+  id: string
+  name: string
+  email: string | null
+  phone: string | null
+  emailVerified: boolean
+  blocked: boolean
+}
+
+export function orderContact(c: ManualOrderCustomer): OrderContact {
+  const dialCode = phoneCountryFor(c.phoneCountry)?.dialCode
+  return {
+    email: validateEmail(c.email).isValid ? c.email.trim().toLowerCase() : '',
+    phone: dialCode && !validateManualPhone(c.phoneCountry, c.phone) ? `${dialCode}${phoneDigits(c.phone)}` : '',
+  }
+}
+
+/** Whether the order, as typed, may be linked to this account (the server's rule). */
+export function accountCanBeLinked(account: CustomerAccount, contact: OrderContact): boolean {
+  if (account.blocked) return false
+  return account.email ? account.email === contact.email : account.phone !== null && account.phone === contact.phone
+}
+
+/** Customer accounts with this email or phone number (Admin › Users data). */
+export async function findCustomerAccounts(contact: OrderContact, signal?: AbortSignal): Promise<CustomerAccount[]> {
+  const res = await apiRequest<{
+    data: { id: string; name: string; email: string | null; phone: { dialCode: string; number: string } | null; emailVerified: boolean; status: string }[]
+  }>('/api/admin/users/lookup', {
+    method: 'POST',
+    scope: 'admin',
+    body: { ...(contact.email ? { email: contact.email } : {}), ...(contact.phone ? { phone: contact.phone } : {}) },
+    signal,
+  })
+  return res.data.map((u) => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone ? `${u.phone.dialCode}${u.phone.number}` : null,
+    emailVerified: u.emailVerified,
+    blocked: u.status === 'blocked',
+  }))
 }
 
 export type ManualOrderErrors = Partial<Record<keyof ManualOrderCustomer | 'products' | 'payment' | 'couponCode', string>> & {
@@ -352,6 +461,18 @@ export class ManualOrderError extends Error {
 
 let saving = false
 
+/** The currency chosen automatically from the phone number; null: the delivery country decides (server). */
+export function automaticCurrency(phoneCountry: string): 'QAR' | 'USD' | null {
+  const dialCode = phoneCountryFor(phoneCountry)?.dialCode
+  return dialCode === '+974' ? 'QAR' : dialCode === '+91' ? 'USD' : null
+}
+
+/** Currencies an Admin can choose. A Qatar number is never charged in AED. */
+export function manualCurrencyOptions(phoneCountry: string): string[] {
+  const all = Object.keys(CURRENCY_CONFIG)
+  return automaticCurrency(phoneCountry) === 'QAR' ? all.filter((code) => code !== 'AED') : all
+}
+
 /** The order request: choices only, never prices (the server prices everything). */
 export function manualOrderRequest(input: ManualOrderInput) {
   const c = input.customer
@@ -359,6 +480,7 @@ export function manualOrderRequest(input: ManualOrderInput) {
   const coupon = input.couponCode.trim()
   return {
     contact: { email: c.email.trim() },
+    ...(input.customerId ? { customerId: input.customerId } : {}),
     shippingAddress: {
       fullName: c.name.trim(),
       phone: { dialCode: phoneCountryFor(c.phoneCountry)?.dialCode ?? '', number: phoneDigits(c.phone) },
@@ -385,6 +507,8 @@ export function manualOrderRequest(input: ManualOrderInput) {
       }
     }),
     ...(coupon ? { couponCode: coupon } : {}),
+    // The server refuses a currency it cannot price.
+    ...((input.currency || automaticCurrency(c.phoneCountry)) ? { displayCurrency: input.currency || automaticCurrency(c.phoneCountry) } : {}),
     paymentMethod: input.payment ? API_PAYMENT_METHOD[input.payment] : '',
   }
 }

@@ -13,6 +13,7 @@ import { useAdminAuth } from '../context/AdminAuthContext'
 import { ApiError, errorMessage } from '../../shared/api/client'
 import { loadShippingSettings } from '../../shared/services/shippingService'
 import { loadStorefrontCountries } from '../../shared/services/countryService'
+import { flagStyle } from '../../shared/utils/flags'
 import {
   COUNTRY_FIELD_OF_PATH,
   DELIVERY_DAYS_MAX,
@@ -133,7 +134,7 @@ export function SettingsPage() {
       header: 'Country',
       render: (r) => (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-          <span className={`fi fi-${r.flag}`} aria-hidden="true" style={{ fontSize: 18, flexShrink: 0 }} />
+          <span className={`fi fi-${r.flag}`} aria-hidden="true" style={{ fontSize: 18, flexShrink: 0, ...flagStyle(r.flag) }} />
           <span>
             <span className="adm-cell-primary">
               {r.name.en}{' '}
@@ -631,7 +632,7 @@ function CountryForm({
               onChange={(e) => set('countryCode', e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
               {...invalid('countryCode')}
             />
-            {flag && <span className={`fi fi-${flag}`} aria-hidden="true" style={{ fontSize: 20, flexShrink: 0 }} />}
+            {flag && <span className={`fi fi-${flag}`} aria-hidden="true" style={{ fontSize: 20, flexShrink: 0, ...flagStyle(flag) }} />}
           </span>
           {fieldError('countryCode') ?? (
             <span className="adm-hint">{row ? 'The code cannot change. Delete and add the country to use another.' : 'Two letters; also sets the flag.'}</span>

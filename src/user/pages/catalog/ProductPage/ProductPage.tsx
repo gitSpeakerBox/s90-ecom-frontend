@@ -20,6 +20,9 @@ import { hasSizeGuide } from '../../../components/products/sizeGuideAvailability
 import { ProductComparison } from './components/ProductComparison'
 import { RelatedProducts } from './components/RelatedProducts'
 import { ProductReels } from './components/ProductReels'
+import { usePageMeta, pageTitle, canonicalPathOf } from '../../../hooks/usePageMeta'
+import { absoluteUrl, metaDescription } from '../../../../shared/utils/pageMeta'
+import { galleryImagesOf, productStructuredData } from './productPage.model'
 import './ProductPage.css'
 
 /** Product page (`/product/:slug`). A new slug starts with a fresh page state. */
@@ -33,6 +36,21 @@ const ProductPageContent: React.FC<{ slug: string }> = ({ slug }) => {
   const page = useProductPage(slug)
   const { rawProduct, product, kind } = page
   const { isJersey } = kind
+
+  const notFound = !page.isLoading && !page.errorText && (!rawProduct || !product)
+  usePageMeta(
+    rawProduct && product
+      ? {
+          title: pageTitle(product.name),
+          description: metaDescription(product.description) || undefined,
+          image: galleryImagesOf(rawProduct)[0],
+          type: 'product',
+          jsonLd: productStructuredData(rawProduct, product, absoluteUrl(canonicalPathOf(`/product/${rawProduct.slug}`, ''))),
+        }
+      : notFound
+        ? { title: pageTitle(t('common.productNotFound')), noindex: true }
+        : null
+  )
 
   if (page.isLoading) return <ProductLoading />
   if (page.errorText) return <ProductLoadError message={page.errorText} onRetry={page.retry} />

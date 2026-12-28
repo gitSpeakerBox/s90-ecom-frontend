@@ -1,0 +1,343 @@
+/* My Rewards (Profile section). Cards and buttons come from Profile.css. */
+
+/* ── Unlocked reward ── */
+.rewards-unlocked {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 24px 20px;
+  border: 1px solid #c9a24a;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fdf8ea 0%, #ffffff 70%);
+  text-align: center;
+}
+
+.rewards-unlocked p {
+  margin: 0;
+}
+
+.rewards-unlocked__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: #111111;
+  color: #f1d58a;
+}
+
+.rewards-unlocked__eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-eyebrow, 0.14em);
+  text-transform: uppercase;
+  color: #7a5c12;
+}
+
+[dir="rtl"] .rewards-unlocked__eyebrow {
+  letter-spacing: 0;
+  font-size: 15px;
+}
+
+.rewards-unlocked__title {
+  font-size: 15px;
+}
+
+.rewards-unlocked__amount {
+  font-family: var(--font-headline);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.rewards-unlocked__ready {
+  font-size: 13px;
+  color: var(--color-text-muted, #6b6b6b);
+}
+
+.rewards-unlocked .rewards-code {
+  align-self: stretch;
+  margin-top: 8px;
+}
+
+.rewards-unlocked .rewards-meta {
+  align-self: stretch;
+}
+
+/* Shown once when the milestone has just been reached: the card settles in and light passes over it. */
+.rewards-unlocked.is-new {
+  animation: rewards-pop 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.rewards-unlocked.is-new::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(241, 213, 138, 0.55), transparent);
+  transform: translateX(-120%);
+  animation: rewards-sweep 1.2s ease 0.35s 2;
+  pointer-events: none;
+}
+
+.rewards-unlocked.is-new .rewards-unlocked__icon {
+  animation: rewards-ring 1.2s ease 0.3s 2;
+}
+
+/* ── Progress ── */
+.rewards-progress__reached {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background-color: #eef7ee;
+  color: #1c6b2a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rewards-progress__reached svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.rewards-progress__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+}
+
+.rewards-progress__count {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.rewards-progress__percent {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted, #6b6b6b);
+}
+
+.rewards-bar {
+  height: 14px;
+  border-radius: 999px;
+  background-color: #ececec;
+  overflow: hidden;
+}
+
+/* A block child starts on the reading side, so the bar fills from the right in Arabic. */
+.rewards-bar__fill {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #111111, #4a3b17 60%, #b8892b);
+  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[dir="rtl"] .rewards-bar__fill {
+  background: linear-gradient(270deg, #111111, #4a3b17 60%, #b8892b);
+}
+
+.rewards-bar__fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: rewards-shimmer 3.2s ease-in-out infinite;
+}
+
+[dir="rtl"] .rewards-bar__fill::after {
+  animation-direction: reverse;
+}
+
+.rewards-progress__message {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.rewards-progress__facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-hairline, #e5e5e5);
+}
+
+.rewards-progress__facts dt {
+  font-size: 12px;
+  color: var(--color-text-muted, #6b6b6b);
+}
+
+.rewards-progress__facts dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rewards-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted, #6b6b6b);
+}
+
+/* ── Voucher history ── */
+.rewards-list__title {
+  margin: 8px 0 0;
+}
+
+.rewards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rewards-voucher {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rewards-voucher__top,
+.rewards-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rewards-voucher__amount {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rewards-voucher__status {
+  padding: 3px 10px;
+  border: 1px solid var(--color-border-hairline, #e5e5e5);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.rewards-code {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background-color: var(--color-product-bg, #f6f6f6);
+}
+
+.rewards-code__value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  unicode-bidi: isolate;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.rewards-voucher--redeemed .rewards-code__value,
+.rewards-voucher--expired .rewards-code__value {
+  color: var(--color-text-muted, #6b6b6b);
+  text-decoration: line-through;
+}
+
+.rewards-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #6b6b6b);
+}
+
+@keyframes rewards-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  55%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes rewards-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rewards-sweep {
+  to {
+    transform: translateX(350%);
+  }
+}
+
+[dir="rtl"] .rewards-unlocked.is-new::after {
+  display: none;
+}
+
+@keyframes rewards-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(201, 162, 74, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgba(201, 162, 74, 0);
+  }
+}
+
+@media (max-width: 640px) {
+  .rewards-unlocked {
+    padding: 22px 16px 16px;
+  }
+
+  .rewards-unlocked__amount {
+    font-size: 28px;
+  }
+
+  .rewards-progress__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rewards-bar__fill {
+    transition: none;
+  }
+
+  .rewards-bar__fill::after,
+  .rewards-unlocked.is-new::after {
+    display: none;
+  }
+
+  .rewards-unlocked.is-new,
+  .rewards-unlocked.is-new .rewards-unlocked__icon {
+    animation: none;
+  }
+}

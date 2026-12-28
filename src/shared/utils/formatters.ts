@@ -4,7 +4,7 @@
  * Integrates centralized currency conversion from base catalog currency (QAR).
  */
 
-import { convertCurrency, currencyDecimals } from '../services/currencyService'
+import { canConvertCurrency, convertCurrency, currencyDecimals } from '../services/currencyService'
 import { BASE_CURRENCY } from '../constants/currency'
 
 export interface FormatPriceOptions {
@@ -17,22 +17,26 @@ export interface FormatPriceOptions {
 /**
  * Formats a monetary amount into a localized currency string.
  * Automatically converts from base currency (QAR) to display currency unless alreadyConverted is true.
+ * When either currency has no known rate, the amount is shown unconverted in
+ * its own currency (`fromCurrency`), never relabelled as the display currency.
  *
  * Preserves Arabic RTL direction and number formatting rules (Western digits).
  */
 export function formatPrice(
   amount: number,
   language: string = 'en',
-  currency: string = BASE_CURRENCY,
+  displayCurrency: string = BASE_CURRENCY,
   options?: FormatPriceOptions
 ): string {
+  const { fromCurrency = BASE_CURRENCY, alreadyConverted = false } = options || {}
+  const convertible = alreadyConverted || canConvertCurrency(displayCurrency, fromCurrency)
+  const currency = convertible ? displayCurrency : fromCurrency
+
   if (amount === undefined || amount === null || isNaN(amount)) {
     return `${currency} 0.00`
   }
 
-  const { fromCurrency = BASE_CURRENCY, alreadyConverted = false } = options || {}
-
-  const finalAmount = alreadyConverted
+  const finalAmount = alreadyConverted || !convertible
     ? amount
     : convertCurrency(amount, currency, fromCurrency)
 

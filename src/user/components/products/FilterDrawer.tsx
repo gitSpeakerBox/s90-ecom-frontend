@@ -4,11 +4,14 @@ import { useLocale } from '../../context/LocaleContext'
 import type { Product, ProductType } from '../../../shared/types/product'
 import type { ProductFacets, ProductFilterOptions } from '../../services/productService'
 import {
+  parsePriceFilter,
   FILTER_CONFIG_BY_TYPE,
   catalogFilterSections,
   computeOptionCounts,
   priceBoundsFor,
 } from './filterConfig'
+import { BASE_CURRENCY } from '../../../shared/constants/currency'
+import { canConvertCurrency, getExchangeRate } from '../../../shared/services/currencyService'
 import type { FilterSectionConfig } from './filterConfig'
 import './FilterDrawer.css'
 
@@ -23,30 +26,6 @@ export interface FilterDrawerProps {
   sort: string
   onApply: (filters: ProductFilterOptions, sort: string) => void
   triggerButtonRef?: React.RefObject<HTMLButtonElement | null>
-}
-
-function parsePriceRange(
-  priceVal: string | undefined,
-  defaultMin: number,
-  defaultMax: number
-): { min: number; max: number } {
-  if (!priceVal || priceVal === 'all') {
-    return { min: defaultMin, max: defaultMax }
-  }
-  if (priceVal === 'under-150') return { min: defaultMin, max: 150 }
-  if (priceVal === '150-200') return { min: 150, max: 200 }
-  if (priceVal === 'over-200') return { min: 200, max: defaultMax }
-  if (priceVal === 'under-500') return { min: defaultMin, max: 500 }
-  if (priceVal === '500-1000') return { min: 500, max: 1000 }
-  if (priceVal === '1000-2500') return { min: 1000, max: 2500 }
-  if (priceVal === 'over-2500') return { min: 2500, max: defaultMax }
-  const parts = priceVal.split('-')
-  if (parts.length === 2) {
-    const min = Number(parts[0]) || defaultMin
-    const max = Number(parts[1]) || defaultMax
-    return { min, max }
-  }
-  return { min: defaultMin, max: defaultMax }
 }
 
 export const FilterDrawer: React.FC<FilterDrawerProps> = ({
@@ -78,13 +57,20 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     ...activeFilters,
   }))
   const [tempSort, setTempSort] = useState<string>(sort)
-  const initialPrice = parsePriceRange(
-    activeFilters.price as string | undefined,
-    defaultMinPrice,
-    defaultMaxPrice
-  )
-  const [minPriceInput, setMinPriceInput] = useState<number>(initialPrice.min)
-  const [maxPriceInput, setMaxPriceInput] = useState<number>(initialPrice.max)
+  const initialPrice = parsePriceFilter(activeFilters.price as string | undefined)
+  // The chosen limits in QAR (null: that end of the range), and the text being typed.
+  const [minPrice, setMinPrice] = useState<number | null>(initialPrice.min ?? null)
+  const [maxPrice, setMaxPrice] = useState<number | null>(initialPrice.max ?? null)
+  const [minDraft, setMinDraft] = useState<string | null>(null)
+  const [maxDraft, setMaxDraft] = useState<string | null>(null)
+
+  // Prices are shown and typed in the visitor's currency and queried in QAR.
+  const priceCurrency = canConvertCurrency(currency) ? currency : BASE_CURRENCY
+  const rate = getExchangeRate(priceCurrency)
+  const boundMin = Math.floor(defaultMinPrice * rate)
+  const boundMax = Math.ceil(defaultMaxPrice * rate)
+  const shownMin = minPrice === null ? boundMin : Math.round(minPrice * rate)
+  const shownMax = maxPrice === null ? boundMax : Math.round(maxPrice * rate)
 
   // Track previous open state to sync on drawer open without setState in effect
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
@@ -93,13 +79,11 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     if (isOpen) {
       setTempFilters({ ...activeFilters })
       setTempSort(sort)
-      const parsed = parsePriceRange(
-        activeFilters.price as string | undefined,
-        defaultMinPrice,
-        defaultMaxPrice
-      )
-      setMinPriceInput(parsed.min)
-      setMaxPriceInput(parsed.max)
+      const parsed = parsePriceFilter(activeFilters.price as string | undefined)
+      setMinPrice(parsed.min ?? null)
+      setMaxPrice(parsed.max ?? null)
+      setMinDraft(null)
+      setMaxDraft(null)
     }
   }
 
@@ -212,37 +196,37 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     }))
   }
 
-  // Update min price
-  const handleMinPriceChange = (newMin: number) => {
-    const min = Math.max(defaultMinPrice, Math.min(newMin, maxPriceInput))
-    setMinPriceInput(min)
-    if (min === defaultMinPrice && maxPriceInput === defaultMaxPrice) {
-      setTempFilters((prev) => ({ ...prev, price: 'all' }))
-    } else {
-      setTempFilters((prev) => ({ ...prev, price: `${min}-${maxPriceInput}` }))
-    }
+  const applyPrice = (min: number | null, max: number | null) => {
+    setMinPrice(min)
+    setMaxPrice(max)
+    const price = min !== null && max !== null ? `${min}-${max}` : min !== null ? `min-${min}` : max !== null ? `max-${max}` : 'all'
+    setTempFilters((prev) => ({ ...prev, price }))
   }
 
-  // Update max price
-  const handleMaxPriceChange = (newMax: number) => {
-    const max = Math.max(minPriceInput, Math.min(newMax, defaultMaxPrice))
-    setMaxPriceInput(max)
-    if (minPriceInput === defaultMinPrice && max === defaultMaxPrice) {
-      setTempFilters((prev) => ({ ...prev, price: 'all' }))
-    } else {
-      setTempFilters((prev) => ({ ...prev, price: `${minPriceInput}-${max}` }))
-    }
+  /** A typed or dragged amount (visitor's currency) → QAR, rounded so that the amount itself stays included. */
+  const toQar = (amount: number, round: (n: number) => number) => (rate === 1 ? amount : round((amount / rate) * 100) / 100)
+
+  const commitMin = (amount: number) => {
+    const value = Math.min(Math.max(amount, boundMin), shownMax)
+    applyPrice(value <= boundMin ? null : toQar(value, Math.floor), maxPrice)
   }
 
-  // Single range slider change (controls max price)
-  const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = Number(e.target.value)
-    setMaxPriceInput(val)
-    if (minPriceInput === defaultMinPrice && val === defaultMaxPrice) {
-      setTempFilters((prev) => ({ ...prev, price: 'all' }))
-    } else {
-      setTempFilters((prev) => ({ ...prev, price: `${minPriceInput}-${val}` }))
-    }
+  const commitMax = (amount: number) => {
+    const value = Math.max(Math.min(amount, boundMax), shownMin)
+    applyPrice(minPrice, value >= boundMax ? null : toQar(value, Math.ceil))
+  }
+
+  // Typed values are checked when the field is left, so digits can be entered freely.
+  const commitMinDraft = () => {
+    if (minDraft === null) return
+    setMinDraft(null)
+    commitMin(minDraft.trim() === '' ? boundMin : Number(minDraft))
+  }
+
+  const commitMaxDraft = () => {
+    if (maxDraft === null) return
+    setMaxDraft(null)
+    commitMax(maxDraft.trim() === '' ? boundMax : Number(maxDraft))
   }
 
   // Clear All button inside drawer
@@ -262,8 +246,10 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     }
     setTempFilters(cleared)
     setTempSort('featured')
-    setMinPriceInput(defaultMinPrice)
-    setMaxPriceInput(defaultMaxPrice)
+    setMinPrice(null)
+    setMaxPrice(null)
+    setMinDraft(null)
+    setMaxDraft(null)
   }
 
   // Apply Filter button inside drawer
@@ -451,15 +437,17 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                           <div className="filter-price-field">
                             <span className="filter-price-label">{t('filters.min')}</span>
                             <div className="filter-price-input-box">
-                              <span className="filter-price-curr">{currency}</span>
+                              <span className="filter-price-curr">{priceCurrency}</span>
                               <input
                                 type="number"
-                                min={defaultMinPrice}
-                                max={maxPriceInput}
-                                value={minPriceInput}
-                                onChange={(e) =>
-                                  handleMinPriceChange(Number(e.target.value))
-                                }
+                                min={boundMin}
+                                max={shownMax}
+                                value={minDraft ?? shownMin}
+                                onChange={(e) => setMinDraft(e.target.value)}
+                                onBlur={commitMinDraft}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitMinDraft()
+                                }}
                                 className="filter-price-num-input"
                                 aria-label={t('filters.minPriceAria')}
                               />
@@ -471,15 +459,17 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                           <div className="filter-price-field">
                             <span className="filter-price-label">{t('filters.max')}</span>
                             <div className="filter-price-input-box">
-                              <span className="filter-price-curr">{currency}</span>
+                              <span className="filter-price-curr">{priceCurrency}</span>
                               <input
                                 type="number"
-                                min={minPriceInput}
-                                max={defaultMaxPrice}
-                                value={maxPriceInput}
-                                onChange={(e) =>
-                                  handleMaxPriceChange(Number(e.target.value))
-                                }
+                                min={shownMin}
+                                max={boundMax}
+                                value={maxDraft ?? shownMax}
+                                onChange={(e) => setMaxDraft(e.target.value)}
+                                onBlur={commitMaxDraft}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitMaxDraft()
+                                }}
                                 className="filter-price-num-input"
                                 aria-label={t('filters.maxPriceAria')}
                               />
@@ -491,17 +481,20 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                         <div className="filter-price-slider-wrap">
                           <input
                             type="range"
-                            min={defaultMinPrice}
-                            max={defaultMaxPrice}
-                            step={section.step || 5}
-                            value={maxPriceInput}
-                            onChange={handleSliderChange}
+                            min={boundMin}
+                            max={boundMax}
+                            step={rate === 1 ? section.step || 5 : 1}
+                            value={shownMax}
+                            onChange={(e) => {
+                              setMaxDraft(null)
+                              commitMax(Number(e.target.value))
+                            }}
                             className="filter-price-range-slider"
                             aria-label={t('filters.priceCeilingAria')}
                           />
                           <div className="filter-price-slider-ticks">
-                            <span>{currency} {defaultMinPrice}</span>
-                            <span>{currency} {defaultMaxPrice}</span>
+                            <span>{priceCurrency} {boundMin}</span>
+                            <span>{priceCurrency} {boundMax}</span>
                           </div>
                         </div>
                       </div>

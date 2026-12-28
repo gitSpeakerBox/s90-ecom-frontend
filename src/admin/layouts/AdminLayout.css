@@ -478,13 +478,6 @@
   }
 }
 
-@media (max-width: 640px) {
-
-  .adm-topbar__store span {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .adm-sidebar {
     transition: none;

@@ -37,12 +37,16 @@ const SEARCH_TYPE_TERMS: Record<ProductType, string> = {
 
 /* ───────────── Products of the cart and the wishlist ───────────── */
 
-/** Slugs the server answered 404 for (deleted, blocked or draft): not requested again this session. */
+/** How long an answer about a cart / wishlist product is trusted before it is asked again. */
+export const PRODUCT_FRESH_MS = 5 * 60 * 1000
+/** When the server last answered for a slug (the product, or "not offered"). */
+const checkedAt = new Map<string, number>()
+const isFresh = (slug: string) => Date.now() - (checkedAt.get(slug) ?? -Infinity) < PRODUCT_FRESH_MS
+
+/** Slugs the server last answered 404 for (deleted, blocked or draft): asked again when stale. */
 const missingSlugs = new Set<string>()
 /** Slugs whose last request failed (offline, server error): requested again on the next call. */
 const failedSlugs = new Set<string>()
-/** Slugs already answered this session (a product can answer under a newer slug). */
-const checkedSlugs = new Set<string>()
 /** Requests in flight, so a slug is never requested twice at the same time. */
 const slugLookups = new Map<string, Promise<void>>()
 
@@ -77,7 +81,7 @@ export function isStorefrontProductLookupFailed(slug: string): boolean {
 
 /** True while this product is neither loaded nor answered as missing nor failed. */
 export function isStorefrontProductPending(slug: string): boolean {
-  return !getProductBySlug(slug) && !missingSlugs.has(slug) && !failedSlugs.has(slug) && !checkedSlugs.has(slug)
+  return !getProductBySlug(slug) && !failedSlugs.has(slug) && !checkedAt.has(slug)
 }
 
 /** At most this many product requests at a time. */
@@ -85,14 +89,13 @@ const MAX_PARALLEL_LOOKUPS = 4
 
 /**
  * Loads only the products these slugs name (cart lines, wishlist entries)
- * from `GET /api/products/slug/:slug`. Products already loaded, known to be
- * gone or being requested are not requested again. Never rejects: a failed
+ * from `GET /api/products/slug/:slug`. A product answered in the last five
+ * minutes, or being requested, is not requested again; older answers (also
+ * "not offered") are refreshed while the product stays on screen. Never rejects: a failed
  * request is marked (isStorefrontProductLookupFailed) and retried next call.
  */
 export async function ensureStorefrontProducts(slugs: readonly string[]): Promise<void> {
-  const wanted = [...new Set(slugs)].filter(
-    (slug) => slug && !getProductBySlug(slug) && !missingSlugs.has(slug) && !checkedSlugs.has(slug)
-  )
+  const wanted = [...new Set(slugs)].filter((slug) => slug && !isFresh(slug))
   const inFlight = wanted.flatMap((slug) => {
     const running = slugLookups.get(slug)
     return running ? [running] : []
@@ -112,11 +115,10 @@ export async function ensureStorefrontProducts(slugs: readonly string[]): Promis
     while (next < started.length) {
       const { slug, finish } = started[next++]
       try {
-        const product = await fetchStorefrontProductBySlug(slug)
-        if (product) checkedSlugs.add(slug)
-        else missingSlugs.add(slug)
+        await fetchStorefrontProductBySlug(slug)
       } catch {
-        failedSlugs.add(slug)
+        // A product already shown stays shown when only its refresh fails.
+        if (!getProductBySlug(slug)) failedSlugs.add(slug)
       } finally {
         slugLookups.delete(slug)
         finish()
@@ -232,10 +234,15 @@ export async function fetchStorefrontProductBySlug(
       { scope: 'customer', signal }
     )
     const product = mapApiProduct(res.data)
+    checkedAt.set(slug, Date.now())
+    missingSlugs.delete(slug)
     upsertCatalogProducts([product])
     return product
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
+      checkedAt.set(slug, Date.now())
+      missingSlugs.add(slug)
+      notifyLookups()
       return null
     }
     throw err
@@ -252,6 +259,10 @@ export interface StorefrontProductQuery {
   teams?: string[]
   brands?: string[]
   colors?: string[]
+  /** Jersey season filter. */
+  seasons?: string[]
+  /** Shoe type filter. */
+  styles?: string[]
   minPrice?: number
   maxPrice?: number
   featured?: boolean
@@ -290,6 +301,8 @@ export async function fetchStorefrontProducts(
       teams: toCsvParam(query.teams),
       brands: toCsvParam(query.brands),
       colors: toCsvParam(query.colors),
+      seasons: toCsvParam(query.seasons),
+      styles: toCsvParam(query.styles),
       minPrice: query.minPrice !== undefined ? query.minPrice : undefined,
       maxPrice: query.maxPrice !== undefined ? query.maxPrice : undefined,
       featured: query.featured,
@@ -372,17 +385,27 @@ export async function fetchRelatedStorefrontProducts(
   type: ProductType,
   excludeSlug: string,
   signal?: AbortSignal,
-  limit: number = 6
+  limit: number = 6,
+  category?: string
 ): Promise<Product[]> {
-  const result = await fetchStorefrontProducts({
-    type,
-    page: 1,
-    limit: Math.min(100, limit + 4),
-    sort: 'featured',
-    view: 'card',
-    signal,
-  })
-  return result.items.filter((p) => p.slug !== excludeSlug).slice(0, limit)
+  const load = async (inCategory?: string) => {
+    const result = await fetchStorefrontProducts({
+      type,
+      category: inCategory,
+      page: 1,
+      limit: Math.min(100, limit + 4),
+      sort: 'featured',
+      view: 'card',
+      signal,
+    })
+    return result.items.filter((p) => p.slug !== excludeSlug)
+  }
+  const related = category ? await load(category) : []
+  if (related.length < limit) {
+    const seen = new Set(related.map((p) => p.slug))
+    related.push(...(await load()).filter((p) => !seen.has(p.slug)))
+  }
+  return related.slice(0, limit)
 }
 
 /**

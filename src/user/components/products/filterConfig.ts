@@ -220,30 +220,42 @@ function swatchFor(value: string, products: Product[]): string | undefined {
 }
 
 /**
- * Price slider bounds. Jerseys and Shoes keep their fixed ranges; Clothes use
- * the range of the products themselves (server facets when loaded), rounded
- * outwards to the slider step.
+ * The price range of a `price` filter value, in QAR (the currency product prices
+ * are stored and queried in): "250-300", "min-250", "max-300", and the older
+ * "under-150" / "over-200" forms of saved links.
+ */
+export function parsePriceFilter(price: string | undefined): { min?: number; max?: number } {
+  if (!price || price === 'all') return {}
+  if (price === 'under-150') return { max: 149.99 }
+  if (price === 'over-200') return { min: 200.01 }
+  const single = /^(min|max|over|under)-(\d+(?:\.\d+)?)$/.exec(price)
+  if (single) return single[1] === 'min' || single[1] === 'over' ? { min: Number(single[2]) } : { max: Number(single[2]) }
+  const range = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(price)
+  if (range && Number(range[1]) <= Number(range[2])) return { min: Number(range[1]), max: Number(range[2]) }
+  return {}
+}
+
+/**
+ * Price slider bounds in QAR: the range of the products themselves (server facets
+ * when loaded), rounded outwards to the slider step. Until then Jerseys and Shoes
+ * use their usual ranges and Clothes the loaded products' range.
  */
 export function priceBoundsFor(
   pageType: ProductType,
   products: Product[],
   facets: ProductFacets | null = null
 ): { min: number; max: number } {
-  switch (pageType) {
-    case 'jersey':
-      return { min: 200, max: 400 }
-    case 'shoe':
-      return { min: 300, max: 800 }
-    case 'clothes': {
-      const fromFacets = facets?.type === 'clothes' ? facets.price : null
-      const prices = products.map((p) => p.price).filter((n) => Number.isFinite(n))
-      const min = fromFacets?.min ?? (prices.length ? Math.min(...prices) : 0)
-      const max = fromFacets?.max ?? (prices.length ? Math.max(...prices) : 0)
-      const lo = Math.max(0, Math.floor(min / 5) * 5)
-      const hi = Math.max(lo + 5, Math.ceil(max / 5) * 5)
-      return { min: lo, max: hi }
-    }
+  const step = pageType === 'shoe' ? 10 : 5
+  const outwards = (min: number, max: number) => {
+    const lo = Math.max(0, Math.floor(min / step) * step)
+    return { min: lo, max: Math.max(lo + step, Math.ceil(max / step) * step) }
   }
+  const fromFacets = facets?.type === pageType ? facets.price : null
+  if (fromFacets) return outwards(fromFacets.min, fromFacets.max)
+  if (pageType === 'jersey') return { min: 200, max: 400 }
+  if (pageType === 'shoe') return { min: 300, max: 800 }
+  const prices = products.map((p) => p.price).filter((n) => Number.isFinite(n))
+  return prices.length ? outwards(Math.min(...prices), Math.max(...prices)) : outwards(0, 0)
 }
 
 export function computeClothesOptionCounts(
@@ -282,12 +294,10 @@ export function computeJerseyOptionCounts(
     }
     case 'season': {
       return products.filter((p) => {
-        const text = `${p.name} ${p.description} ${p.sku}`.toLowerCase()
+        const text = `${p.name} ${p.description}`.toLowerCase()
         if (val === 'retro') {
-          return (
-            (p.category && p.category.toLowerCase().includes('retro')) ||
-            text.includes('19')
-          )
+          // Same rule as the server: never the SKU.
+          return /retro|\b19\d{2}\b/i.test(p.name) || /\b19\d{2}\b/.test(p.description || '') || (p.category || '').toLowerCase().includes('retro')
         }
         return text.includes(val)
       }).length

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Eye, FileDown, ReceiptText } from 'lucide-react'
 import type { Order, OrderStatus } from '../../shared/types/order'
 import { PageHeader } from '../components/PageHeader'
@@ -7,21 +7,18 @@ import { Dialog } from '../components/Dialog'
 import { ResultCount, SearchInput, SelectFilter } from '../components/Filters'
 import { DataTable } from '../components/DataTable'
 import type { Column, SortState } from '../utils/table'
-import { sortRows } from '../utils/table'
 import { Pagination } from '../components/Pagination'
 import { EmptyState } from '../components/EmptyState'
+import { OrdersLoadNotice, OrdersUnavailableState } from '../components/OrdersLoadNotice'
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadge'
 import { useAdminData } from '../context/AdminDataContext'
-import { usePagination } from '../hooks/usePagination'
-import { earliestOrderDate, getPaymentStatus, listOrders, orderUnits } from '../services/orderAdminService'
-import {
-  convertOrderAmount,
-  filterSalesOrders,
-  displayOrderAmount,
-  REPORT_CURRENCY_SYMBOL,
-  orderDiscount,
-  paymentMethodOptions,
-} from '../services/salesReportService'
+import { ADMIN_PAGE_SIZE, type PaginationState } from '../hooks/usePagination'
+import { useAdminQuery, type LoadState } from '../hooks/useAdminQuery'
+import { errorMessage } from '../../shared/api/client'
+import { getPaymentStatus, orderUnits } from '../services/orderAdminService'
+import { convertOrderAmount, displayOrderAmount, REPORT_CURRENCY_SYMBOL, orderDiscount } from '../services/salesReportService'
+import { fetchAllReportOrders, fetchReportOrders, fetchSalesSummary, paymentMethodTypes, reportFiltersKey } from '../services/orderReportService'
+import type { ReportFilters, ReportSortKey } from '../services/orderReportService'
 import type { PaymentMethodType } from '../services/salesReportService'
 import { buildSalesReportPdf } from '../services/salesReportPdf'
 import { downloadPdf } from '../utils/pdf'
@@ -29,30 +26,57 @@ import { REPORT_PRESETS, describeRange, resolvePreset } from '../utils/dateRange
 import { ORDER_STATUSES, ORDER_STATUS_META } from '../utils/status'
 import { BASE_REVENUE_CURRENCY, REVENUE_CURRENCIES } from '../utils/revenueCurrency'
 import type { RevenueCurrency } from '../utils/revenueCurrency'
-import { formatDate, num, toISODate } from '../utils/format'
+import { formatDate, num, toISODate, todayISO } from '../utils/format'
 import type { DatePreset } from '../types/admin'
 import { ProductImage } from '../../shared/components/ProductImage/ProductImage'
 import './SalesReportsPage.css'
 
 
 export function SalesReportsPage() {
-  useAdminData() // subscribe: re-render after every admin commit (e.g. order status changes)
+  const { notify } = useAdminData()
+  const today = todayISO()
   const [query, setQuery] = useState('')
+  // The search is sent to the server once typing pauses.
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(query.trim()), 300)
+    return () => clearTimeout(t)
+  }, [query])
   const [preset, setPreset] = useState<DatePreset>('all')
-  const [custom, setCustom] = useState(() => {
-    const today = toISODate(new Date())
-    return { from: earliestOrderDate() ?? today, to: today }
-  })
+  const [custom, setCustom] = useState(() => ({ from: today, to: today }))
   const [payment, setPayment] = useState<PaymentMethodType | 'all'>('all')
   const [status, setStatus] = useState<OrderStatus | 'all'>('all')
   const [currency, setCurrency] = useState<RevenueCurrency>(BASE_REVENUE_CURRENCY)
   const [sort, setSort] = useState<SortState>({ key: 'date', dir: 'desc' })
+  const [page, setPage] = useState(1)
   const [viewId, setViewId] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
 
-  const all = listOrders()
-  const range = resolvePreset(preset, { earliest: earliestOrderDate(), custom })
+  // Calculated, filtered, sorted and paged by the server over every matching order.
+  const filters: ReportFilters = { range: preset === 'all' ? null : resolvePreset(preset, { custom }), status, payment, query: search }
+  const filtersKey = `${reportFiltersKey(filters)}|${today}`
+  const summary = useAdminQuery(filtersKey, () => fetchSalesSummary(filters, { top: 1 }))
+  const list = useAdminQuery(`${filtersKey}|${page}|${sort.key}|${sort.dir}`, () =>
+    fetchReportOrders(filters, { page, limit: ADMIN_PAGE_SIZE, sort: sort.key as ReportSortKey, dir: sort.dir })
+  )
+  const store = (summary.data ?? summary.latest)?.store
+  const range = resolvePreset(preset, { earliest: store?.earliestOrderDate ?? undefined, custom })
   const rangeLabel = describeRange(range)
-  const filtered = filterSalesOrders(all, { query, range, payment, status })
+  // While the next page or sort loads, the previous rows stay on screen (never an empty flash).
+  const shown = list.data ?? (list.loading && !list.error ? list.latest : null)
+  const rows = shown?.orders ?? []
+  if (list.data && page > list.data.totalPages) setPage(list.data.totalPages)
+  const loaded = list.loaded && summary.loaded
+  // One banner for both requests; Retry repeats every request that failed.
+  const loadState: LoadState = {
+    loading: list.loading || summary.loading,
+    error: list.error ?? summary.error,
+    loaded,
+    retry: () => {
+      if (list.error) list.retry()
+      if (summary.error) summary.retry()
+    },
+  }
 
   const columns: Column<Order>[] = [
     {
@@ -113,29 +137,49 @@ export function SalesReportsPage() {
     },
   ]
 
-  const rows = sortRows(filtered, columns, sort)
-  const pagination = usePagination(rows, JSON.stringify([query, preset, custom, payment, status]))
-  const viewing = viewId ? (all.find((o) => o.id === viewId) ?? null) : null
+  const pagination: PaginationState<Order> = {
+    page,
+    pageSize: ADMIN_PAGE_SIZE,
+    totalPages: shown?.totalPages ?? 1,
+    total: shown?.total ?? 0,
+    pageItems: rows,
+    setPage,
+  }
+  const viewing = viewId ? (rows.find((o) => o.id === viewId) ?? null) : null
   const resetPage = <V,>(setter: (v: V) => void) => (v: V) => {
     setter(v)
-    pagination.setPage(1)
+    setPage(1)
   }
   const hasFilters = Boolean(query.trim()) || preset !== 'all' || payment !== 'all' || status !== 'all'
 
   const activeFilters = [
-    query.trim() && `Search: “${query.trim()}”`,
+    search && `Search: “${search}”`,
     payment !== 'all' && `Payment method: ${payment}`,
     status !== 'all' && `Order status: ${ORDER_STATUS_META[status].label}`,
   ].filter(Boolean) as string[]
 
-  const exportPdf = () => {
-    const bytes = buildSalesReportPdf({ orders: rows, currency, rangeLabel, filters: activeFilters })
-    downloadPdf(`s90-sales-report_${toISODate(range.start)}_to_${toISODate(range.end)}_${currency}.pdf`, bytes)
+  /** Every matching order (fetched only now, page by page) with the server's totals for the same filters. */
+  const exportPdf = async () => {
+    setExporting(true)
+    try {
+      const [orders, totals] = await Promise.all([
+        fetchAllReportOrders(filters, sort.key as ReportSortKey, sort.dir),
+        fetchSalesSummary(filters, { top: 1 }).then((r) => r.totals),
+      ])
+      const bytes = buildSalesReportPdf({ orders, totals, currency, rangeLabel, filters: activeFilters })
+      downloadPdf(`s90-sales-report_${toISODate(range.start)}_to_${toISODate(range.end)}_${currency}.pdf`, bytes)
+    } catch (err) {
+      notify(`The PDF could not be created: ${errorMessage(err)}`, 'error')
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
     <div className="adm-stack">
       <PageHeader title="Sales Reports" subtitle={`Orders placed ${rangeLabel}`} />
+
+      <OrdersLoadNotice state={loadState} unavailable="The sales report is unavailable." stale="The report shows the orders from the last successful load and may be outdated." />
 
       <Card flush>
         <div className="adm-toolbar adm-sales-toolbar">
@@ -148,7 +192,11 @@ export function SalesReportsPage() {
           <SelectFilter
             label="Date range"
             value={preset}
-            onChange={resetPage((v: string) => setPreset(v as DatePreset))}
+            onChange={resetPage((v: string) => {
+              // A new custom range starts at the store's first order.
+              if (v === 'custom' && custom.from === today && custom.to === today && store?.earliestOrderDate) setCustom({ from: store.earliestOrderDate, to: today })
+              setPreset(v as DatePreset)
+            })}
             options={REPORT_PRESETS.map((p) => ({ value: p.value, label: p.value === 'all' ? 'All dates' : p.value === 'custom' ? 'Custom range' : `Last ${p.label}` }))}
           />
           {preset === 'custom' && (
@@ -182,7 +230,7 @@ export function SalesReportsPage() {
             label="Payment method"
             value={payment}
             onChange={resetPage((v: string) => setPayment(v as PaymentMethodType | 'all'))}
-            options={[{ value: 'all', label: 'All payment methods' }, ...paymentMethodOptions(all).map((t) => ({ value: t, label: t }))]}
+            options={[{ value: 'all', label: 'All payment methods' }, ...paymentMethodTypes(summary.data ?? summary.latest).map((t) => ({ value: t, label: t }))]}
           />
           <SelectFilter
             label="Order status"
@@ -199,7 +247,7 @@ export function SalesReportsPage() {
                 setPreset('all')
                 setPayment('all')
                 setStatus('all')
-                pagination.setPage(1)
+                setPage(1)
               }}
             >
               Clear filters
@@ -207,8 +255,10 @@ export function SalesReportsPage() {
           )}
         </div>
         <div className="adm-toolbar adm-sales-toolbar adm-sales-toolbar--meta">
-          <ResultCount shown={filtered.length} total={all.length} noun="orders" />
+          {/* No count until the report has loaded: a failed load is not "0 orders". */}
+          {loaded && list.data && store && <ResultCount shown={list.data.total} total={store.orders} noun="orders" />}
           <span className="adm-toolbar__spacer" />
+          {currency !== BASE_REVENUE_CURRENCY && <span className="adm-hint">{currency} figures are estimates at current rates.</span>}
           <select
             className="adm-select adm-filter-select adm-sales-currency"
             aria-label="Report currency"
@@ -222,8 +272,8 @@ export function SalesReportsPage() {
               </option>
             ))}
           </select>
-          <button type="button" className="adm-btn adm-btn--primary" onClick={exportPdf} disabled={filtered.length === 0}>
-            <FileDown size={16} aria-hidden="true" /> Export PDF
+          <button type="button" className="adm-btn adm-btn--primary" onClick={() => void exportPdf()} disabled={!loaded || !list.data?.total || exporting}>
+            <FileDown size={16} aria-hidden="true" /> {exporting ? 'Exporting…' : 'Export PDF'}
           </button>
         </div>
         <div className="adm-sales-table">
@@ -236,12 +286,18 @@ export function SalesReportsPage() {
             sortState={sort}
             onSortChange={(s) => {
               setSort(s)
-              pagination.setPage(1)
+              setPage(1)
             }}
-            empty={<EmptyState icon={ReceiptText} title="No orders match" text="Change the search, date range or filters to see orders." />}
+            empty={
+              list.loaded ? (
+                <EmptyState icon={ReceiptText} title="No orders match" text="Change the search, date range or filters to see orders." />
+              ) : (
+                <OrdersUnavailableState state={list} />
+              )
+            }
           />
         </div>
-        {filtered.length > 0 && <Pagination state={pagination} noun="orders" showPageCount />}
+        {pagination.total > 0 && <Pagination state={pagination} noun="orders" showPageCount />}
       </Card>
 
       <Dialog
@@ -311,7 +367,7 @@ function OrderDetails({ order, currency }: { order: Order; currency: RevenueCurr
         <ul className="adm-order-items">
           {order.items.map((item, i) => (
             <li key={`${item.productSlug}-${item.size}-${i}`}>
-              <ProductImage src={item.productImage} alt="" className="adm-thumb" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
+              <ProductImage src={item.productImage} requestWidth={120} alt="" className="adm-thumb" placeholderClassName="adm-thumb adm-thumb--placeholder" iconSize={16} />
               <div style={{ minWidth: 0 }}>
                 <div className="adm-cell-primary">{item.productName}</div>
                 <div className="adm-cell-secondary">

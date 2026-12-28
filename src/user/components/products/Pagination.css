@@ -46,6 +46,12 @@
   outline-offset: 2px;
 }
 
+.pagination-gap {
+  min-width: 20px;
+  text-align: center;
+  align-self: center;
+}
+
 .pagination-pages-group {
   display: inline-flex;
   align-items: center;

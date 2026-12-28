@@ -1,4 +1,4 @@
-import { SUPPORT_EMAIL_URL } from '../../constants/contact'
+import { SUPPORT_EMAIL_URL, WHATSAPP_CHAT_URL } from '../../constants/contact'
 
 export interface FooterLinkItem {
   id: string
@@ -33,7 +33,7 @@ export const FOOTER_SOCIAL_LINKS: FooterSocialItem[] = [
     platform: 'WhatsApp',
     label: 'WhatsApp',
     labelKey: 'footer.social.whatsapp',
-    href: 'https://whatsapp.com',
+    href: WHATSAPP_CHAT_URL,
   },
   {
     platform: 'TikTok',
@@ -82,7 +82,7 @@ export const FOOTER_SERVICE: FooterSection = {
       id: 'whatsapp',
       label: 'WhatsApp',
       labelKey: 'footer.service.whatsapp',
-      href: 'https://whatsapp.com',
+      href: WHATSAPP_CHAT_URL,
       isExternal: true,
     },
     {

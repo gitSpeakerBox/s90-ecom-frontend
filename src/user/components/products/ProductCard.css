@@ -372,3 +372,14 @@
   color: #ffffff;
 }
 
+
+/* Quick Add is loading the product's options. */
+.product-card-spinner {
+  animation: product-card-spin 0.8s linear infinite;
+}
+
+@keyframes product-card-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

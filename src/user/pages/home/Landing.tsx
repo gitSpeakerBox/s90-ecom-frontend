@@ -12,6 +12,9 @@ import {
   heroTitleKey,
 } from '../../services/landingService'
 import { useLocale } from '../../context/LocaleContext'
+import { usePageMeta } from '../../hooks/usePageMeta'
+import { metaDescription } from '../../../shared/utils/pageMeta'
+import { BRAND_NAME } from '../../../shared/constants/brand'
 import { useBannersVersion } from '../../../shared/services/bannerService'
 import { useCollectionsVersion } from '../../../shared/services/collectionAvailability'
 import './Landing.css'
@@ -20,15 +23,20 @@ import './Landing.css'
  * Home page:
  *   1. ONE hero slider with the Jerseys, Shoes and Clothes slides (whole slide clickable;
  *      each slide opens its product type's page: /jerseys, /shoes or /clothes)
- *   2. #jerseys: jersey sub-banners, latest 4 jerseys
- *   3. #shoes:   shoes sub-banners, latest 4 shoes
- *   4. #clothes: clothes sub-banners, latest 4 clothes
+ *   2. #shoes:   shoes sub-banners, latest 4 shoes
+ *   3. #clothes: clothes sub-banners, latest 4 clothes
+ *   4. #jerseys: jersey sub-banners, latest 4 jerseys
  *   5. About
  * The section wrappers are always rendered (even while empty or loading) so the
  * anchors exist; their scroll-margin keeps headings clear of the fixed header.
  */
 export const Landing = () => {
-  const { t } = useLocale()
+  const { t, language } = useLocale()
+  // English keeps index.html's title; Arabic visitors get it from the Arabic menu labels.
+  usePageMeta({
+    title: language === 'ar' ? `${BRAND_NAME} | ${t('nav.jerseys')} · ${t('nav.shoes')} · ${t('nav.clothes')}` : undefined,
+    description: metaDescription(t('footer.brandDescription')),
+  })
   // Re-render when banners (and the categories they link to) arrive from the backend.
   const bannersVersion = useBannersVersion()
   const categoriesVersion = useCollectionsVersion()
@@ -59,15 +67,6 @@ export const Landing = () => {
         <HeroSlider slides={heroSlides} ariaLabel={t('landing.heroAria')} wholeSlideLink />
       )}
 
-      <section id="jerseys" className="landing-section" aria-label={t('landing.jerseysSection')}>
-        <SubBannerRow
-          heading={t('landing.ourJerseysCollections')}
-          items={jerseysSubBanners}
-          ariaLabel={t('subBanners.jerseysCategoryAria')}
-        />
-        <LatestProducts type="jersey" heading={t('landing.latestJerseys')} viewAllTo="/jerseys" />
-      </section>
-
       <section id="shoes" className="landing-section" aria-label={t('landing.shoesSection')}>
         <SubBannerRow
           heading={t('landing.ourShoesCollections')}
@@ -84,6 +83,15 @@ export const Landing = () => {
           ariaLabel={t('subBanners.clothesCategoryAria')}
         />
         <LatestProducts type="clothes" heading={t('landing.latestClothes')} viewAllTo="/clothes" />
+      </section>
+
+      <section id="jerseys" className="landing-section" aria-label={t('landing.jerseysSection')}>
+        <SubBannerRow
+          heading={t('landing.ourJerseysCollections')}
+          items={jerseysSubBanners}
+          ariaLabel={t('subBanners.jerseysCategoryAria')}
+        />
+        <LatestProducts type="jersey" heading={t('landing.latestJerseys')} viewAllTo="/jerseys" />
       </section>
 
       <AboutSection />

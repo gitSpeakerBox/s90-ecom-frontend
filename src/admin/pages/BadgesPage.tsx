@@ -1,3 +1,4 @@
+import { sizedImageUrl } from '../../shared/utils/imageUrl'
 import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -205,7 +206,7 @@ export function BadgesPage() {
       render: (b) =>
         b.image ? (
           <span className="adm-badge-thumb">
-            <img src={b.image} alt={`${b.name} badge`} loading="lazy" />
+            <img src={sizedImageUrl(b.image, 160)} alt={`${b.name} badge`} loading="lazy" />
           </span>
         ) : (
           <span className="adm-badge-thumb adm-badge-thumb--empty" title="No image uploaded">

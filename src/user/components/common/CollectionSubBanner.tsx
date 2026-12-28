@@ -1,3 +1,4 @@
+import { responsiveImage } from '../../../shared/utils/imageUrl'
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -789,7 +790,7 @@ export const CollectionSubBanner: React.FC<CollectionSubBannerProps> = ({
         >
           {/* Absolute fill cover image */}
           <img
-            src={card.image}
+            {...responsiveImage(card.image, [400, 600, 900], '(max-width: 768px) 60vw, 25vw')}
             alt={card.imageAlt || translatedTitle}
             className="collection-card-image"
             loading="lazy"

@@ -21,6 +21,15 @@ import { useStorefrontListing } from '../../hooks/useStorefrontListing'
 import { ListingGridSection } from '../../components/products/ListingGridSection'
 import { useProductFilterChips } from '../../hooks/useProductFilterChips'
 import { heroTitleKey } from '../../services/landingService'
+import { usePageMeta, pageTitle } from '../../hooks/usePageMeta'
+import { metaDescription } from '../../../shared/utils/pageMeta'
+
+/** Page title of each catalog page: the Home page's section name ("Football Jerseys Collection", …). */
+const SECTION_TITLE_KEY: Record<ProductType, string> = {
+  jersey: 'landing.jerseysSection',
+  shoe: 'landing.shoesSection',
+  clothes: 'landing.clothesSection',
+}
 
 export interface CatalogHomeProps {
   /** Product type listed on the page. */
@@ -49,6 +58,10 @@ export const CatalogHome: React.FC<CatalogHomeProps> = ({
 }) => {
   const { t, currency } = useLocale()
   const [searchParams] = useSearchParams()
+  usePageMeta({
+    title: pageTitle(t(SECTION_TITLE_KEY[type])),
+    description: metaDescription(t('footer.brandDescription')),
+  })
   // Re-render when banners (and the categories they link to) arrive from the backend.
   useBannersVersion()
   useCollectionsVersion()

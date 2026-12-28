@@ -71,6 +71,7 @@ export const Checkout: React.FC = () => {
                   coupon={coupon}
                   deliveryCountryCode={summary.deliveryCountryCode}
                   onTotalsChange={summary.onTotalsChange}
+                  online={checkout.payment.online === true}
                 />
               </div>
             )}
@@ -96,6 +97,7 @@ export const Checkout: React.FC = () => {
                   coupon={coupon}
                   deliveryCountryCode={summary.deliveryCountryCode}
                   onTotalsChange={summary.onTotalsChange}
+                  online={checkout.payment.online === true}
                 />
               </div>
             </aside>

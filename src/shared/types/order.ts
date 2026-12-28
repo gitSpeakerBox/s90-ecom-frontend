@@ -61,9 +61,21 @@ export interface Order {
   /** When the order was created (ISO 8601); set for orders created in the Admin. Demo orders use `date`. */
   createdAt?: string
   status: OrderStatus
+  /** A cancelled order (customer pages only): shown as "Cancelled", without delivery progress. */
+  cancelled?: boolean
   paymentMethod: string
   shippingAddress: ShippingAddress
   currency: string
+  /**
+   * Currency the customer saw at checkout and its rate (units per 1 QAR) saved
+   * on the order by the server (Qatar orders: always QAR, 1). Used by the
+   * customer's order pages only; amounts above stay in `currency` (QAR).
+   */
+  displayCurrency?: string
+  exchangeRate?: number
+  /** The delivery charge and total in `displayCurrency`, exactly as charged (newer orders). */
+  displayShippingFee?: number
+  displayTotal?: number
   subtotal: number
   shippingFee: number
   /** Coupon discount, when one was applied. total = subtotal − discount + shippingFee. */

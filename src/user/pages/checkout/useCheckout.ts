@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import type React from 'react'
+import { ApiError } from '../../../shared/api/client'
 import { useLocale } from '../../context/LocaleContext'
 import { useCart } from '../../context/CartContext'
 import { useAuth } from '../../context/AuthContext'
@@ -8,6 +9,7 @@ import { formatPrice } from '../../../shared/utils/formatters'
 import { usePhoneDialCountries } from '../../hooks/usePhoneDialCountries'
 import { orderLineChoices } from '../../services/checkoutCouponService'
 import { placeOrder } from '../../services/orderService'
+import { goToPayment, rememberOrderAccess, startOrderPayment, useOnlinePayment } from '../../services/paymentService'
 import { useCheckoutCoupon } from './useCheckoutCoupon'
 import {
   ALL_DELIVERY_FIELDS_TOUCHED,
@@ -42,6 +44,7 @@ export function useCheckout() {
   const { t, language, country, setCountry, currency, countries } = useLocale()
   const { items, cartCount, clearCart } = useCart()
   const { user } = useAuth()
+  const online = useOnlinePayment()
 
   // ── Step navigation (1: Contact, 2: Delivery, 3: Payment) ─────────────────
   const [currentStep, setCurrentStep] = useState<CheckoutStep>(1)
@@ -304,8 +307,14 @@ export function useCheckout() {
       if (orderAttempt.current?.request !== serialized) orderAttempt.current = { request: serialized, key: newIdempotencyKey() }
       const placed = await placeOrder(request, orderAttempt.current.key)
       orderAttempt.current = null
-      // The summary's total in the customer's currency, when the server's total confirms it.
-      const confirmedDisplayTotal = Math.abs(placed.total - calculatedTotals.finalTotal) < 0.01 ? calculatedTotals.displayTotal : undefined
+      if (placed.accessToken) rememberOrderAccess(placed.id, placed.accessToken)
+      // What the server will charge; otherwise the summary's total when the server's total confirms it.
+      const confirmedDisplayTotal =
+        placed.displayTotal !== undefined && placed.displayCurrency
+          ? formatPrice(placed.displayTotal, language, placed.displayCurrency, { alreadyConverted: true })
+          : Math.abs(placed.total - calculatedTotals.finalTotal) < 0.01
+            ? calculatedTotals.displayTotal
+            : undefined
       setSubmittedOrder({
         orderId: placed.id,
         date: new Date().toLocaleDateString(language === 'ar' ? 'ar-QA' : 'en-US', {
@@ -316,6 +325,9 @@ export function useCheckout() {
         total: placed.total,
         ...(confirmedDisplayTotal ? { displayTotal: confirmedDisplayTotal } : {}),
         currency,
+        paymentStatus: placed.paymentStatus,
+        online: online === true,
+        redirecting: online === true,
         contactEmail: email.trim(),
         contactPhone: `${dialCode} ${phone.trim()}`,
         recipientName: `${firstName.trim()} ${lastName.trim()}`,
@@ -325,6 +337,19 @@ export function useCheckout() {
       })
       clearCart()
       window.scrollTo({ top: 60, behavior: 'smooth' })
+      if (online) {
+        // The order is saved whatever happens here; the confirmation offers to pay it.
+        const stay = (paymentError?: SubmittedOrder['paymentError']) =>
+          setSubmittedOrder((current) => current && { ...current, redirecting: false, paymentError })
+        try {
+          const { redirectUrl } = await startOrderPayment(placed.id)
+          // Coming back with the browser's Back button restores this screen: offer "Pay now" again.
+          if (redirectUrl && goToPayment(redirectUrl)) window.addEventListener('pageshow', () => stay(), { once: true })
+          else stay('payment.startFailed')
+        } catch (err) {
+          stay(err instanceof ApiError && err.code === 'PAYMENT_COUPON_UNAVAILABLE' ? 'payment.couponUnavailable' : 'payment.startFailed')
+        }
+      }
     } catch (err) {
       if (isCouponRefusal(err)) {
         // The coupon can no longer be used (e.g. already used, or the cart changed): remove it and refresh the list.
@@ -389,6 +414,7 @@ export function useCheckout() {
     },
     coupon,
     payment: {
+      online,
       isSubmitting,
       orderError,
       buttonTotalDisplay,

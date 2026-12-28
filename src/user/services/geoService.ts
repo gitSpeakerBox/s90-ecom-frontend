@@ -23,6 +23,12 @@ const DEFAULT_TIMEOUT_MS = 3500
 
 /**
  * Helper to fetch JSON with an AbortController timeout.
+ * Privacy: the provider necessarily sees the visitor's IP address (that is the
+ * lookup) and, as for every cross-site request, the browser's user agent and the
+ * site's origin (required by CORS). No referrer (the page address the visitor is
+ * on) and no cookies are sent. Only the resulting country code is kept (localStorage,
+ * 30 days, see visitorCountry.ts); the IP address is neither stored nor sent to
+ * the S90 backend.
  */
 async function fetchWithTimeout(url: string, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController()
@@ -31,6 +37,8 @@ async function fetchWithTimeout(url: string, timeoutMs: number = DEFAULT_TIMEOUT
   try {
     const response = await fetch(url, {
       signal: controller.signal,
+      referrerPolicy: 'no-referrer',
+      credentials: 'omit',
       headers: {
         Accept: 'application/json',
       },

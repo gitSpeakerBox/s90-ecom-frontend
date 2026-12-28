@@ -14,7 +14,7 @@ export interface MobileCategoryNavProps {
 }
 
 /**
- * Mobile drawer navigation: JERSEYS | SHOES | CLOTHES tabs, and under the
+ * Mobile drawer navigation: SHOES | CLOTHES | JERSEYS tabs, and under the
  * selected tab a link to its main collection page followed by that type's
  * backend categories (name, image, and a plus button when it has
  * sub-categories). Data is what the storefront already loaded (no requests).
@@ -23,7 +23,7 @@ export function MobileCategoryNav({ onNavigate }: MobileCategoryNavProps) {
   const { t, language } = useLocale()
   useCollectionsVersion()
   useBannersVersion()
-  const [tab, setTab] = useState<NavSectionId>('jerseys')
+  const [tab, setTab] = useState<NavSectionId>(NAV_SECTION_ORDER[0]!)
   const [expanded, setExpanded] = useState<string | null>(null)
   const tabRefs = useRef<Partial<Record<NavSectionId, HTMLButtonElement | null>>>({})
 

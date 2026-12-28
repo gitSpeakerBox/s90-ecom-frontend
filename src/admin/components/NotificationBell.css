@@ -1,0 +1,131 @@
+/* Admin top bar › order notifications. The panel hangs below the top bar (its positioned ancestor). */
+
+.adm-notify__button {
+  position: relative;
+}
+
+.adm-notify__count {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--adm-danger-ink);
+  color: var(--adm-inverse);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 18px;
+  text-align: center;
+}
+
+.adm-notify__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 32px;
+  width: min(360px, calc(100% - 16px));
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  box-shadow: var(--adm-shadow-lg);
+  overflow: hidden;
+}
+
+.adm-notify__head,
+.adm-notify__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-notify__error {
+  background: var(--adm-danger-bg);
+  color: var(--adm-danger-ink);
+  font-size: 12.5px;
+}
+
+.adm-notify__empty {
+  margin: 0;
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--adm-text-3);
+}
+
+.adm-notify__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.adm-notify__item,
+.adm-notify__all {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.adm-notify__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--adm-border);
+  text-align: start;
+}
+
+.adm-notify__item.is-unread {
+  background: var(--adm-info-bg);
+}
+
+.adm-notify__item:hover,
+.adm-notify__all:hover {
+  background: var(--adm-surface-3);
+}
+
+.adm-notify__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adm-notify__id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.adm-notify__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--adm-focus);
+}
+
+.adm-notify__date {
+  color: var(--adm-text-3);
+  font-size: 12px;
+}
+
+.adm-notify__all {
+  padding: 10px 14px;
+  border-top: 1px solid var(--adm-border);
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .adm-notify__panel {
+    inset-inline-end: 8px;
+  }
+}

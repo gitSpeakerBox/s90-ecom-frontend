@@ -4,6 +4,7 @@ import { useLocale } from '../../context/LocaleContext'
 import { countryDisplayName } from '../../../shared/services/countryService'
 import { COUNTRIES, type Country } from '../../../shared/data/countries'
 import { SELECTABLE_CURRENCIES, type SelectableCurrency } from '../../../shared/services/currencySelection'
+import { flagStyle } from '../../../shared/utils/flags'
 import './TopBar.css'
 
 /**
@@ -109,7 +110,7 @@ export const TopBar = ({
               aria-label={t('topBar.visitorCountryAria', { country: visitorName, defaultValue: `Your location: ${visitorName}` })}
               role="img"
             >
-              <span className={`fi fi-${visitorCountry.toLowerCase()}`} aria-hidden="true" />
+              <span className={`fi fi-${visitorCountry.toLowerCase()}`} style={flagStyle(visitorCountry)} aria-hidden="true" />
               <span className="top-utility-visitor-name" aria-hidden="true">
                 {visitorName}
               </span>
@@ -157,7 +158,7 @@ export const TopBar = ({
               aria-expanded={currencyLocked ? undefined : dropdownOpen}
               aria-disabled={currencyLocked || undefined}
               aria-label={t('topBar.currencySelectorAria', { currency: `${currency} – ${currencyLabel(currency)}`, defaultValue: `Currency: ${currency}` })}
-              title={currencyLocked ? t('topBar.currencyLockedQatar', { defaultValue: 'Prices in Qatar are shown in QAR' }) : undefined}
+              title={currencyLocked ? (currency === 'USD' ? t('topBar.currencyLockedIndia') : t('topBar.currencyLockedQatar', { defaultValue: 'Prices in Qatar are shown in QAR' })) : undefined}
             >
               <span className="currency-code">{currency}</span>
               {!currencyLocked && (

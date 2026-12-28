@@ -35,6 +35,11 @@ export function toISODate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+/** Today's local calendar date ('YYYY-MM-DD'); report requests use it so they refresh when the day changes. */
+export function todayISO(): string {
+  return toISODate(new Date())
+}
+
 const dateFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 const shortDateFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' })
 const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' })

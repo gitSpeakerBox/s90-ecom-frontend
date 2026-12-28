@@ -1129,3 +1129,48 @@ html[lang="ar"] .mobile-accordion-view-all,
   text-transform: none;
 }
 
+/* Loyalty indicator on the profile icon: a progress ring, or a gift badge when a voucher is ready. */
+.header-reward-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  fill: none;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.header-reward-ring__track {
+  stroke: currentColor;
+  opacity: 0.15;
+}
+
+.header-reward-ring__value {
+  stroke: #b8892b;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.6s ease;
+}
+
+.header-reward-badge {
+  position: absolute;
+  top: -3px;
+  inset-inline-end: -4px;
+  width: 15px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  background-color: #b8892b;
+  color: #ffffff;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-reward-ring__value {
+    transition: none;
+  }
+}

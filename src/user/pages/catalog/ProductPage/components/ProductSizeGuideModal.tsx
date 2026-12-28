@@ -4,6 +4,7 @@ import { SizeGuide } from '../../../../components/products/SizeGuide'
 import { hasSizeGuide } from '../../../../components/products/sizeGuideAvailability'
 import type { Product } from '../../../../../shared/types/product'
 import type { ProductPageController } from '../useProductPage'
+import { useDialogFocus } from '../../../../hooks/useDialogFocus'
 
 interface Props {
   sizeGuide: ProductPageController['sizeGuide']
@@ -17,13 +18,17 @@ interface Props {
  */
 export function ProductSizeGuideModal({ sizeGuide, rawProduct }: Props) {
   const { t, language } = useLocale()
-  if (!sizeGuide.isOpen || !hasSizeGuide(rawProduct)) return null
+  const open = sizeGuide.isOpen && hasSizeGuide(rawProduct)
+  // Focus moves to the close button, Tab stays inside, focus returns to "View size guide".
+  const dialogRef = useDialogFocus<HTMLDivElement>(open)
+  if (!open) return null
   const isClothes = rawProduct.productType === 'clothes'
   const variant = rawProduct.productType === 'shoe' ? ' size-guide-modal-content--scroll' : isClothes ? ' size-guide-modal-content--image' : ''
   return (
     <div className="zoom-modal-backdrop" onClick={sizeGuide.close}>
       {/* Shoes: the tall EU 30–60 chart scrolls inside a height-limited modal (header stays visible). */}
       <div
+        ref={dialogRef}
         className={`size-guide-modal-content${variant}`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"

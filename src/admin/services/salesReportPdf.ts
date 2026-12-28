@@ -4,15 +4,20 @@ import { getExchangeRate } from '../../shared/services/currencyService'
 import { PdfDocument, fitText } from '../utils/pdf'
 import { BRAND_NAME } from '../../shared/constants/brand'
 import type { Rgb } from '../utils/pdf'
-import { formatConverted } from '../utils/revenueCurrency'
+import { convertFromBase, formatConverted } from '../utils/revenueCurrency'
 import type { RevenueCurrency } from '../utils/revenueCurrency'
 import { formatDate } from '../utils/format'
 import { ORDER_STATUS_META } from '../utils/status'
-import { formatOrderAmount, orderDiscount, revenueSummary } from './salesReportService'
+import { formatOrderAmount, orderDiscount } from './salesReportService'
 
 export interface SalesReportPdfInput {
-  /** The filtered orders, in table order. */
+  /** Every order of the report, in table order. */
   orders: Order[]
+  /**
+   * Revenue of the same orders, calculated by the server (GET /api/admin/reports/sales),
+   * in the base currency (QAR); converted to the report currency once here.
+   */
+  totals: { revenue: number; paidOrders: number; excludedOrders: number; excludedAmount: number }
   currency: RevenueCurrency
   /** e.g. "24 Oct 2026 – 27 Nov 2026" */
   rangeLabel: string
@@ -73,7 +78,7 @@ export function buildSalesReportPdf(input: SalesReportPdfInput): Uint8Array {
       const currencyLine =
         currency === 'QAR'
           ? `${currency} (${CURRENCY_CONFIG[currency].name})`
-          : `${currency} (${CURRENCY_CONFIG[currency].name}) · converted from QAR at 1 QAR = ${rate.toFixed(4)} ${currency}`
+          : `${currency} (${CURRENCY_CONFIG[currency].name}) · estimate, converted from QAR at the current rate 1 QAR = ${rate.toFixed(4)} ${currency}`
       const meta: [string, string][] = [
         ['Report period', input.rangeLabel],
         ['Currency', currencyLine],
@@ -122,8 +127,9 @@ export function buildSalesReportPdf(input: SalesReportPdfInput): Uint8Array {
     y += ROW_H
   })
 
-  // Total Revenue (from the orders in this report, original amounts)
-  const summary = revenueSummary(orders, currency)
+  // Total Revenue: the server's totals for the orders in this report (stored order amounts)
+  const t = input.totals
+  const summary = { ...t, revenue: convertFromBase(t.revenue, currency), excludedAmount: convertFromBase(t.excludedAmount, currency) }
   const totalBlock = 30 + 30
   if (y + totalBlock > bottomLimit) {
     doc.addPage()
@@ -138,7 +144,7 @@ export function buildSalesReportPdf(input: SalesReportPdfInput): Uint8Array {
   const note =
     `Total Revenue = totals of the ${summary.paidOrders} paid order${summary.paidOrders === 1 ? '' : 's'} in this report, each counted once, from the stored order amounts.` +
     (summary.excludedOrders
-      ? ` Not included: ${summary.excludedOrders} unpaid Cash on Delivery order${summary.excludedOrders === 1 ? '' : 's'} (${formatConverted(summary.excludedAmount, currency)}), counted once delivered.`
+      ? ` Not included: ${summary.excludedOrders} order${summary.excludedOrders === 1 ? '' : 's'} without a confirmed payment (${formatConverted(summary.excludedAmount, currency)}): awaiting payment, Cash on Delivery not yet delivered, or a failed, refunded or cancelled payment.`
       : '')
   doc.text(MARGIN, y, fitText(note, tableW, 8), { size: 8, color: MUTED })
 

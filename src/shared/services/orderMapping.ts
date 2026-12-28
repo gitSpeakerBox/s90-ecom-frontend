@@ -54,6 +54,11 @@ export interface ApiCustomerOrder {
   shippingFee: number
   total: number
   currency: string
+  /** Customer's currency at checkout and its rate (units per 1 QAR), saved by the server. */
+  displayCurrency?: string
+  exchangeRate?: number
+  displayShippingFee?: number
+  displayTotal?: number
 }
 
 const STATUS_STEPS: { api: ApiCustomerOrder['status']; status: OrderStatus; titleKey: string }[] = [
@@ -76,9 +81,16 @@ const stampTime = (iso: string) => new Intl.DateTimeFormat('en-US', { hour: '2-d
 
 /**
  * Server order → the storefront's Order shape. Returns null for cancelled
- * orders: the order pages have no "Cancelled" state yet (no cancellation flow
- * exists), so they are not shown rather than shown with a wrong status.
+ * orders, which the Admin's lists and reports leave out; customer pages use
+ * fromCustomerApiOrder, which keeps them.
  */
+/** The customer's own order pages also list cancelled orders, marked as such. */
+export function fromCustomerApiOrder(o: ApiCustomerOrder): Order | null {
+  if (o.status !== 'cancelled') return fromApiOrder(o)
+  const order = fromApiOrder({ ...o, status: 'processing' })
+  return order && { ...order, cancelled: true, timeline: [] }
+}
+
 export function fromApiOrder(o: ApiCustomerOrder): Order | null {
   const current = STATUS_STEPS.findIndex((s) => s.api === o.status)
   if (current < 0) return null
@@ -102,6 +114,10 @@ export function fromApiOrder(o: ApiCustomerOrder): Order | null {
     ...(o.paymentLink ? { paymentLink: o.paymentLink } : {}),
     ...(o.source === 'admin_manual' ? { source: 'admin-manual' as const } : {}),
     currency: o.currency,
+    ...(o.displayCurrency ? { displayCurrency: o.displayCurrency } : {}),
+    ...(typeof o.exchangeRate === 'number' ? { exchangeRate: o.exchangeRate } : {}),
+    ...(typeof o.displayShippingFee === 'number' ? { displayShippingFee: o.displayShippingFee } : {}),
+    ...(typeof o.displayTotal === 'number' ? { displayTotal: o.displayTotal } : {}),
     subtotal: o.subtotal,
     shippingFee: o.shippingFee,
     ...(o.discount.amount > 0 ? { discount: o.discount.amount, couponCode: o.discount.couponCode ?? o.discount.couponName?.en } : {}),

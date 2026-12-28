@@ -8,9 +8,9 @@ export interface NavItem {
 
 /** Catalog links, always in this order. */
 const CATALOG_LINKS: NavItem[] = [
-  { id: 'jerseys', path: '/jerseys' },
   { id: 'shoes', path: '/shoes' },
   { id: 'clothes', path: '/clothes' },
+  { id: 'jerseys', path: '/jerseys' },
 ]
 
 const MY_ORDERS: NavItem = { id: 'myOrders', path: '/track-order' }
@@ -20,11 +20,11 @@ const MY_ORDERS: NavItem = { id: 'myOrders', path: '/track-order' }
  *
  * Rules:
  * - On "/" and My Orders pages (/track-order, /orders, /track-order/:id):
- *   ONLY JERSEYS, SHOES, CLOTHES, MY ORDERS (no collections link).
+ *   ONLY SHOES, CLOTHES, JERSEYS, MY ORDERS (no collections link).
  * - On /jerseys, /shoes and /clothes (and product / collection pages of that type):
- *   JERSEYS, SHOES, CLOTHES, COLLECTIONS (of that section), MY ORDERS.
+ *   SHOES, CLOTHES, JERSEYS, COLLECTIONS (of that section), MY ORDERS.
  * - On any other page with no known section (cart, wishlist, login, etc.):
- *   ONLY JERSEYS, SHOES, CLOTHES, MY ORDERS.
+ *   ONLY SHOES, CLOTHES, JERSEYS, MY ORDERS.
  */
 export function getNavLinks(pathname: string, productSection?: CatalogSection | null): NavItem[] {
   const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/'

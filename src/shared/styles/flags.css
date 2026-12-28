@@ -1,0 +1,27 @@
+/*
+ * Base rules of flag-icons 7.6.0 (css/flag-icons.css), the only part of its
+ * stylesheet the app uses. Each flag picture is set by shared/utils/flags.ts, so
+ * the 271 per-flag rules (with their inlined SVGs) are no longer in the main CSS.
+ * Imported in main.tsx where the package stylesheet was, to keep the same cascade.
+ */
+.fib,
+.fi {
+  background-size: contain;
+  background-position: 50%;
+  background-repeat: no-repeat;
+}
+
+.fi {
+  position: relative;
+  display: inline-block;
+  width: 1.333333em;
+  line-height: 1em;
+}
+
+.fi:before {
+  content: " ";
+}
+
+.fi.fis {
+  width: 1em;
+}

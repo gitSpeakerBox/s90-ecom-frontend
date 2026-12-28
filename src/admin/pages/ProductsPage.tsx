@@ -1,3 +1,4 @@
+import { sizedImageUrl } from '../../shared/utils/imageUrl'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Ban, CircleAlert, CircleCheck, ExternalLink, Eye, ImageOff, LoaderCircle, Package, Pencil, Plus, Star, Trash } from 'lucide-react'
@@ -71,7 +72,7 @@ export function ProductsPage() {
       render: (p) => (
         <div className="adm-cell-media">
           {p.images[0] ? (
-            <img src={p.images[0]} alt="" className="adm-thumb" loading="lazy" />
+            <img src={sizedImageUrl(p.images[0], 120)} alt="" className="adm-thumb" loading="lazy" />
           ) : (
             <span className="adm-thumb adm-thumb--placeholder" aria-hidden="true">
               <ImageOff size={16} />

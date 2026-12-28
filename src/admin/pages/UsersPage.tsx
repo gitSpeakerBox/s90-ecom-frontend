@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Apple, CircleAlert, Globe, LoaderCircle, Mail, ShieldAlert, Smartphone, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { SignInMethod } from '../../shared/types/auth'
@@ -13,11 +13,12 @@ import { Pagination } from '../components/Pagination'
 import { EmptyState } from '../components/EmptyState'
 import { Badge } from '../components/StatusBadge'
 import { Toggle } from '../components/Toggle'
+import { Dialog } from '../components/Dialog'
 import { useAdminData } from '../context/AdminDataContext'
 import { useAdminAuth } from '../context/AdminAuthContext'
 import { usePagination } from '../hooks/usePagination'
-import { SIGN_IN_LABELS, setCustomerStatus, useAdminUsers } from '../services/userAdminService'
-import type { AdminUser } from '../services/userAdminService'
+import { SIGN_IN_LABELS, setCustomerStatus, setUserRole, useAdminUsers } from '../services/userAdminService'
+import type { AdminUser, AssignableRole } from '../services/userAdminService'
 import { includesText, initials } from '../utils/format'
 import './UsersPage.css'
 
@@ -70,9 +71,91 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
   )
 }
 
+type CurrentRole = AssignableRole | 'staff'
+
+const ROLE_LABELS: Record<CurrentRole, string> = { customer: 'Customer', staff: 'Staff', admin: 'Admin' }
+
+function roleOf(user: AdminUser): CurrentRole {
+  return user.roles.includes('admin') ? 'admin' : user.roles.includes('staff') ? 'staff' : 'customer'
+}
+
+/** Choose a role, confirm, save. Stays open (with the server's message) when saving fails. */
+function ChangeRoleDialog({ user, onClose, onSaved }: { user: AdminUser; onClose: () => void; onSaved: (role: AssignableRole) => Promise<void> }) {
+  const current = roleOf(user)
+  const [role, setRole] = useState<AssignableRole>(current === 'admin' ? 'customer' : 'admin')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const inFlight = useRef(false)
+
+  const close = () => {
+    if (!inFlight.current) onClose()
+  }
+
+  const save = async () => {
+    if (inFlight.current) return
+    inFlight.current = true
+    setSaving(true)
+    setError(null)
+    try {
+      await setUserRole(user.id, role)
+      await onSaved(role)
+      onClose()
+    } catch (err) {
+      setError(errorMessage(err))
+      setSaving(false)
+      inFlight.current = false
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      size="sm"
+      onClose={close}
+      title="Change role"
+      subtitle={user.email ? `${user.name} · ${user.email}` : user.name}
+      footer={
+        <>
+          <button type="button" className="adm-btn" onClick={close} disabled={saving} data-autofocus>
+            Cancel
+          </button>
+          <button type="button" className="adm-btn adm-btn--primary" onClick={() => void save()} disabled={saving}>
+            {saving && <LoaderCircle size={15} className="adm-spin" aria-hidden="true" />}
+            {saving ? 'Saving…' : `Confirm: make ${ROLE_LABELS[role]}`}
+          </button>
+        </>
+      }
+    >
+      <label className="adm-field">
+        <span className="adm-label">New role</span>
+        <select className="adm-select" value={role} disabled={saving} onChange={(e) => setRole(e.target.value as AssignableRole)}>
+          <option value="customer" disabled={current === 'customer'}>
+            Customer
+          </option>
+          <option value="admin" disabled={current === 'admin'}>
+            Admin
+          </option>
+        </select>
+      </label>
+      <p className="adm-muted adm-users-rolenote">
+        Current role: {ROLE_LABELS[current]}.{' '}
+        {role === 'admin'
+          ? 'An admin has full access to this dashboard, including orders, customers, settings and roles.'
+          : 'This account will lose all access to this dashboard.'}{' '}
+        They are signed out everywhere and must sign in again.
+      </p>
+      {error && (
+        <div className="adm-form-errors" role="alert">
+          {error}
+        </div>
+      )}
+    </Dialog>
+  )
+}
+
 export function UsersPage() {
   const { notify } = useAdminData()
-  const { hasPermission } = useAdminAuth()
+  const { hasPermission, user: me } = useAdminAuth()
   const canManage = hasPermission('users:manage')
   const [tab, setTab] = useState<Tab>('customers')
   const [query, setQuery] = useState('')
@@ -82,6 +165,32 @@ export function UsersPage() {
 
   const customers = useAdminUsers('customers')
   const staff = useAdminUsers('staff')
+  const [roleTarget, setRoleTarget] = useState<AdminUser | null>(null)
+
+  const roleSaved = async (role: AssignableRole) => {
+    notify(`${roleTarget?.name} is now ${role === 'admin' ? 'an Admin' : 'a Customer'}.`, 'success')
+    await Promise.all([customers.reload(), staff.reload()])
+  }
+
+  const roleColumn: Column<AdminUser> = {
+    key: 'role',
+    header: 'Role',
+    render: (c) => (
+      <div className="adm-users-role">
+        <Badge tone="neutral">{ROLE_LABELS[roleOf(c)]}</Badge>
+        {c.id === me?.id ? (
+          <span className="adm-muted">You</span>
+        ) : (
+          canManage && (
+            <button type="button" className="adm-btn adm-btn--sm" onClick={() => setRoleTarget(c)} aria-label={`Change role of ${c.name}`}>
+              Change role
+            </button>
+          )
+        )}
+      </div>
+    ),
+    sortValue: (c) => (roleOf(c) === 'admin' ? 0 : roleOf(c) === 'staff' ? 1 : 2),
+  }
 
   const toggleBlocked = async (c: AdminUser, active: boolean) => {
     setPendingId(c.id)
@@ -145,6 +254,7 @@ export function UsersPage() {
 
   const customerColumns: Column<AdminUser>[] = [
     ...baseColumns,
+    roleColumn,
     {
       key: 'status',
       card: 'badge',
@@ -170,13 +280,7 @@ export function UsersPage() {
 
   const staffColumns: Column<AdminUser>[] = [
     ...baseColumns,
-    {
-      key: 'role',
-      card: 'badge',
-      header: 'Role',
-      render: (c) => <Badge tone="neutral">{c.roles.includes('admin') ? 'Admin' : 'Staff'}</Badge>,
-      sortValue: (c) => (c.roles.includes('admin') ? 0 : 1),
-    },
+    roleColumn,
   ]
 
   const filtered = (() => {
@@ -278,6 +382,7 @@ export function UsersPage() {
           </Card>
         </>
       )}
+      {roleTarget && <ChangeRoleDialog user={roleTarget} onClose={() => setRoleTarget(null)} onSaved={roleSaved} />}
     </div>
   )
 }

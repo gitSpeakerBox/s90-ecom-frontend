@@ -9,6 +9,8 @@ export interface ProductGridProps {
   emptyMessage?: string
   onClearAll?: () => void
   isWishlistPage?: boolean
+  /** How many leading cards are visible without scrolling. */
+  eagerCount?: number
   onRemoveFromWishlist?: (product: Product) => void
   removingSlugs?: Set<string>
 }
@@ -18,6 +20,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   emptyMessage,
   onClearAll,
   isWishlistPage = false,
+  eagerCount = 0,
   onRemoveFromWishlist,
   removingSlugs,
 }) => {
@@ -45,11 +48,12 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     <section className="product-grid-section" aria-label={t('common.products')}>
       <div className="product-grid-wrapper">
         <div className="product-grid-container">
-          {products.map((product) => (
+          {products.map((product, index) => (
             <ProductCard
               key={product.id || product._id || product.slug}
               product={product}
               isWishlistPage={isWishlistPage}
+              priority={index >= eagerCount ? undefined : index < 2 ? 'high' : 'eager'}
               onRemoveFromWishlist={onRemoveFromWishlist}
               isRemoving={removingSlugs ? removingSlugs.has(product.slug) : false}
             />

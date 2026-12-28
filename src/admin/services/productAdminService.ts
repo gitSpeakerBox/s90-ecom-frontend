@@ -5,7 +5,7 @@ import {
   type ApiPaginatedResponse,
   type ApiProductResponse,
 } from '../../shared/api/productMapper'
-import { allProducts, getProductsByType, replaceCatalog } from '../../shared/data/products'
+import { allProducts, getProductsByType, replaceCatalog, upsertCatalogProducts } from '../../shared/data/products'
 import { CLOTHES_SIZES, JERSEY_LETTER_SIZES as SHARED_LETTER_SIZES } from '../../shared/types/product'
 import type {
   JerseySize,
@@ -43,20 +43,45 @@ export function listProducts(): Product[] {
   return allProducts
 }
 
-/** Loads every admin product (all statuses) from MongoDB and refreshes the catalog store. */
-export async function fetchAdminProducts(): Promise<Product[]> {
-  const collected: Product[] = []
-  let page = 1
-  let totalPages = 1
+/** Products per page of the catalogue load (the API's maximum). */
+const ADMIN_PAGE_SIZE = 100
+/** Pages of the catalogue requested at the same time after the first one. */
+const ADMIN_PAGE_CONCURRENCY = 4
 
-  while (page <= totalPages) {
-    const res = await apiRequest<ApiPaginatedResponse<ApiProductResponse>>('/api/admin/products', {
-      query: { page, limit: 100, sort: 'newest' },
+/**
+ * Loads every admin product (all statuses) from MongoDB and refreshes the catalog store.
+ *
+ * The Admin still needs the whole catalogue in memory: the Products table sorts by
+ * name, type, category and status and counts blocked / draft products, Categories
+ * counts products, Manual Order searches by team or brand, and new slugs / SKUs are
+ * checked against every product — the API sorts only by newest / featured / price
+ * and has no counts per status. What is done here: page 1 tells how many pages
+ * there are, the others are requested a few at a time instead of one after
+ * another, kept in page order, and a product seen on two pages (a product added
+ * while loading shifts the pages) is kept once.
+ */
+export async function fetchAdminProducts(): Promise<Product[]> {
+  const loadPage = (page: number) =>
+    apiRequest<ApiPaginatedResponse<ApiProductResponse>>('/api/admin/products', {
+      query: { page, limit: ADMIN_PAGE_SIZE, sort: 'newest' },
       scope: 'admin',
     })
-    collected.push(...res.data.map(mapApiProduct).map(withCategoryNames))
-    totalPages = Math.max(1, res.pagination.totalPages)
-    page += 1
+
+  const first = await loadPage(1)
+  const totalPages = Math.max(1, first.pagination.totalPages)
+  const pages: ApiProductResponse[][] = [first.data]
+  const rest = Array.from({ length: totalPages - 1 }, (_, i) => i + 2)
+  for (let i = 0; i < rest.length; i += ADMIN_PAGE_CONCURRENCY) {
+    const batch = await Promise.all(rest.slice(i, i + ADMIN_PAGE_CONCURRENCY).map(loadPage))
+    pages.push(...batch.map((res) => res.data))
+  }
+
+  const seen = new Set<string>()
+  const collected: Product[] = []
+  for (const item of pages.flat()) {
+    if (seen.has(item.id)) continue
+    seen.add(item.id)
+    collected.push(withCategoryNames(mapApiProduct(item)))
   }
 
   replaceCatalog(collected, { loaded: true })
@@ -74,6 +99,16 @@ function withCategoryNames(p: Product): Product {
   if (configs.length === 0) return p
   const names = configs.map((c) => collectionName(c, 'en'))
   return { ...p, category: names[0], categories: names, categorySlug: configs[0].slug } as Product
+}
+
+/**
+ * Puts products returned by a search into the catalogue store, as the server
+ * has them now, so pricing and options work for them straight away.
+ */
+export function adoptProducts(items: ApiProductResponse[]): Product[] {
+  const products = items.map((item) => withCategoryNames(mapApiProduct(item)))
+  upsertCatalogProducts(products)
+  return products
 }
 
 /** Product-level availability. Blocked products are hidden from the storefront. */

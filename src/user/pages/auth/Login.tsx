@@ -4,7 +4,6 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  ChevronRight,
   Clock,
   RefreshCw,
   Mail,
@@ -15,6 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { authService, followUpOf } from '../../services/authService'
 import { SignInFollowUp } from './SignInFollowUp'
+import { AuthBreadcrumb } from './AuthBreadcrumb'
 import { AppleSignInButton } from './AppleSignIn'
 import { useAppleSignIn } from './useAppleSignIn'
 import { useLocale } from '../../context/LocaleContext'
@@ -281,22 +281,7 @@ export const Login: React.FC = () => {
   if (user) {
     return (
       <div className="auth-page">
-        <nav
-          className="auth-breadcrumb"
-          aria-label={t('common.breadcrumb', { defaultValue: 'Breadcrumb' })}
-        >
-          <ol className="auth-breadcrumb-list">
-            <li className="auth-breadcrumb-item">
-              <Link to="/">{t('common.home', { defaultValue: 'Home' })}</Link>
-            </li>
-            <li className="auth-breadcrumb-sep" aria-hidden="true">
-              <ChevronRight size={12} />
-            </li>
-            <li className="auth-breadcrumb-item auth-breadcrumb-current" aria-current="page">
-              {t('common.authentication', { defaultValue: 'Account' })}
-            </li>
-          </ol>
-        </nav>
+        <AuthBreadcrumb crumbs={[{ label: t('common.authentication', { defaultValue: 'Account' }) }]} />
 
         <div className="auth-card">
           <div className="auth-signedin-card">
@@ -351,22 +336,7 @@ export const Login: React.FC = () => {
   return (
     <div className="auth-page">
       {/* Breadcrumb Navigation */}
-      <nav
-        className="auth-breadcrumb"
-        aria-label={t('common.breadcrumb', { defaultValue: 'Breadcrumb' })}
-      >
-        <ol className="auth-breadcrumb-list">
-          <li className="auth-breadcrumb-item">
-            <Link to="/">{t('common.home', { defaultValue: 'Home' })}</Link>
-          </li>
-          <li className="auth-breadcrumb-sep" aria-hidden="true">
-            <ChevronRight size={12} />
-          </li>
-          <li className="auth-breadcrumb-item auth-breadcrumb-current" aria-current="page">
-            {t('auth.signInTitle', { defaultValue: 'SIGN IN' })}
-          </li>
-        </ol>
-      </nav>
+      <AuthBreadcrumb crumbs={[{ label: t('auth.signInTitle', { defaultValue: 'SIGN IN' }) }]} />
 
       {/* Main Authentication Card */}
       <div className="auth-card">

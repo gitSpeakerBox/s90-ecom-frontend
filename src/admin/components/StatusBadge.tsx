@@ -13,6 +13,8 @@ import {
   MapPin,
   Hourglass,
   Wallet,
+  CircleX,
+  Undo2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { OrderStatus } from '../../shared/types/order'
@@ -60,21 +62,21 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   )
 }
 
+const PAYMENT_BADGES: Record<PaymentStatus, { tone: Tone; icon: LucideIcon; title: string }> = {
+  Paid: { tone: 'success', icon: Wallet, title: 'Payment received (Cash on Delivery: collected on delivery)' },
+  'Awaiting payment': { tone: 'info', icon: Clock, title: 'Online payment not confirmed yet (e.g. payment link sent)' },
+  'Unpaid (Cash on Delivery)': { tone: 'warning', icon: Hourglass, title: 'Cash on Delivery — collected on delivery' },
+  'Payment failed': { tone: 'danger', icon: CircleX, title: 'The payment failed — nothing was received' },
+  Refunded: { tone: 'neutral', icon: Undo2, title: 'The payment was refunded to the customer' },
+  'Payment cancelled': { tone: 'neutral', icon: Ban, title: 'The payment was cancelled — nothing was received' },
+}
+
+/** Payment label badge (text + icon; the label comes from getPaymentStatus). */
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
-  if (status === 'Awaiting payment') {
-    return (
-      <Badge tone="info" icon={Clock} title="Online payment not confirmed yet (e.g. payment link sent)">
-        Awaiting payment
-      </Badge>
-    )
-  }
-  return status === 'Paid' ? (
-    <Badge tone="success" icon={Wallet} title="Payment recorded or derived from the payment method">
-      Paid
-    </Badge>
-  ) : (
-    <Badge tone="warning" icon={Hourglass} title="Cash on delivery — collected on delivery">
-      Unpaid · COD
+  const badge = PAYMENT_BADGES[status]
+  return (
+    <Badge tone={badge.tone} icon={badge.icon} title={badge.title}>
+      {status}
     </Badge>
   )
 }

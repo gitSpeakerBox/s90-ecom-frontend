@@ -44,6 +44,12 @@ export interface ApiAdminCoupon {
   isActive: boolean
   createdAt?: string
   updatedAt?: string
+  /** A customer's loyalty voucher: it can only be switched on or off. */
+  reward?: {
+    milestone: number
+    customer: { name: string; email: string | null } | null
+    status: 'available' | 'reserved' | 'redeemed' | 'expired' | 'unavailable'
+  }
 }
 
 /** Smallest (and default) minimum eligible order amount of a flat discount, in QAR. */

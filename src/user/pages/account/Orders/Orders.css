@@ -1355,3 +1355,11 @@
 .orders-pay-link:hover {
   opacity: 0.88;
 }
+
+/* Payment status on the list card. */
+.order-card-payment {
+  margin-inline-end: auto;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--color-text-muted, #6b6b6b);
+}

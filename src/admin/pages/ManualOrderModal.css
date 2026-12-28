@@ -96,7 +96,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   font: inherit;
   color: var(--adm-text);
@@ -138,15 +138,6 @@
   border: 1px solid var(--adm-border-strong);
   font-size: 12px;
   font-weight: 600;
-}
-
-/* Selected products */
-.adm-mo-lines {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 12px;
 }
 
 .adm-mo-line {
@@ -280,6 +271,35 @@
   color: var(--adm-ink);
 }
 
+.adm-mo-account__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--adm-border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.adm-mo-account__row > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.adm-mo-account__row > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.adm-mo-account__row .adm-hint {
+  display: block;
+}
+
+.adm-mo-account__row.is-linked {
+  border-color: var(--adm-text);
+}
+
 .adm-mo-pay-hint {
   display: inline-flex;
   align-items: flex-start;
@@ -328,78 +348,6 @@
   object-fit: contain;
 }
 
-/* Summary */
-.adm-mo-summary {
-  list-style: none;
-  margin: 0 0 6px;
-  padding: 0;
-}
-
-/* One product per block: name, then each selected option on its own line, then qty × unit and line total. */
-.adm-mo-summary__item {
-  display: grid;
-  gap: 8px;
-  padding: 14px 0;
-  border-bottom: 1px dashed var(--adm-border);
-  min-width: 0;
-}
-
-.adm-mo-summary__item:first-child {
-  padding-top: 4px;
-}
-
-.adm-mo-summary__name {
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--adm-text);
-  overflow-wrap: anywhere;
-}
-
-.adm-mo-summary__opts {
-  display: grid;
-  gap: 3px;
-  margin: 0;
-  font-size: 13px;
-}
-
-.adm-mo-summary__opts > div {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr);
-  gap: 8px;
-}
-
-.adm-mo-summary__opts dt {
-  color: var(--adm-text-3);
-}
-
-.adm-mo-summary__opts dd {
-  margin: 0;
-  color: var(--adm-text);
-  overflow-wrap: anywhere;
-}
-
-.adm-mo-summary__price {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.adm-mo-summary__qty {
-  color: var(--adm-text-2);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.adm-mo-summary__line-total {
-  margin-left: auto;
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--adm-text);
-  white-space: nowrap;
-}
-
 .adm-mo-summary-empty {
   font-size: 13px;
   margin: 0 0 8px;
@@ -415,15 +363,14 @@
 }
 
 .adm-mo-footer__total {
-  /* Bottom-right, next to the actions */
-  margin-left: auto;
-  margin-right: 8px;
+  /* Next to the actions */
+  margin-inline: auto 8px;
   font-size: 13px;
   color: var(--adm-text-2);
 }
 
 .adm-mo-footer__total strong {
-  margin-left: 6px;
+  margin-inline-start: 6px;
   font-size: 16px;
   color: var(--adm-text);
 }
@@ -457,10 +404,6 @@
 }
 
 @media (max-width: 760px) {
-  .adm-mo-summary__opts > div {
-    grid-template-columns: 112px minmax(0, 1fr);
-  }
-
   .adm-mo-line__controls {
     grid-template-columns: 1fr 1fr;
   }
@@ -485,14 +428,8 @@
   .adm-mo-footer__total {
     flex-basis: 100%;
     margin: 0;
-    text-align: right;
+    text-align: end;
   }
-}
-
-.adm-mo-line--gone {
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  border-color: var(--adm-danger-ink);
 }
 
 /* Phone number: calling code + national number */
@@ -506,8 +443,189 @@
   border-color: var(--adm-danger-ink);
 }
 
-/* Order summary totals: bottom-right of the summary */
+/* Order summary totals: at the end of the summary */
 .adm-mo-totals {
-  margin-left: auto;
+  margin-inline-start: auto;
   max-width: 340px;
+}
+
+.adm-mo-footer__hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--adm-text-3);
+}
+
+/* Product being configured */
+.adm-mo-config {
+  margin-top: 8px;
+  border-color: var(--adm-border-strong);
+}
+
+.adm-mo-config__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Order summary: one compact row per item */
+.adm-mo-rows {
+  /* Below the floated section title, also when the column header is hidden (phones). */
+  clear: both;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.adm-mo-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 112px 92px 100px 32px;
+  grid-template-areas: 'thumb info qty unit total remove';
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-mo-row--head {
+  padding: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--adm-text-3);
+}
+
+/* Column titles look alike, whatever their column's row style is. */
+.adm-mo-row--head > span {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
+.adm-mo-row.is-editing {
+  background: var(--adm-surface-2);
+}
+
+.adm-mo-row__product {
+  grid-column: thumb-start / info-end;
+}
+
+.adm-mo-row .adm-mo-row__thumb {
+  grid-area: thumb;
+  align-self: start;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.adm-mo-row__info {
+  grid-area: info;
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.adm-mo-row__name {
+  font-size: 13.5px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.adm-mo-row__opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+  color: var(--adm-text-3);
+  overflow-wrap: anywhere;
+}
+
+.adm-mo-row__opts b {
+  font-weight: 600;
+  color: var(--adm-text-2);
+}
+
+.adm-mo-row__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--adm-text-2);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.adm-mo-row__qty {
+  grid-area: qty;
+}
+
+.adm-mo-row__count {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 650;
+}
+
+.adm-mo-row__unit {
+  grid-area: unit;
+  font-size: 13px;
+  color: var(--adm-text-2);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.adm-mo-row__total {
+  grid-area: total;
+  font-size: 14px;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.adm-mo-row__remove {
+  grid-area: remove;
+}
+
+.adm-mo-row--gone {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: none;
+}
+
+@media (max-width: 680px) {
+  .adm-mo-row {
+    grid-template-columns: 48px auto minmax(0, 1fr) 32px;
+    grid-template-areas:
+      'thumb info info remove'
+      'thumb qty total remove'
+      'thumb unit unit remove';
+  }
+
+  .adm-mo-row--head {
+    display: none;
+  }
+
+  .adm-mo-row--gone {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: none;
+  }
+
+  .adm-mo-row__remove {
+    align-self: start;
+  }
+
+  .adm-mo-row__unit {
+    text-align: start;
+    font-size: 12px;
+  }
+
+  .adm-mo-row__unit::after {
+    content: ' each';
+  }
 }

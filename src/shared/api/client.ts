@@ -9,11 +9,21 @@
  *   GET …/me) and is recovered from the server after a page reload.
  * - Errors are thrown as ApiError with the backend's error code, message and
  *   field details, so callers never treat a failed call as a success.
+ * - Every request has a time limit (DEFAULT_TIMEOUT_MS, ApiError
+ *   REQUEST_TIMEOUT) so a stalled call cannot leave a page loading forever;
+ *   a caller's AbortSignal still cancels it (rejected with an AbortError).
+ * - Only GET requests are tried again, once by default and only when the
+ *   server could not be reached. POST, PUT, PATCH and DELETE (orders,
+ *   payments, sign-in, saves) are never repeated automatically.
+ * - Messages of failures without an API answer (network, time-out) are in the
+ *   page's language (locales: apiErrors.*).
  *
  * Base URL: VITE_API_URL (e.g. https://api.s90sport.com). Empty by default:
  * requests go to /api on the same origin; in development Vite proxies /api to
  * the backend (see vite.config.ts).
  */
+
+import i18n from '../i18n'
 
 const BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
 
@@ -72,7 +82,26 @@ export interface RequestOptions {
   signal?: AbortSignal
   /** Extra request headers (e.g. Idempotency-Key). */
   headers?: Record<string, string>
+  /**
+   * Milliseconds before the request is given up (ApiError REQUEST_TIMEOUT).
+   * Default DEFAULT_TIMEOUT_MS; file uploads (FormData) have no default limit;
+   * 0 turns the limit off.
+   */
+  timeoutMs?: number
+  /**
+   * GET only: extra attempts after a network failure or an unreachable server
+   * (default DEFAULT_GET_RETRIES). Ignored for POST, PUT, PATCH and DELETE,
+   * which are never repeated automatically.
+   */
+  retries?: number
 }
+
+/** Default time limit of a request (the server answers far faster when it is reachable). */
+export const DEFAULT_TIMEOUT_MS = 30_000
+/** Default extra attempts of a GET whose server could not be reached. */
+export const DEFAULT_GET_RETRIES = 1
+/** Pause before a GET is tried again. */
+const RETRY_DELAY_MS = 600
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
   const params = new URLSearchParams()
@@ -81,8 +110,60 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
   return `${BASE_URL}${path}${qs ? `?${qs}` : ''}`
 }
 
+/**
+ * Message of a client-side failure (no answer from the API), in the page's
+ * language: the storefront's English or Arabic (locales: apiErrors.*), the
+ * Admin's English (it sets <html lang="en">).
+ */
+function clientMessage(key: 'network' | 'timeout' | 'server' | 'unknown', fallback: string, options?: Record<string, unknown>): string {
+  const lng = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en'
+  return i18n.t(`apiErrors.${key}`, { lng, defaultValue: fallback, ...options })
+}
+
+const networkError = (status = 0) =>
+  new ApiError(status, 'NETWORK_ERROR', clientMessage('network', 'Could not reach the server. Check your connection and try again.'))
+
+/** A cancellation by the caller, as fetch reports it (callers check `name === 'AbortError'`). */
+function abortError(signal: AbortSignal): unknown {
+  const reason: unknown = signal.reason
+  return reason instanceof DOMException && reason.name === 'AbortError' ? reason : new DOMException('The request was cancelled.', 'AbortError')
+}
+
+/** Waits before a retry; a cancellation by the caller ends the wait at once. */
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError(signal))
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(abortError(signal as AbortSignal))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/** Failures worth one more GET attempt: no answer, or a proxy saying the server is unreachable. */
+const isRetryable = (err: unknown) => err instanceof ApiError && err.code === 'NETWORK_ERROR'
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
+  // Only reads are repeated: an order, payment, sign-in or any other change is sent once.
+  const retries = method === 'GET' ? Math.max(0, Math.floor(options.retries ?? DEFAULT_GET_RETRIES)) : 0
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await sendOnce<T>(path, method, options)
+    } catch (err) {
+      if (attempt >= retries || !isRetryable(err) || options.signal?.aborted) throw err
+      await pause(RETRY_DELAY_MS * (attempt + 1), options.signal)
+    }
+  }
+}
+
+/** One request: fetch, read and check the answer within the time limit. */
+async function sendOnce<T>(path: string, method: NonNullable<RequestOptions['method']>, options: RequestOptions): Promise<T> {
   const scope = options.scope ?? 'customer'
   const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' }
   let body: BodyInit | undefined
@@ -95,16 +176,43 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const csrf = csrfTokens[scope]
   if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf
 
+  // Uploads can take long on a slow connection: no default limit for them.
+  const timeoutMs = options.timeoutMs ?? (options.body instanceof FormData ? 0 : DEFAULT_TIMEOUT_MS)
+  const external = options.signal
+  if (external?.aborted) throw abortError(external)
+
+  // One controller per attempt: aborted by the caller's signal or by the time limit.
+  const controller = new AbortController()
+  let timedOut = false
+  const onExternalAbort = () => controller.abort(external?.reason)
+  external?.addEventListener('abort', onExternalAbort, { once: true })
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true
+          controller.abort()
+        }, timeoutMs)
+      : undefined
+
   let response: Response
+  let text: string
   try {
-    response = await fetch(buildUrl(path, options.query), { method, headers, body, credentials: 'include', signal: options.signal })
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server. Check your connection and try again.')
+    try {
+      response = await fetch(buildUrl(path, options.query), { method, headers, body, credentials: 'include', signal: controller.signal })
+      text = response.status === 204 ? '' : await response.text()
+    } catch (err) {
+      if (timedOut) {
+        throw new ApiError(0, 'REQUEST_TIMEOUT', clientMessage('timeout', 'The server is taking too long to respond. Please try again.'))
+      }
+      if (external?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw external ? abortError(external) : err
+      throw networkError()
+    }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+    external?.removeEventListener('abort', onExternalAbort)
   }
 
   if (response.status === 204) return undefined as T
-  const text = await response.text()
   let payload: unknown = null
   try {
     payload = text ? JSON.parse(text) : null
@@ -117,12 +225,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     // 502/503/504 without the API's error body come from a proxy (e.g. the Vite dev proxy) when the
     // backend is not running or not reachable — not from the API itself.
     if (!error && (response.status === 502 || response.status === 503 || response.status === 504)) {
-      throw new ApiError(response.status, 'NETWORK_ERROR', 'Could not reach the server. Check your connection and try again.')
+      throw networkError(response.status)
     }
     const apiError = new ApiError(
       response.status,
       error?.code ?? `HTTP_${response.status}`,
-      error?.message ?? `The server answered ${response.status}. Please try again.`,
+      error?.message ?? clientMessage('server', 'The server could not complete the request ({{status}}). Please try again.', { status: response.status }),
       error?.details
     )
     if (response.status === 401 || apiError.code === 'ACCOUNT_BLOCKED') unauthorizedHandlers[scope]?.(apiError)
@@ -135,5 +243,5 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message
   if (err instanceof Error) return err.message
-  return 'Something went wrong. Please try again.'
+  return clientMessage('unknown', 'Something went wrong. Please try again.')
 }

@@ -46,6 +46,8 @@ import './CouponsPage.css'
  * coupon bar and offered at checkout. Saved in MongoDB; the list is reloaded
  * from the backend after every change.
  */
+const REWARD_STATUS = { available: 'Available', reserved: 'On an unpaid order', redeemed: 'Redeemed', expired: 'Expired', unavailable: 'On hold' } as const
+
 export function CouponsPage() {
   const { commit, notify } = useAdminData()
   useCollectionsVersion() // category names / options once categories are loaded
@@ -104,7 +106,7 @@ export function CouponsPage() {
       if (status === 'active' && !c.isActive) return false
       if (status === 'inactive' && c.isActive) return false
       if (!q) return true
-      return [c.name?.en, c.name?.ar, c.code, c.category?.name.en, c.category?.name.ar].some((v) => v?.toLowerCase().includes(q))
+      return [c.name?.en, c.name?.ar, c.code, c.category?.name.en, c.category?.name.ar, c.reward?.customer?.name, c.reward?.customer?.email].some((v) => v?.toLowerCase().includes(q))
     })
   }, [coupons, query, type, status])
 
@@ -121,7 +123,18 @@ export function CouponsPage() {
               {c.name.ar}
             </span>
           )}
-          {!isPromotion(c) && c.code && <span className="adm-mono">Code only · not shown on the storefront</span>}
+          {c.reward && (
+            <>
+              <span>
+                Loyalty reward · {c.reward.customer?.name ?? 'Deleted customer'}
+                {c.reward.customer?.email && ` (${c.reward.customer.email})`}
+              </span>
+              <span className="adm-coupon-muted">
+                Order #{c.reward.milestone} · issued {c.createdAt ? new Date(c.createdAt).toLocaleDateString('en-GB') : '—'} · {REWARD_STATUS[c.reward.status]}
+              </span>
+            </>
+          )}
+          {!c.reward && !isPromotion(c) && c.code && <span className="adm-mono">Code only · not shown on the storefront</span>}
           {isPromotion(c) && c.code && <span className="adm-mono">Code: {c.code}</span>}
         </span>
       ),
@@ -193,7 +206,9 @@ export function CouponsPage() {
             onChange={(v) =>
               void run(
                 () => setCouponActive(c.id, v),
-                v ? `“${couponLabel(c)}” activated — shown on the storefront.` : `“${couponLabel(c)}” deactivated — hidden from the storefront.`,
+                c.reward
+                  ? `Loyalty reward “${couponLabel(c)}” ${v ? 'activated' : 'deactivated'}.`
+                  : v ? `“${couponLabel(c)}” activated — shown on the storefront.` : `“${couponLabel(c)}” deactivated — hidden from the storefront.`,
                 `Could not update “${couponLabel(c)}”`
               )
             }
@@ -210,7 +225,7 @@ export function CouponsPage() {
       key: 'actions',
       header: 'Actions',
       align: 'right',
-      render: (c) => (
+      render: (c) => c.reward ? <span className="adm-coupon-muted">Loyalty reward</span> : (
         <span className="adm-row-actions">
           <button type="button" className="adm-icon-btn" title="Edit Coupon" aria-label={`Edit ${couponLabel(c)}`} onClick={() => setForm({ open: true, row: c })}>
             <Pencil size={16} />

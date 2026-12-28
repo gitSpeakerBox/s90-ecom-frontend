@@ -6,12 +6,13 @@ import {
   Menu,
   X,
   Search,
-  User,
+  Gift, User,
   ChevronDown,
 } from 'lucide-react'
 import { Logo } from '../../../shared/components/Logo/Logo'
 import { TopBar } from './TopBar'
 import { ProductCard } from '../products/ProductCard'
+import { rewardIndicator, useRewards } from '../../services/rewardsService'
 import { useAuth } from '../../context/AuthContext'
 import { useLocale } from '../../context/LocaleContext'
 import { useSection } from '../../context/SectionContext'
@@ -33,6 +34,7 @@ import { SearchCategoryTabs } from './header/SearchCategoryTabs'
 import { typeHasGender } from './header/searchCategories'
 import { isNavSectionId, type NavSectionId } from './header/navCategories'
 import type { StorefrontCoupon } from '../../../shared/services/couponService'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 import './Header.css'
 
 export interface HeaderProps {
@@ -61,6 +63,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
   )
 
   const { user, logout } = useAuth()
+  const { data: rewardData } = useRewards()
   // Collections menu: re-render when categories arrive from the backend.
   useCollectionsVersion()
   // Language and currency are changed only in the top bar (TopBar), not in the mobile drawer.
@@ -80,6 +83,15 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
     const first = Array.from(name)[0]
     return first ? first.toLocaleUpperCase() : null
   }, [user])
+  // Loyalty indicator of a signed-in customer: a voucher to use, else progress towards one (none at 0).
+  const reward = rewardData ? rewardIndicator(rewardData) : null
+  const rewardState = !reward ? null : reward.available > 0 ? 'available' : reward.done > 0 ? 'progress' : null
+  const accountLabel =
+    rewardState === 'available'
+      ? `${t('header.customerAccountMenu')} — ${t('profile.rewards.badge', { defaultValue: 'Reward Available' })}`
+      : rewardState === 'progress'
+        ? `${t('header.customerAccountMenu')} — ${t('profile.rewards.completed', { defaultValue: '{{done}} of {{total}} orders completed', done: reward!.done, total: reward!.total })}`
+        : t('header.customerAccountMenu')
   const hasHero = propHasHero ?? HERO_ROUTES.has(normalizedPath)
 
   const trimmedSearch = searchQuery.trim()
@@ -195,6 +207,12 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
     setCountryDropdownOpen(false)
     setIsScrolled(typeof window !== 'undefined' && window.scrollY > 60)
   }
+
+  // Search panel (not modal: the page stays usable): its input is focused below;
+  // on close, focus returns to the search button. Mobile menu drawer (modal):
+  // focus moves to its close button, Tab stays inside, focus returns to the menu button.
+  const searchPanelRef = useDialogFocus<HTMLDivElement>(searchOpen, { initialFocus: false, trap: false })
+  const mobileDrawerRef = useDialogFocus<HTMLElement>(mobileMenuOpen)
 
   // Focus search input when search is opened
   useEffect(() => {
@@ -648,6 +666,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
                   aria-hidden="true"
                 />
                 <div
+                  ref={searchPanelRef}
                   className="header-search-overlay"
                   role="dialog"
                   aria-label={t('header.searchItems')}
@@ -830,7 +849,8 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
             <button
               type="button"
               className={`header-icon-btn ${userInitial ? 'header-icon-btn--has-initial' : ''} ${userMenuOpen ? 'active' : ''}`}
-              aria-label={t('header.customerAccountMenu')}
+              aria-label={accountLabel}
+              title={rewardState ? accountLabel : undefined}
               aria-haspopup="true"
               aria-expanded={userMenuOpen}
               onClick={() => setUserMenuOpen((prev) => !prev)}
@@ -841,6 +861,17 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
                 </span>
               ) : (
                 <User size={19} strokeWidth={1.5} />
+              )}
+              {rewardState === 'progress' && (
+                <svg className="header-reward-ring" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle className="header-reward-ring__track" cx="18" cy="18" r="16.5" />
+                  <circle className="header-reward-ring__value" cx="18" cy="18" r="16.5" pathLength={reward!.total} strokeDasharray={`${reward!.done} ${reward!.total}`} />
+                </svg>
+              )}
+              {rewardState === 'available' && (
+                <span className="header-reward-badge" aria-hidden="true">
+                  <Gift size={9} strokeWidth={2.4} />
+                </span>
               )}
             </button>
 
@@ -900,6 +931,7 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
             aria-hidden="true"
           />
           <aside
+            ref={mobileDrawerRef}
             className="mobile-nav-drawer"
             role="dialog"
             aria-modal="true"
@@ -912,13 +944,14 @@ export const Header = ({ hasHero: propHasHero, announcementCoupons = [] }: Heade
                 className="header-icon-btn"
                 onClick={closeMenu}
                 aria-label={t('header.closeMenu')}
+                data-autofocus
               >
                 <X size={20} strokeWidth={1.5} />
               </button>
             </div>
 
             <ul className="mobile-nav-links">
-              {/* JERSEYS | SHOES | CLOTHES tabs with the selected type's backend categories. */}
+              {/* SHOES | CLOTHES | JERSEYS tabs with the selected type's backend categories. */}
               <li className="mobile-cat-nav-item">
                 <MobileCategoryNav onNavigate={closeMenu} />
               </li>

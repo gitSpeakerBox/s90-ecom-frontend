@@ -12,11 +12,11 @@ export interface DateRange {
 export type Granularity = 'day' | 'month'
 
 /**
- * Payment status: from the server's record when the order has one; otherwise
- * derived from the payment method (cash on delivery is unpaid until delivered).
- * "Awaiting payment" = an online payment (e.g. a payment link) not confirmed yet.
+ * Admin payment label (see getPaymentStatus): from the server's record when the
+ * order has one; otherwise derived from the payment method (legacy orders).
+ * "Awaiting payment" = an online payment (card, Apple Pay, payment link) not confirmed yet.
  */
-export type PaymentStatus = 'Paid' | 'Unpaid (COD)' | 'Awaiting payment'
+export type PaymentStatus = 'Paid' | 'Awaiting payment' | 'Unpaid (Cash on Delivery)' | 'Payment failed' | 'Refunded' | 'Payment cancelled'
 
 /** Visual tone shared by badges and status indicators. */
 export type Tone = 'neutral' | 'success' | 'info' | 'warning' | 'violet' | 'orange' | 'danger'
@@ -41,8 +41,12 @@ export interface SeriesPoint {
 }
 
 export interface SalesSummary {
+  /** Total of the orders that count as revenue (paid; see salesReportService.countsAsRevenue). */
   revenue: number
+  /** Every order in the period, paid or not. */
   orders: number
+  /** Orders in the period that count as revenue. */
+  paidOrders: number
   units: number
   averageOrderValue: number
   itemsPerOrder: number

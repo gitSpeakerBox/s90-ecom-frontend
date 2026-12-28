@@ -4,7 +4,12 @@ import { useLocale } from '../../../context/LocaleContext'
 import { formatPrice } from '../../../../shared/utils/formatters'
 import type { SubmittedOrder } from '../checkoutForm'
 
-/** Confirmation shown once the server has saved the order (the cart is already emptied). */
+/**
+ * Confirmation shown once the server has saved the order (the cart is already
+ * emptied). The order is placed; its payment is shown separately and is
+ * never reported as paid here: with online payment the customer continues to
+ * the payment page, and /checkout/return shows the result.
+ */
 export function CheckoutSuccess({ order }: { order: SubmittedOrder }) {
   const { t, language } = useLocale()
   return (
@@ -22,8 +27,7 @@ export function CheckoutSuccess({ order }: { order: SubmittedOrder }) {
 
         <p className="checkout-success-message">
           {t('checkout.orderSuccessMessage', {
-            defaultValue:
-              'Thank you for your order. We have received it and will keep you updated by email.',
+            defaultValue: 'Thank you for your order. We have received it.',
           })}
         </p>
 
@@ -42,7 +46,28 @@ export function CheckoutSuccess({ order }: { order: SubmittedOrder }) {
               {order.displayTotal ?? formatPrice(order.total, language, order.currency)}
             </span>
           </div>
+          <div className="checkout-ref-row">
+            <span className="checkout-ref-label">
+              {t('checkout.paymentStatusLabel', { defaultValue: 'Payment' })}
+            </span>
+            <span className="checkout-ref-payment checkout-ref-payment--pending">
+              {t('checkout.paymentPendingTitle', { defaultValue: 'Payment Pending' })}
+            </span>
+          </div>
+          <p className="checkout-ref-note" role="status">
+            {order.online
+              ? t(order.redirecting ? 'payment.redirecting' : 'payment.savedPayNow')
+              : t('checkout.paymentNotCollectedNotice', {
+                  defaultValue: 'No payment has been collected for this order yet. Our team will contact you to arrange payment.',
+                })}
+          </p>
         </div>
+
+        {order.paymentError && (
+          <p className="checkout-payment-error" role="alert">
+            {t(order.paymentError)}
+          </p>
+        )}
 
         <div className="checkout-success-details-grid">
           <div className="checkout-success-detail-item">
@@ -67,7 +92,12 @@ export function CheckoutSuccess({ order }: { order: SubmittedOrder }) {
         </div>
 
         <div className="checkout-success-actions">
-          <Link to={`/track-order/${order.orderId}`} className="checkout-btn-primary">
+          {order.online && !order.redirecting && (
+            <Link to={`/checkout/return?order=${encodeURIComponent(order.orderId)}`} className="checkout-btn-primary">
+              {t('payment.payNow')}
+            </Link>
+          )}
+          <Link to={`/track-order/${order.orderId}`} className={order.online && !order.redirecting ? 'checkout-btn-secondary' : 'checkout-btn-primary'}>
             {language === 'ar' ? 'تتبع طلبك' : 'TRACK ORDER'}
           </Link>
           <Link to="/" className="checkout-btn-secondary">

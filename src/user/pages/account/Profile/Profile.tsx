@@ -9,6 +9,7 @@ import { AccountOverview } from './components/AccountOverview'
 import { PersonalInformation } from './components/PersonalInformation'
 import { SecuritySettings } from './components/SecuritySettings'
 import { HelpSupport } from './components/HelpSupport'
+import { MyRewards } from './components/MyRewards'
 import type { ApiProfile } from '../../../services/profileService'
 import './Profile.css'
 
@@ -24,6 +25,8 @@ const SectionContent = ({
   switch (section) {
     case 'personal':
       return <PersonalInformation key={profile.editable ? 'editable' : 'read-only'} profile={profile} onSaved={onSaved} />
+    case 'rewards':
+      return <MyRewards />
     case 'security':
       return <SecuritySettings profile={profile} />
     case 'support':

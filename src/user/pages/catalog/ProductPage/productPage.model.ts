@@ -55,6 +55,43 @@ export function galleryImagesOf(product: Product | null): string[] {
   return (product?.images ?? []).filter(Boolean)
 }
 
+/**
+ * schema.org Product data of a product page, from the stored product only:
+ * name / description as shown (EN or AR), its https images, SKU, brand (when
+ * one is saved — a jersey's team is not a brand), the catalog price in its own
+ * currency (QAR) and availability from its sizes. Deliberately left out: rating
+ * and reviews (the store has none: `rating` / `reviewCount` are placeholders),
+ * stock counts (placeholders), discounts / sale prices, and option prices.
+ * Returns null when the price is not a real positive amount.
+ */
+export function productStructuredData(
+  raw: Product,
+  shown: { name: string; description: string },
+  url: string
+): Record<string, unknown> | null {
+  if (!Number.isFinite(raw.price) || raw.price <= 0 || !/^[A-Z]{3}$/.test(raw.currency ?? '')) return null
+  const images = galleryImagesOf(raw).filter((src) => /^https:\/\//i.test(src))
+  const description = shown.description.replace(/\s+/g, ' ').trim()
+  const brand = raw.brand?.trim()
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: shown.name,
+    ...(description ? { description } : {}),
+    ...(images.length ? { image: images } : {}),
+    ...(raw.sku ? { sku: raw.sku } : {}),
+    ...(brand ? { brand: { '@type': 'Brand', name: brand } } : {}),
+    url,
+    offers: {
+      '@type': 'Offer',
+      url,
+      price: raw.price.toFixed(2),
+      priceCurrency: raw.currency,
+      availability: raw.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+    },
+  }
+}
+
 /** Index after moving `step` images, wrapping around (unchanged when 0 or 1 image). */
 export function wrapImageIndex(index: number, step: 1 | -1, count: number): number {
   if (count <= 1) return index

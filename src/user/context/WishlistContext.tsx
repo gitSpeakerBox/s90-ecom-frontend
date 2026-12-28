@@ -22,9 +22,15 @@ import {
   subscribeProductAvailability,
 } from '../../shared/services/productAvailability'
 import { useToast } from './ToastContext'
+import { useProductRefreshSignal } from '../hooks/useProductRefreshSignal'
 
 export interface WishlistContextType {
+  /** Saved products that can be shown now. */
   items: string[]
+  /** Saved products the store does not offer at the moment (kept until the customer removes them). */
+  unavailableItems: string[]
+  /** Last known name of a saved product, when this browser has seen it. */
+  savedName: (slug: string) => { en: string; ar: string } | undefined
   wishlistCount: number
   isInWishlist: (slug: string) => boolean
   addToWishlist: (slug: string, index?: number) => void
@@ -43,6 +49,19 @@ export interface WishlistContextType {
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined)
 
 export const STORAGE_KEY_WISHLIST = 's90_wishlist_items'
+/** Names of saved products, so an unavailable one can still be recognised. */
+const STORAGE_KEY_WISHLIST_NAMES = 's90_wishlist_names'
+
+type SavedNames = Record<string, { en: string; ar: string }>
+
+function readSavedNames(): SavedNames {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY_WISHLIST_NAMES) ?? '{}')
+    return parsed && typeof parsed === 'object' ? (parsed as SavedNames) : {}
+  } catch {
+    return {}
+  }
+}
 
 export const WishlistProvider = ({ children }: { children: ReactNode }) => {
   const { showToast } = useToast()
@@ -63,7 +82,6 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
                 return ''
               })
               .filter(Boolean)
-            // Entries whose product no longer exists are removed once the server confirms it.
             return slugs
           }
         }
@@ -140,31 +158,39 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
     setItems([])
   }, [])
 
-  // Load the saved products by slug (only those not known yet). Entries the
-  // server answers 404 for (deleted, blocked or draft) are removed; entries
-  // that failed to load (offline) are kept and requested again on retry.
+  // Load the saved products by slug (new and stale ones only). Entries are never
+  // removed here: a product that is not offered now (draft, blocked) is listed as
+  // unavailable and returns when it is offered again.
   const [retryNonce, setRetryNonce] = useState(0)
   const itemsKey = items.join('\n')
+  const refreshSignal = useProductRefreshSignal()
   useEffect(() => {
-    if (!itemsKey) return
-    let cancelled = false
-    void ensureStorefrontProducts(itemsKey.split('\n')).then(() => {
-      if (cancelled) return
-      setItems((prev) => {
-        const kept = prev.filter((slug) => !isStorefrontProductMissing(slug))
-        return kept.length === prev.length ? prev : kept
-      })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [itemsKey, retryNonce])
+    if (itemsKey) void ensureStorefrontProducts(itemsKey.split('\n'))
+  }, [itemsKey, retryNonce, refreshSignal])
   const retryLoad = useCallback(() => setRetryNonce((n) => n + 1), [])
 
   // Hide entries for products the admin has blocked (re-renders on change).
   useSyncExternalStore(subscribeProductAvailability, getProductAvailabilityVersion)
   useSyncExternalStore(subscribeProductLookups, getProductLookupVersion)
-  const visibleItems = items.filter((slug) => Boolean(findProductBySlug(slug)))
+  const visibleItems = items.filter((slug) => !isStorefrontProductMissing(slug) && Boolean(findProductBySlug(slug)))
+  const unavailableItems = items.filter((slug) => isStorefrontProductMissing(slug))
+
+  // Remember the names while the products are offered (forget removed entries).
+  const [savedNames] = useState<SavedNames>(readSavedNames)
+  const namesNow: SavedNames = {}
+  for (const slug of items) {
+    const product = findProductBySlug(slug)
+    const name = product ? { en: product.name, ar: product.nameAr || product.name } : savedNames[slug]
+    if (name) namesNow[slug] = name
+  }
+  const namesKey = JSON.stringify(namesNow)
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_WISHLIST_NAMES, namesKey)
+    } catch {
+      // ignore
+    }
+  }, [namesKey])
   const isLoading = items.some((slug) => isStorefrontProductPending(slug))
   const loadFailed = items.some((slug) => isStorefrontProductLookupFailed(slug))
 
@@ -172,7 +198,9 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
     <WishlistContext.Provider
       value={{
         items: visibleItems,
-        wishlistCount: visibleItems.length,
+        unavailableItems,
+        savedName: (slug: string) => namesNow[slug],
+        wishlistCount: visibleItems.length + unavailableItems.length,
         isInWishlist,
         addToWishlist,
         removeFromWishlist,

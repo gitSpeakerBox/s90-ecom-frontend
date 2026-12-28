@@ -60,13 +60,6 @@ export const HOME_HERO_PRODUCT_TYPE: Record<'home-jerseys' | 'home-shoes' | 'hom
   'home-clothes': 'clothes',
 }
 
-/** Product type of each product-page hero placement. */
-export const PAGE_HERO_PRODUCT_TYPE: Record<'jerseys-page' | 'shoes-page' | 'clothes-page', ProductType> = {
-  'jerseys-page': 'jersey',
-  'shoes-page': 'shoe',
-  'clothes-page': 'clothes',
-}
-
 const isHomeHero = (placement: ApiBanner['placement']): placement is keyof typeof HOME_HERO_PRODUCT_TYPE =>
   Object.prototype.hasOwnProperty.call(HOME_HERO_PRODUCT_TYPE, placement)
 
