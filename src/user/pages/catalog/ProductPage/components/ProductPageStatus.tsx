@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom'
 import { useLocale } from '../../../../context/LocaleContext'
+import { NotFoundView } from '../../../errors/NotFoundView'
 
 /** Loading notice while the product is requested. */
 export function ProductLoading() {
@@ -43,12 +43,10 @@ export function ProductLoadError({ message, onRetry }: { message: string; onRetr
 export function ProductNotFound() {
   const { t } = useLocale()
   return (
-    <div className="product-placeholder-not-found">
-      <h1>{t('common.productNotFound')}</h1>
-      <p>{t('common.productNotFoundDesc')}</p>
-      <Link to="/jerseys" className="product-placeholder-back-btn">
-        {t('common.exploreJerseys')}
-      </Link>
-    </div>
+    <NotFoundView
+      title={t('common.productNotFound')}
+      description={t('common.productNotFoundDesc')}
+      secondary={{ to: '/jerseys', label: t('common.exploreJerseys') }}
+    />
   )
 }

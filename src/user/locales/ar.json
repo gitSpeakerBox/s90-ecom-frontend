@@ -20,7 +20,6 @@
     "visitorCountryAria": "موقعك: {{country}}",
     "currencySelectorAria": "العملة: {{currency}}",
     "selectCurrency": "اختر العملة",
-    "currencyLockedQatar": "تُعرض الأسعار في قطر بالريال القطري",
     "currencies": {
       "QAR": "رِيال قطري",
       "SAR": "ريال سعودي",
@@ -31,8 +30,7 @@
       "EUR": "يورو",
       "GBP": "جنيه إسترليني",
       "USD": "دولار أمريكي"
-    },
-    "currencyLockedIndia": "تُعرض الأسعار في الهند بالدولار الأمريكي"
+    }
   },
   "header": {
     "searchPlaceholder": "ابحث عن القمصان، الأحذية، المجموعات...",
@@ -440,8 +438,9 @@
     "continueShopping": "متابعة التسوق",
     "exploreJerseys": "استكشف القمصان",
     "returnToHome": "العودة إلى الصفحة الرئيسية",
+    "backToHome": "العودة إلى الرئيسية",
     "pageNotFound": "الصفحة غير موجودة",
-    "pageNotFoundDesc": "الصفحة التي تبحث عنها غير موجودة أو تم نقلها إلى عنوان آخر.",
+    "pageNotFoundDesc": "الصفحة التي تبحث عنها غير موجودة أو ربما تم نقلها.",
     "error404": "خطأ 404",
     "authentication": "المصادقة",
     "welcomeBack": "أهلاً بك مجدداً، {{name}}",

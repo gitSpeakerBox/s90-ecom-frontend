@@ -59,45 +59,60 @@ export function fetchActiveCoupons(productType?: CouponProductType, categoryId?:
   return apiRequest<{ data: StorefrontCoupon[] }>('/api/coupons/active', { query: { productType, categoryId }, signal }).then((r) => r.data)
 }
 
-/** How often the announcement bar checks for coupon changes made in the Admin. */
-const ANNOUNCEMENT_REFRESH_MS = 60_000
+/** How old the announcement bar's coupons may be before they are asked for again. */
+const ANNOUNCEMENT_REFRESH_MS = 5 * 60_000
+/** After a failed request, the next one comes sooner. */
+const ANNOUNCEMENT_RETRY_MS = 60_000
+
+/** The bar's last answer and when it was asked for, kept while the site is open. */
+let announcement: { at: number; list: StorefrontCoupon[] } | null = null
 
 /**
  * Every active promotion, for the coupon announcement bar. Loaded when the
- * site opens and refreshed every minute and whenever the tab is shown again,
- * so coupons added, edited, deactivated or deleted in the Admin appear or
- * disappear without a reload. A failed refresh keeps the coupons already
- * shown; a failed first load shows none.
+ * site opens and refreshed every five minutes while the tab is visible (a
+ * hidden tab asks nothing; on return it refreshes only if five minutes have
+ * passed), so coupons added, edited, deactivated or deleted in the Admin appear
+ * or disappear without a reload. Checkout checks coupons on the server itself.
+ * A failed refresh keeps the coupons already shown; a failed first load shows none.
  */
 export function useAnnouncementCoupons(): StorefrontCoupon[] {
-  const [coupons, setCoupons] = useState<StorefrontCoupon[]>([])
+  const [coupons, setCoupons] = useState<StorefrontCoupon[]>(() => announcement?.list ?? [])
   useEffect(() => {
     let controller: AbortController | null = null
+    let timer: number | undefined
+    const schedule = () => {
+      window.clearTimeout(timer)
+      if (document.visibilityState !== 'visible' || controller) return
+      const age = announcement ? Date.now() - announcement.at : Infinity
+      if (age >= ANNOUNCEMENT_REFRESH_MS) load()
+      else timer = window.setTimeout(schedule, ANNOUNCEMENT_REFRESH_MS - age)
+    }
     const load = () => {
       controller?.abort()
       const current = new AbortController()
       controller = current
+      const at = Date.now()
       fetchActiveCoupons(undefined, undefined, current.signal)
         .then((list) => {
+          announcement = { at, list }
           // Keeps the same array when nothing changed, so the scrolling bar does not restart.
           setCoupons((prev) => (JSON.stringify(prev) === JSON.stringify(list) ? prev : list))
         })
         .catch(() => {
-          /* keep what is shown */
+          // Keep what is shown; counted as almost due, so it is tried again in a minute.
+          if (!current.signal.aborted) announcement = { at: at - ANNOUNCEMENT_REFRESH_MS + ANNOUNCEMENT_RETRY_MS, list: announcement?.list ?? [] }
+        })
+        .finally(() => {
+          if (controller === current) controller = null
+          if (!current.signal.aborted) schedule()
         })
     }
-    load()
-    const timer = window.setInterval(load, ANNOUNCEMENT_REFRESH_MS)
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') load()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', onVisible)
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
     return () => {
       controller?.abort()
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', onVisible)
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', schedule)
     }
   }, [])
   return coupons

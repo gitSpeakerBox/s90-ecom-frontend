@@ -7,6 +7,7 @@ import { Footer } from './Footer'
 import { getClothesPageHeroSlides, getCombinedLandingHeroSlides, getJerseysPageHeroSlides, getShoesPageHeroSlides } from '../../services/landingService'
 import { useAnnouncementCoupons } from '../../../shared/services/couponService'
 import { usePageMeta } from '../../hooks/usePageMeta'
+import { useLocale } from '../../context/LocaleContext'
 import './Layout.css'
 
 /** Pages that open with a full-width hero slider, and where their slides come from. */
@@ -33,11 +34,12 @@ export const Layout = () => {
   // Active coupons (Admin › Coupons) for the green announcement bar above the navigation.
   const coupons = useAnnouncementCoupons()
   const hasCouponBar = coupons.length > 0
+  const { languageSwitchAllowed } = useLocale()
   // Public pages set their own title / description / canonical (usePageMeta).
   usePageMeta(PRIVATE_PAGE.test(normalizedPath) ? { noindex: true } : null)
 
   return (
-    <div className={`app-layout ${hasHero ? 'has-hero' : 'no-hero'} ${isAuthPage ? 'auth-layout' : ''}${hasCouponBar ? ' has-coupon-bar' : ''}`}>
+    <div className={`app-layout ${hasHero ? 'has-hero' : 'no-hero'} ${isAuthPage ? 'auth-layout' : ''}${languageSwitchAllowed ? ' has-language-row' : ''}${hasCouponBar ? ' has-coupon-bar' : ''}`}>
       <Header hasHero={hasHero} announcementCoupons={coupons} />
       <main className={`app-content ${hasHero ? 'has-hero' : 'no-hero'} ${isAuthPage ? 'auth-content' : ''}`}>
         {/* A page that fails to render is replaced by a fallback; the header, footer,

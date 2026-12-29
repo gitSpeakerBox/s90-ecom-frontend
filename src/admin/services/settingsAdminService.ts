@@ -9,6 +9,7 @@ import { apiRequest } from '../../shared/api/client'
  *   POST   /api/admin/settings/shipping/countries        add a country
  *   PATCH  /api/admin/settings/shipping/countries/:code  edit a country
  *   DELETE /api/admin/settings/shipping/countries/:code  delete a country
+ *   PATCH  /api/admin/settings/shipping/currencies/:code switch a currency on / off
  *   PUT    /api/admin/settings/shipping                  free-shipping quantity (whole setting)
  * Changing settings needs the admin role; the server validates everything again.
  */
@@ -44,6 +45,20 @@ export interface KnownCurrency {
   decimals: number
 }
 
+/** One currency in the Currencies card. */
+export interface StoreCurrency {
+  code: string
+  name: string
+  symbol: string
+  /** Units of `code` per 1 QAR. */
+  exchangeRate: number
+  decimals: number
+  /** Offered in the storefront's currency menu. */
+  enabled: boolean
+  /** Active countries whose customers see it by default. */
+  countries: string[]
+}
+
 export interface AdminShippingSettings {
   saved: boolean
   updatedAt: string | null
@@ -51,6 +66,7 @@ export interface AdminShippingSettings {
   freeShippingMinQuantity: number
   rates: AdminShippingRow[]
   currencies: KnownCurrency[]
+  currencyList: StoreCurrency[]
 }
 
 /** Longest delivery estimate accepted (same limit as the server). */
@@ -250,6 +266,16 @@ export async function deleteCountry(code: string): Promise<AdminShippingSettings
   const res = await apiRequest<{ data: AdminShippingSettings }>(`/api/admin/settings/shipping/countries/${encodeURIComponent(code)}`, {
     method: 'DELETE',
     scope: 'admin',
+  })
+  return res.data
+}
+
+/** Switches a currency on or off for the storefront; resolves with the saved settings. */
+export async function saveCurrencyEnabled(code: string, enabled: boolean): Promise<AdminShippingSettings> {
+  const res = await apiRequest<{ data: AdminShippingSettings }>(`/api/admin/settings/shipping/currencies/${encodeURIComponent(code)}`, {
+    method: 'PATCH',
+    scope: 'admin',
+    body: { enabled },
   })
   return res.data
 }

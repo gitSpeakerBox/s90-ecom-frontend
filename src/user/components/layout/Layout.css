@@ -5,10 +5,20 @@
   background-color: var(--color-bg, #FFFFFF);
 }
 
-/* With the green coupon bar, everything above the navigation is the top bar + the coupon bar;
-   page offsets (content, mobile menu, sticky panels) follow automatically. */
+/* Everything above the navigation is the top bar (two rows where the language can be
+   switched) and, when coupons are active, the green coupon bar; page offsets (content,
+   mobile menu, sticky panels) follow automatically. */
+.app-layout {
+  --height-topbar: 36px;
+  --height-announcement: var(--height-topbar);
+}
+
+.app-layout.has-language-row {
+  --height-topbar: 65px;
+}
+
 .app-layout.has-coupon-bar {
-  --height-announcement: calc(36px + var(--height-coupon-bar, 32px));
+  --height-announcement: calc(var(--height-topbar) + var(--height-coupon-bar, 32px));
 }
 
 .app-content {

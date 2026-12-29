@@ -6,21 +6,28 @@
   z-index: 95;
 }
 
-/* Utility Bar */
+/* Both rows. Their heights are fixed: Layout.css offsets the page by them. */
+.top-language-bar,
 .top-utility-bar {
-  min-height: 36px;
-  height: auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-block: 4px;
   padding-inline: 48px;
   box-sizing: border-box;
   font-family: var(--font-body);
   font-size: 11px;
   letter-spacing: var(--tracking-eyebrow, 0.14em);
   text-transform: uppercase;
+}
+
+.top-language-bar {
+  height: 29px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.top-utility-bar {
+  height: 36px;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .top-utility-left {
@@ -53,8 +60,31 @@
   text-overflow: ellipsis;
 }
 
-/* Hairline between the country and the language switch */
-.top-utility-visitor + .top-utility-lang {
+/* Support email, beside the country, with a hairline between them */
+.top-utility-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: #ffffff;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.top-utility-email:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.top-utility-email:focus-visible {
+  outline: 1px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.top-utility-visitor + .top-utility-email {
   padding-inline-start: 14px;
   border-inline-start: 1px solid rgba(255, 255, 255, 0.25);
 }
@@ -67,61 +97,19 @@
   flex-shrink: 0;
 }
 
-.top-utility-lang {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  line-height: 1;
-}
-
-.lang-btn {
-  background: none;
-  border: none;
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 10px;
-  letter-spacing: inherit;
-  text-transform: uppercase;
-  cursor: pointer;
-  padding: 1px 2px;
-  line-height: 1.2;
-  opacity: 0.65;
-  transition: opacity 0.2s ease, text-decoration 0.2s ease;
-}
-
-/* The first language button sits right after the globe icon. */
-.lang-btn:first-of-type {
-  padding-inline-start: 0;
-}
-
-/* Globe icon of the language switch: on the start side (the right in Arabic). */
+/* Globe icon of the language selector: on the start side (the right in Arabic). */
 .top-utility-lang-icon {
   flex-shrink: 0;
   display: block;
-  color: #ffffff;
   opacity: 0.85;
 }
 
-.lang-btn:hover {
-  opacity: 0.95;
-}
-
-.lang-btn.active {
-  opacity: 1;
-  font-weight: var(--fw-bold, 700);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.lang-btn:focus-visible {
-  outline: 1px solid #ffffff;
-  outline-offset: 2px;
-}
-
-.lang-divider {
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 10px;
-  line-height: 1.2;
+/* Opens toward the page: the selector sits at the start edge. */
+.language-dropdown-panel.country-dropdown-panel {
+  inset-inline-end: auto;
+  inset-inline-start: 0;
+  width: 180px;
+  text-transform: none;
 }
 
 /* Country Selector */
@@ -267,22 +255,21 @@
   letter-spacing: 0.08em;
 }
 
-.currency-trigger-btn[aria-disabled='true'] {
-  cursor: default;
-}
-
-.currency-trigger-btn[aria-disabled='true']:hover {
-  opacity: 1;
-}
-
 .currency-code {
   font-weight: var(--fw-semibold, 600);
 }
 
 .currency-dropdown-panel {
-  width: 230px;
-  max-height: none;
+  width: 250px;
+  max-width: calc(100vw - 32px);
+  max-height: min(440px, 65vh);
   text-transform: none;
+}
+
+.currency-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
 .currency-option {
@@ -305,62 +292,56 @@ html[lang="ar"] .currency-option .country-option-name {
   letter-spacing: 0;
 }
 
-/* Row 2: Shipping Announcement Bar */
-
 @media (max-width: 900px) {
+  .top-language-bar,
   .top-utility-bar {
     padding-inline: 20px;
   }
 }
 
 @media (max-width: 640px) {
+  .top-language-bar,
   .top-utility-bar {
-    min-height: 36px;
-    height: auto;
-    padding-block: 4px;
     padding-inline: 16px;
   }
 
+  .top-utility-bar,
   .top-utility-left {
     gap: 10px;
   }
 
-  .top-utility-visitor + .top-utility-lang {
-    padding-inline-start: 10px;
+  .top-utility-visitor {
+    letter-spacing: 0.06em;
   }
 
-  .top-utility-visitor-name {
-    max-width: 110px;
+  .top-utility-visitor + .top-utility-email {
+    padding-inline-start: 10px;
   }
 }
 
+/* Narrow phones: the country name shortens first, so the email stays whole. */
 @media (max-width: 380px) {
+  .top-language-bar,
   .top-utility-bar {
     padding-inline: 10px;
-    padding-block: 3px;
   }
 
+  .top-utility-bar,
   .top-utility-left {
     gap: 8px;
   }
 
-  .top-utility-visitor + .top-utility-lang {
+  .top-utility-visitor + .top-utility-email {
     padding-inline-start: 8px;
   }
 
-  .top-utility-visitor-name {
-    max-width: 72px;
-  }
-
-  .top-utility-lang {
+  .top-utility-email {
     gap: 4px;
+    font-size: 10px;
+    letter-spacing: 0;
   }
 
   .country-trigger-btn {
     gap: 4px;
-  }
-
-  .country-name {
-    max-width: 95px;
   }
 }

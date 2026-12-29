@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../../shared/api/client'
+import { invalidateRewards } from './rewardsService'
 
 /**
  * Online payment (Ziina's hosted page). The browser never sends an amount or a
@@ -55,11 +56,11 @@ async function post<T>(path: string, body: object = {}, headers?: Record<string,
 const order = (orderNumber: string) => `/orders/${encodeURIComponent(orderNumber)}`
 
 export const startOrderPayment = (orderNumber: string) => post<StartedPayment>(`${order(orderNumber)}/pay`, orderAccess(orderNumber))
-export const orderPaymentStatus = (orderNumber: string) => post<PaymentStatus>(`${order(orderNumber)}/status`, orderAccess(orderNumber))
+export const orderPaymentStatus = (orderNumber: string) => post<PaymentStatus>(`${order(orderNumber)}/status`, orderAccess(orderNumber)).finally(invalidateRewards)
 /* Payment and recovery links: the token travels in a header, never in an API address. */
 export const linkHeaders = (token: string): Record<string, string> => ({ 'X-Payment-Token': token })
 export const startLinkPayment = (token: string) => post<StartedPayment>('/link/pay', {}, linkHeaders(token))
-export const linkPaymentStatus = (token: string) => post<PaymentStatus>('/link/status', {}, linkHeaders(token))
+export const linkPaymentStatus = (token: string) => post<PaymentStatus>('/link/status', {}, linkHeaders(token)).finally(invalidateRewards)
 
 /* The link's token is kept for this browser tab, so the return from the payment page needs none in its address. */
 const LINK_KEY = 's90_pay_link'

@@ -42,8 +42,8 @@ export async function fetchRewards(signal?: AbortSignal): Promise<ApiRewards> {
 /**
  * The last answer of the API for the signed-in customer, in memory only, so
  * the navbar indicator, the sidebar badge and My Rewards always show the same
- * figures. It is re-read on navigation and when the tab gets focus again, and
- * dropped on sign-out.
+ * figures. It is re-read on navigation or tab focus once it is five minutes old
+ * or an order or payment has changed it, and dropped on sign-out.
  */
 interface RewardsState {
   userId: string | null
@@ -53,11 +53,13 @@ interface RewardsState {
 
 const EMPTY: RewardsState = { userId: null, data: null, failed: false }
 /** Navigation and focus do not ask again within this time; opening My Rewards always does. */
-const FRESH_MS = 10_000
+const FRESH_MS = 5 * 60_000
 
 let state = EMPTY
 let loadedAt = 0
 let pending: string | null = null
+/** Counts invalidations, so an answer asked for before one is not trusted as fresh. */
+let changes = 0
 const listeners = new Set<() => void>()
 const publish = (next: RewardsState) => {
   state = next
@@ -68,10 +70,17 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener)
 }
 
+/** An order was placed or a payment checked: the next navigation reads the rewards again. */
+export function invalidateRewards(): void {
+  changes += 1
+  loadedAt = 0
+}
+
 export function refreshRewards(userId: string, force = false): void {
   if (pending === userId) return
   if (!force && state.userId === userId && Date.now() - loadedAt < FRESH_MS) return
   pending = userId
+  const askedAt = changes
   if (state.userId !== userId) publish({ userId, data: null, failed: false })
   else if (state.failed) publish({ ...state, failed: false })
   void fetchRewards()
@@ -86,7 +95,7 @@ export function refreshRewards(userId: string, force = false): void {
     )
     .finally(() => {
       if (pending === userId) pending = null
-      loadedAt = Date.now()
+      loadedAt = askedAt === changes ? Date.now() : 0
     })
 }
 

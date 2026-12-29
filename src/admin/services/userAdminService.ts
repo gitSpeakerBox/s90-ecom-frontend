@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from '../../shared/api/client'
 import type { SignInMethod } from '../../shared/types/auth'
+import { forgetReused, reuse } from './reuse'
 
 /**
  * Admin › Users, backed by the Users API (the same MongoDB `users` collection
@@ -70,6 +71,31 @@ export async function listUsers(kind: UserKind): Promise<AdminUser[]> {
   return res.data.map(toAdminUser)
 }
 
+/**
+ * How many customer accounts there are, from the list's paging total (one
+ * record is sent, not the whole list). Reused briefly between Dashboard visits.
+ */
+export function useCustomerCount(adminId: string): number | null {
+  const [count, setCount] = useState<number | null>(null)
+  useEffect(() => {
+    let current = true
+    reuse(`customer-count|${adminId}`, () =>
+      apiRequest<{ pagination: { total: number } }>('/api/admin/users?kind=customers&limit=1', { scope: 'admin' }).then((r) => r.pagination.total)
+    ).then(
+      (total) => {
+        if (current) setCount(total)
+      },
+      () => {
+        // Shown as unknown ('—'), never as zero.
+      }
+    )
+    return () => {
+      current = false
+    }
+  }, [adminId])
+  return count
+}
+
 /** Blocks or unblocks a customer account; returns the saved record. */
 export async function setCustomerStatus(id: string, status: AccountStatus): Promise<AdminUser> {
   const res = await apiRequest<{ data: AdminUserResponse }>(`/api/admin/users/${encodeURIComponent(id)}/status`, {
@@ -77,6 +103,7 @@ export async function setCustomerStatus(id: string, status: AccountStatus): Prom
     scope: 'admin',
     body: { status },
   })
+  forgetReused()
   return toAdminUser(res.data)
 }
 
@@ -89,6 +116,7 @@ export async function setUserRole(id: string, role: AssignableRole): Promise<Adm
     scope: 'admin',
     body: { role },
   })
+  forgetReused()
   return toAdminUser(res.data)
 }
 

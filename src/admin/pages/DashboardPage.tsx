@@ -25,7 +25,9 @@ import { StatusDonut } from '../components/charts/StatusDonut'
 import { BarList } from '../components/charts/BarList'
 import { useAdminQuery } from '../hooks/useAdminQuery'
 import { listProducts } from '../services/productAdminService'
-import { useAdminUsers } from '../services/userAdminService'
+import { useCustomerCount } from '../services/userAdminService'
+import { reuse } from '../services/reuse'
+import { useAdminAuth } from '../context/AdminAuthContext'
 import { toProductRows, toSalesSummary, toStatusBreakdown, toTimeSeries } from '../services/analyticsService'
 import { fetchReportOrders, fetchSalesSummary, reportFiltersKey } from '../services/orderReportService'
 import { DASHBOARD_PRESETS, describeRange, resolvePreset } from '../utils/dateRange'
@@ -65,16 +67,21 @@ export function DashboardPage() {
   // Local to this page — never touches the storefront's currency preference.
   const [currency, setCurrency] = useState<RevenueCurrency>(BASE_REVENUE_CURRENCY)
 
-  const customerAccounts = useAdminUsers('customers')
+  const adminId = useAdminAuth().user?.id ?? ''
+  const customerCount = useCustomerCount(adminId)
   const range = resolvePreset(preset)
   const granularity: Granularity = preset === '12m' ? 'month' : 'day'
   // Every figure is calculated by the server over all orders of the period (not only the loaded ones).
   const filters = { range }
-  const report = useAdminQuery(`${reportFiltersKey(filters)}|${granularity}|${todayISO()}`, () =>
-    Promise.all([
-      fetchSalesSummary(filters, { granularity, top: 5 }),
-      fetchReportOrders(filters, { page: 1, limit: RECENT_ORDERS_LIMIT, sort: 'date', dir: 'desc' }),
-    ])
+  const reportKey = `${reportFiltersKey(filters)}|${granularity}|${todayISO()}`
+  const report = useAdminQuery(reportKey, () =>
+    // Shared with a visit in the last half minute; order changes and new orders forget it.
+    reuse(`dashboard|${adminId}|${reportKey}`, () =>
+      Promise.all([
+        fetchSalesSummary(filters, { granularity, top: 5 }),
+        fetchReportOrders(filters, { page: 1, limit: RECENT_ORDERS_LIMIT, sort: 'date', dir: 'desc' }),
+      ])
+    )
   )
   // Until the report has loaded, order figures are unknown — never shown as a real 0.
   const ordersPending = !report.loaded
@@ -192,7 +199,7 @@ export function DashboardPage() {
         <MetricCard label="Total Products" value={num(data.products)} icon={Package} hint="Live catalog · all time" />
         <MetricCard
           label="Total Customers"
-          value={customerAccounts.status === 'ready' ? num(customerAccounts.users.length) : '—'}
+          value={customerCount === null ? '—' : num(customerCount)}
           icon={Users}
           hint="Registered customer accounts"
         />

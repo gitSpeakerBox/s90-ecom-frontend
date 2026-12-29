@@ -1,33 +1,35 @@
 import type { Country } from '../data/countries'
-import { COUNTRIES } from '../data/countries'
+import { currencyInfo } from './currencyService'
 
 /**
- * Display currency chosen in the top bar (prices only: product listings and
- * pages, cart, checkout and order summaries are shown in it). Orders are
- * still priced, stored and paid by the server in QAR; nothing here changes
- * an amount, only how it is displayed.
+ * Display currency chosen in the top bar. Product prices are kept in QAR and
+ * shown converted; checkout sends the chosen currency and the server prices and
+ * charges the order in it.
  */
 
-/** The top bar's currency options, in display order. */
-export const SELECTABLE_CURRENCIES = ['QAR', 'SAR', 'AED', 'KWD', 'BHD', 'OMR', 'EUR', 'GBP', 'USD'] as const
-export type SelectableCurrency = (typeof SELECTABLE_CURRENCIES)[number]
+/*
+ * Which currencies can be chosen is decided by Admin › Settings › Currencies,
+ * as sent by GET /api/settings/shipping/countries (countryService). There is no
+ * list of them here.
+ */
 
 /** The visitor's own choice (saved only when picked in the dropdown). */
 export const STORAGE_KEY_CURRENCY = 's90_currency'
 
-export const isSelectableCurrency = (code: unknown): code is SelectableCurrency =>
-  typeof code === 'string' && (SELECTABLE_CURRENCIES as readonly string[]).includes(code.toUpperCase())
+const isCurrencyCode = (code: unknown): code is string => typeof code === 'string' && /^[A-Z]{3}$/.test(code)
+/** A code prices can really be shown in: well formed, with a usable rate. */
+const isUsable = (code: unknown): code is string => isCurrencyCode(code) && (currencyInfo(code)?.rateFromBase ?? 0) > 0
 
-export function readSavedCurrency(): SelectableCurrency | null {
+export function readSavedCurrency(): string | null {
   try {
     const saved = localStorage.getItem(STORAGE_KEY_CURRENCY)?.trim().toUpperCase()
-    return isSelectableCurrency(saved) ? saved : null
+    return isCurrencyCode(saved) ? saved : null
   } catch {
     return null
   }
 }
 
-export function saveCurrency(code: SelectableCurrency): void {
+export function saveCurrency(code: string): void {
   try {
     localStorage.setItem(STORAGE_KEY_CURRENCY, code)
   } catch {
@@ -35,39 +37,20 @@ export function saveCurrency(code: SelectableCurrency): void {
   }
 }
 
-/** Countries missing from both the admin list and the built-in list, by ISO code. */
-const EXTRA_COUNTRY_CURRENCIES: Record<string, SelectableCurrency> = { KW: 'KWD' }
-
-/**
- * Currency selected automatically for a visitor (no choice saved yet):
- * India → USD and Qatar → QAR; any other country → its currency from the
- * admin's countries, then the built-in countries, when that currency is one
- * of the options; otherwise (unknown country or currency) → QAR, the store
- * currency, as before.
- *
- * The server decides each country's customer currency (displayCurrencyFor in
- * the backend's setting.service: Qatar QAR, India USD, others as configured)
- * and sends it with the country list, so `adminCountries` already carry it;
- * the India / Qatar lines only cover the time before that list has loaded.
- */
-export function defaultCurrencyFor(visitorCountry: string | null, adminCountries: Country[]): SelectableCurrency {
-  const code = visitorCountry?.toUpperCase() ?? null
-  if (code === 'IN') return 'USD'
-  if (code === 'QA' || !code) return 'QAR'
-  const mapped =
-    adminCountries.find((c) => c.code === code)?.currency ??
-    COUNTRIES.find((c) => c.code === code)?.currency ??
-    EXTRA_COUNTRY_CURRENCIES[code]
-  return isSelectableCurrency(mapped) ? (mapped.toUpperCase() as SelectableCurrency) : 'QAR'
+export interface CurrencyOption {
+  code: string
+  symbol: string
 }
 
 /**
- * The one currency of a shopping market, or null where the customer may choose:
- * shoppers in Qatar always see and pay QAR, shoppers in India USD. The market
- * is the visitor's country only — a delivery country chosen at checkout never
- * changes the shopping currency.
+ * Currency selected automatically for a visitor (no choice saved yet): the one
+ * the server sends for the visitor's country (Admin › Settings), provided it is
+ * switched on. Otherwise (unknown or unlisted country, currency off, or the
+ * list not loaded yet) QAR, the store currency. It is only a starting point:
+ * every enabled currency can be picked in any country.
  */
-export function marketCurrency(visitorCountry: string | null): SelectableCurrency | null {
+export function defaultCurrencyFor(visitorCountry: string | null, adminCountries: Country[], enabled: CurrencyOption[]): string {
   const code = visitorCountry?.toUpperCase()
-  return code === 'QA' ? 'QAR' : code === 'IN' ? 'USD' : null
+  const mapped = adminCountries.find((c) => c.code === code)?.currency?.toUpperCase()
+  return isUsable(mapped) && enabled.some((c) => c.code === mapped) ? mapped : 'QAR'
 }

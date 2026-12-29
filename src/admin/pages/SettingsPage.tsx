@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Globe, LoaderCircle, Pencil, Plus, Trash, Truck } from 'lucide-react'
+import { Coins, Globe, LoaderCircle, Pencil, Plus, Trash, Truck } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { Card } from '../components/Card'
 import { DataTable } from '../components/DataTable'
@@ -23,6 +23,7 @@ import {
   loadAdminShippingSettings,
   loadInternationalAccess,
   saveCountry,
+  saveCurrencyEnabled,
   saveInternationalAccess,
   saveFreeShippingQuantity,
   validateCountryForm,
@@ -31,6 +32,7 @@ import {
   type AdminShippingSettings,
   type CountryFormErrors,
   type CountryFormValues,
+  type StoreCurrency,
 } from '../services/settingsAdminService'
 
 /** Keeps the storefront copies in this browser current after a change. */
@@ -372,6 +374,8 @@ export function SettingsPage() {
         )}
       </Card>
 
+      {loaded && !loadError && <CurrenciesCard settings={loaded} canEdit={canEdit} onSaved={showSaved} />}
+
       <Dialog
         open={form.open}
         onClose={() => setForm({ open: false, row: null })}
@@ -428,6 +432,103 @@ export function SettingsPage() {
         )}
       </Dialog>
     </div>
+  )
+}
+
+/**
+ * Admin › Settings › Currencies: every currency the store can price in, and
+ * which ones customers see in the header's currency menu. Stored with the
+ * shipping settings; a country's currency is set in the country form above.
+ */
+function CurrenciesCard({
+  settings,
+  canEdit,
+  onSaved,
+}: {
+  settings: AdminShippingSettings
+  canEdit: boolean
+  onSaved: (saved: AdminShippingSettings) => void
+}) {
+  const { notify } = useAdminData()
+  const [saving, setSaving] = useState<string | null>(null)
+
+  // The switch only moves once the server confirmed the change.
+  const change = async (code: string, enabled: boolean) => {
+    if (saving) return
+    setSaving(code)
+    try {
+      onSaved(await saveCurrencyEnabled(code, enabled))
+      refreshStorefront()
+      notify(`${code} is now ${enabled ? 'on' : 'off'}.`, 'success')
+    } catch (err) {
+      notify(`Could not change ${code}: ${errorMessage(err)}`, 'error')
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  const columns: Column<StoreCurrency>[] = [
+    {
+      key: 'currency',
+      card: 'title',
+      header: 'Currency',
+      render: (c) => (
+        <span>
+          <span className="adm-cell-primary">
+            {c.code} <span className="adm-muted">· {c.name}</span>
+          </span>
+          {c.symbol !== c.code && <span className="adm-muted" style={{ display: 'block', fontSize: 12 }}>{c.symbol}</span>}
+        </span>
+      ),
+    },
+    {
+      key: 'rate',
+      header: 'Rate',
+      render: (c) => (
+        <span className="adm-num">
+          1 QAR = {c.exchangeRate} {c.code}
+        </span>
+      ),
+    },
+    {
+      key: 'countries',
+      header: 'Default currency of',
+      render: (c) => (c.countries.length ? c.countries.join(', ') : <span className="adm-muted">—</span>),
+    },
+    {
+      key: 'status',
+      card: 'badge',
+      header: 'In currency menu',
+      render: (c) => {
+        // The store currency and a currency an active country uses cannot be switched off.
+        const required = c.enabled && (c.code === 'QAR' || c.countries.length > 0)
+        return (
+          <Toggle
+            checked={c.enabled}
+            disabled={!canEdit || saving !== null || required}
+            onChange={(v) => void change(c.code, v)}
+            label={c.enabled ? (required ? 'On (in use)' : 'On') : 'Off'}
+          />
+        )
+      },
+    },
+  ]
+
+  return (
+    <Card
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Coins size={18} aria-hidden="true" /> Currencies
+        </span>
+      }
+      subtitle="Which currencies customers can choose in the store header. A currency used by an active country stays on. Customers in any country can pick any of them; their country only sets the starting currency (Qatar starts in QAR, India in USD)."
+      flush
+    >
+      <DataTable caption="Store currencies" columns={columns} rows={settings.currencyList} rowKey={(c) => c.code} />
+      <p className="adm-hint" style={{ padding: '12px 16px', margin: 0 }}>
+        A currency’s rate comes from the country that uses it; with no country, the built-in rate shown here applies.
+      </p>
+    </Card>
   )
 }
 

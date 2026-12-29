@@ -1,7 +1,9 @@
 import type { Order } from '../../shared/types/order'
 import { LOADED_ORDERS } from '../../shared/data/orders'
-import { listNewOrders, NEW_ORDER_STATUS } from './orderAdminService'
-import { fetchAllReportOrders, fetchReportOrders } from './orderReportService'
+import { listNewOrders } from './orderAdminService'
+import { fetchReportOrders, toOrders } from './orderReportService'
+import { apiRequest } from '../../shared/api/client'
+import type { ApiCustomerOrder } from '../../shared/services/orderMapping'
 
 /**
  * New-order notifications with per-order read/unread tracking.
@@ -82,21 +84,41 @@ async function newOrdersSince(background: boolean): Promise<string> {
   return pendingSince
 }
 
+/** New orders already downloaded, by order number, with the version of each. */
+const held = new Map<string, { updatedAt: string; order: Order }>()
+const DETAILS_PER_REQUEST = 100
+
 /**
  * Loads the orders that can be new — every Processing order placed since the
- * starting point, from the whole order history (GET /api/admin/reports/orders,
- * page by page) — into the order store the badges read. Rejects on failure;
- * the orders already loaded are then kept.
+ * starting point, over the whole order history — into the order store the
+ * badges read. GET /api/admin/orders/new answers their numbers; only orders not
+ * held yet, or changed since, are then downloaded. A load that is not a timed
+ * check downloads them all again. Rejects on failure; the orders already loaded
+ * are then kept.
  * `background` marks a timed check, which does not extend the session.
  */
 export async function loadNewOrderNotifications({ background = false } = {}): Promise<void> {
   const since = await newOrdersSince(background)
-  const sinceTime = since ? new Date(since).getTime() : 0
-  // The server filters by calendar day; a day earlier covers any time zone, the exact time is checked below.
-  const start = new Date(sinceTime - 24 * 60 * 60 * 1000)
-  const orders = await fetchAllReportOrders({ range: since ? { start, end: new Date(Date.now() + 24 * 60 * 60 * 1000) } : null, status: NEW_ORDER_STATUS }, 'date', 'desc', background)
-  const candidates = orders.filter((o) => !o.createdAt || new Date(o.createdAt).getTime() >= sinceTime)
-  LOADED_ORDERS.splice(0, LOADED_ORDERS.length, ...candidates)
+  // A timed check is not user activity: it must not keep the Admin session alive.
+  const flags = background ? { headers: { 'X-Background-Request': '1' } } : {}
+  const { data: current } = await apiRequest<{ data: { orderNumber: string; updatedAt: string }[] }>('/api/admin/orders/new', {
+    scope: 'admin',
+    query: { since: since ? new Date(since).toISOString() : undefined },
+    ...flags,
+  })
+  const wanted = current.filter((o) => !background || held.get(o.orderNumber)?.updatedAt !== o.updatedAt)
+  const versions = new Map(wanted.map((o) => [o.orderNumber, o.updatedAt]))
+  for (let i = 0; i < wanted.length; i += DETAILS_PER_REQUEST) {
+    const res = await apiRequest<{ data: ApiCustomerOrder[] }>('/api/admin/orders/new/details', {
+      scope: 'admin',
+      query: { numbers: wanted.slice(i, i + DETAILS_PER_REQUEST).map((o) => o.orderNumber).join(',') },
+      ...flags,
+    })
+    for (const order of toOrders(res.data)) held.set(order.id, { updatedAt: versions.get(order.id) ?? '', order })
+  }
+  const listed = new Set(current.map((o) => o.orderNumber))
+  for (const number of held.keys()) if (!listed.has(number)) held.delete(number)
+  LOADED_ORDERS.splice(0, LOADED_ORDERS.length, ...current.flatMap((o) => held.get(o.orderNumber)?.order ?? []))
 }
 
 /** New orders the admin has not seen yet (de-duplicated by order ID). */

@@ -20,10 +20,9 @@ import { currencyInfo } from '../../shared/services/currencyService'
 import {
   STORAGE_KEY_CURRENCY,
   defaultCurrencyFor,
-  marketCurrency,
   readSavedCurrency,
   saveCurrency,
-  type SelectableCurrency,
+  type CurrencyOption,
 } from '../../shared/services/currencySelection'
 import { detectVisitorCountryCode, devCountryOverride } from '../services/geoService'
 import {
@@ -55,14 +54,14 @@ export interface LocaleContextType {
   setCountry: (country: Country) => void
   /**
    * Display currency of every price (top bar dropdown): the visitor's choice,
-   * else the default for the visitor's country (India → USD, Qatar → QAR, others
-   * their own currency). Always QAR for Qatar customers.
+   * else the default for the visitor's country (Admin › Settings). A saved
+   * choice the Admin no longer offers falls back to the default.
    */
   currency: string
-  /** Saves the visitor's currency choice. Ignored while the currency is locked. */
-  setCurrency: (code: SelectableCurrency) => void
-  /** Qatar customers: prices are always in QAR and the dropdown cannot change it. */
-  currencyLocked: boolean
+  /** What the dropdown lists: every currency the Admin switched on. */
+  currencyOptions: CurrencyOption[]
+  /** Saves the visitor's currency choice. */
+  setCurrency: (code: string) => void
   /** Symbol of the display currency (as configured in Admin › Settings) */
   currencySymbol: string
   /** Canonical base currency of product data in catalog (QAR) */
@@ -158,7 +157,7 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
   // Track whether the country was manually chosen by the user
   const isManualRef = useRef<boolean>(isManualCountry())
   // ── Display currency (top bar dropdown) ──
-  const [savedCurrency, setSavedCurrency] = useState<SelectableCurrency | null>(readSavedCurrency)
+  const [savedCurrency, setSavedCurrency] = useState<string | null>(readSavedCurrency)
 
   // Automatic IP-based country detection on website load. It always runs (unless a
   // recent detection was saved), because the visitor country decides the language
@@ -238,14 +237,18 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
     setSelectedCode(newCountry.code)
   }
 
-  // Independent of the delivery country; Qatar shoppers always see QAR and India shoppers USD.
-  const lockedCurrency = marketCurrency(visitorCountry)
-  const currencyLocked = lockedCurrency !== null
-  const currency: string = lockedCurrency ?? savedCurrency ?? defaultCurrencyFor(visitorCountry, storefront.countries)
+  // Independent of the delivery country; the visitor's country only sets the starting currency.
+  const enabled = storefront.currencies
+  // Until the list has loaded (or if it cannot), the saved choice is kept as it is.
+  const offeredChoice = savedCurrency && (!enabled.length || enabled.some((c) => c.code === savedCurrency)) ? savedCurrency : null
+  const currency: string = offeredChoice ?? defaultCurrencyFor(visitorCountry, storefront.countries, enabled)
   const currencySymbol = currencyInfo(currency)?.symbol || currency
+  // The currency in use is always listed (e.g. the QAR fallback before the list loads).
+  const currencyOptions: CurrencyOption[] = enabled.some((c) => c.code === currency)
+    ? enabled
+    : [{ code: currency, symbol: currencySymbol }, ...enabled]
 
-  const setCurrency = (code: SelectableCurrency) => {
-    if (currencyLocked) return
+  const setCurrency = (code: string) => {
     setSavedCurrency(code)
     saveCurrency(code)
   }
@@ -265,8 +268,8 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
         country,
         setCountry,
         currency,
+        currencyOptions,
         setCurrency,
-        currencyLocked,
         currencySymbol,
         baseCurrency,
         // Until the list loads (or if it cannot), only the current country is offered.

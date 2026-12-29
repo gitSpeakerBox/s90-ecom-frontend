@@ -1,40 +1,65 @@
 .not-found {
-  min-height: 440px;
+  min-height: 62vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 72px 24px;
+  padding: 80px 24px 96px;
+  background: var(--color-product-bg);
 }
 
-.not-found-eyebrow {
-  font-family: var(--font-body);
-  font-size: var(--font-size-eyebrow);
-  font-weight: var(--fw-medium);
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  margin-bottom: 12px;
+/* Large "404", with the jersey standing in for the zero. */
+.not-found-code {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 24px);
+  font-family: var(--font-headline);
+  font-size: clamp(96px, 20vw, 200px);
+  font-weight: var(--fw-light);
+  line-height: 1;
+  color: var(--color-text-main);
+  margin-bottom: 28px;
+}
+
+.not-found-jersey {
+  width: 0.9em;
+  height: 0.9em;
+  flex: none;
 }
 
 .not-found-title {
   font-family: var(--font-headline);
-  font-size: 56px;
+  font-size: clamp(28px, 4.5vw, 44px);
   font-weight: var(--fw-medium);
   color: var(--color-text-main);
-  line-height: 1.1;
-  margin-bottom: 16px;
+  line-height: 1.2;
+  margin-bottom: 14px;
 }
 
 .not-found-description {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.6;
   color: var(--color-text-muted);
   max-width: 440px;
-  margin-bottom: 28px;
+  margin-bottom: 32px;
 }
 
+.not-found .not-found-home {
+  min-width: 220px;
+  padding-block: 15px;
+}
+
+.not-found-secondary {
+  margin-top: 18px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--color-text-main);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 
 /* Rendering error fallback (pages/errors/ErrorBoundary.tsx), same look as the 404 page. */
 .render-error-title {

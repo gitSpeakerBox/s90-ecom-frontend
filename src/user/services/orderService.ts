@@ -2,6 +2,7 @@ import type { Order } from '../../shared/types/order'
 import { fromApiOrder, fromCustomerApiOrder, type ApiCustomerOrder } from '../../shared/services/orderMapping'
 import { ApiError, apiRequest } from '../../shared/api/client'
 import { ensureStorefrontProductsById, findProductBySlug } from './productService'
+import { invalidateRewards } from './rewardsService'
 import { PRODUCT_TYPE_META } from '../../shared/data/productTypes'
 import type { OrderLineChoice } from './checkoutCouponService'
 
@@ -134,6 +135,8 @@ export async function placeOrder(request: CheckoutOrderRequest, idempotencyKey?:
     ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
   })
   if (!res?.data?.orderNumber) throw new Error('Unexpected answer to the order request.')
+  // The order may have reserved a voucher or counted towards one.
+  invalidateRewards()
   const { orderNumber, ...rest } = res.data
   return { id: orderNumber, ...rest }
 }

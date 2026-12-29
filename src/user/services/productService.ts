@@ -84,12 +84,28 @@ export function isStorefrontProductPending(slug: string): boolean {
   return !getProductBySlug(slug) && !failedSlugs.has(slug) && !checkedAt.has(slug)
 }
 
-/** At most this many product requests at a time. */
-const MAX_PARALLEL_LOOKUPS = 4
+/** The most products one batch request may name (the server's limit). */
+const BATCH_SIZE = 50
 
 /**
- * Loads only the products these slugs name (cart lines, wishlist entries)
- * from `GET /api/products/slug/:slug`. A product answered in the last five
+ * Those of the named products that customers can see, in one request
+ * (`GET /api/products/batch`); they are stored like any full product.
+ */
+async function fetchProductBatch(by: 'ids' | 'slugs', values: string[]): Promise<Product[]> {
+  const res = await apiRequest<ApiDataResponse<ApiProductResponse[]>>('/api/products/batch', {
+    query: { [by]: values.join(',') },
+    scope: 'customer',
+  })
+  const products = res.data.map(mapApiProduct)
+  upsertCatalogProducts(products)
+  return products
+}
+
+const inBatches = <T>(list: T[]): T[][] => Array.from({ length: Math.ceil(list.length / BATCH_SIZE) }, (_, i) => list.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE))
+
+/**
+ * Loads only the products these slugs name (cart lines, wishlist entries),
+ * together in one request. A product answered in the last five
  * minutes, or being requested, is not requested again; older answers (also
  * "not offered") are refreshed while the product stays on screen. Never rejects: a failed
  * request is marked (isStorefrontProductLookupFailed) and retried next call.
@@ -110,23 +126,26 @@ export async function ensureStorefrontProducts(slugs: readonly string[]): Promis
     })
   if (started.length > 0) notifyLookups()
 
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < started.length) {
-      const { slug, finish } = started[next++]
-      try {
-        await fetchStorefrontProductBySlug(slug)
-      } catch {
-        // A product already shown stays shown when only its refresh fails.
-        if (!getProductBySlug(slug)) failedSlugs.add(slug)
-      } finally {
+  const loads = inBatches(started).map(async (batch) => {
+    try {
+      const found = await fetchProductBatch('slugs', batch.map((b) => b.slug))
+      const offered = new Set(found.map((p) => p.slug.toLowerCase()))
+      for (const { slug } of batch) {
+        checkedAt.set(slug, Date.now())
+        if (offered.has(slug.toLowerCase())) missingSlugs.delete(slug)
+        else missingSlugs.add(slug)
+      }
+    } catch {
+      // A product already shown stays shown when only its refresh fails.
+      for (const { slug } of batch) if (!getProductBySlug(slug)) failedSlugs.add(slug)
+    } finally {
+      for (const { slug, finish } of batch) {
         slugLookups.delete(slug)
         finish()
       }
     }
-  }
-  const workers = Array.from({ length: Math.min(MAX_PARALLEL_LOOKUPS, started.length) }, () => worker())
-  await Promise.all([...workers, ...inFlight])
+  })
+  await Promise.all([...loads, ...inFlight])
   if (started.length > 0) notifyLookups()
 }
 
@@ -135,8 +154,8 @@ const missingIds = new Set<string>()
 const idLookups = new Map<string, Promise<void>>()
 
 /**
- * Loads only the products these IDs name (lines of the customer's orders)
- * from `GET /api/products/:id`, so order lines can link to their product
+ * Loads only the products these IDs name (lines of the customer's orders),
+ * together in one request, so order lines can link to their product
  * pages. Products already loaded or known to be gone are skipped. Never
  * rejects: a product that cannot be loaded simply has no link.
  */
@@ -154,25 +173,20 @@ export async function ensureStorefrontProductsById(ids: readonly string[]): Prom
       return { id, finish }
     })
 
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < started.length) {
-      const { id, finish } = started[next++]
-      try {
-        const res = await apiRequest<ApiDataResponse<ApiProductResponse>>(`/api/products/${encodeURIComponent(id)}`, {
-          scope: 'customer',
-        })
-        upsertCatalogProducts([mapApiProduct(res.data)])
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) missingIds.add(id)
-      } finally {
+  const loads = inBatches(started).map(async (batch) => {
+    try {
+      const found = new Set((await fetchProductBatch('ids', batch.map((b) => b.id))).map((p) => p.id))
+      for (const { id } of batch) if (!found.has(id)) missingIds.add(id)
+    } catch {
+      // No link this time; asked again on the next call.
+    } finally {
+      for (const { id, finish } of batch) {
         idLookups.delete(id)
         finish()
       }
     }
-  }
-  const workers = Array.from({ length: Math.min(MAX_PARALLEL_LOOKUPS, started.length) }, () => worker())
-  await Promise.all([...workers, ...inFlight])
+  })
+  await Promise.all([...loads, ...inFlight])
 }
 
 /* ───────────── Filter options of a listing page ───────────── */

@@ -100,8 +100,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 const LEGACY_SESSION_KEY = 's90_mock_user'
 /** Re-check the session when the tab becomes visible again, at most this often. */
 const REVALIDATE_MS = 60_000
-/** Re-check the session on navigation, at most this often (blocks apply without a reload). */
-const NAVIGATION_REVALIDATE_MS = 10_000
+/**
+ * Re-check the session on navigation, at most this often (blocks apply without a
+ * reload). A private request from a lost or blocked session is refused at once.
+ */
+const NAVIGATION_REVALIDATE_MS = 60_000
 
 const mapAuthUser = (authUser: AuthUser): User => ({
   id: authUser.id,
@@ -169,6 +172,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await authService.getSession().then(applySession, applySessionError)
   }, [applySession, applySessionError])
 
+  // Timed re-checks (navigation, tab return) that coincide share one request.
+  // refreshUser always asks again, so it never answers with an earlier state.
+  const checking = useRef<Promise<void> | null>(null)
+  const revalidate = useCallback(() => {
+    checking.current ??= restore().finally(() => {
+      checking.current = null
+    })
+  }, [restore])
+
   // Restore the session on page load / refresh.
   useEffect(() => {
     try {
@@ -207,18 +219,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // or unblock made by the store takes effect without a reload.
   useEffect(() => {
     if (status !== 'signedIn' && status !== 'blocked') return
-    if (Date.now() - lastCheck.current > NAVIGATION_REVALIDATE_MS) void restore()
+    if (Date.now() - lastCheck.current > NAVIGATION_REVALIDATE_MS) revalidate()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on navigation only
   }, [pathname])
 
   // Returning to the tab: confirm the session is still valid (blocked, expired, signed out in another tab).
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastCheck.current > REVALIDATE_MS) void restore()
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck.current > REVALIDATE_MS) revalidate()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [restore])
+  }, [revalidate])
 
   const signedIn = useCallback((authUser: AuthUser): User => {
     const mapped = mapAuthUser(authUser)

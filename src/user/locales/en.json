@@ -20,7 +20,6 @@
     "visitorCountryAria": "Your location: {{country}}",
     "currencySelectorAria": "Currency: {{currency}}",
     "selectCurrency": "Select currency",
-    "currencyLockedQatar": "Prices in Qatar are shown in QAR",
     "currencies": {
       "QAR": "Qatari Riyal",
       "SAR": "Saudi Riyal",
@@ -31,8 +30,7 @@
       "EUR": "Euro",
       "GBP": "British Pound",
       "USD": "US Dollar"
-    },
-    "currencyLockedIndia": "Prices in India are shown in USD"
+    }
   },
   "header": {
     "searchPlaceholder": "Search jerseys, shoes, collections...",
@@ -420,8 +418,9 @@
     "continueShopping": "Continue Shopping",
     "exploreJerseys": "Explore Jerseys",
     "returnToHome": "Return To Home",
+    "backToHome": "Back to Home",
     "pageNotFound": "Page Not Found",
-    "pageNotFoundDesc": "The destination you are looking for does not exist or has been relocated.",
+    "pageNotFoundDesc": "The page you're looking for doesn't exist or may have been moved.",
     "error404": "404 Error",
     "authentication": "Authentication",
     "welcomeBack": "Welcome Back, {{name}}",

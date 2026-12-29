@@ -29,11 +29,14 @@ interface ApiCountry {
 type State = {
   status: 'loading' | 'loaded' | 'error'
   countries: Country[]
+  /** Currencies switched on in Admin › Settings: the currency menu's options. */
+  currencies: { code: string; symbol: string }[]
   /** Admin › Settings › International Access: phone fields offer every country. Off until loaded. */
   internationalAccess: boolean
 }
 
-let state: State = { status: 'loading', countries: [], internationalAccess: false }
+let state: State = { status: 'loading', countries: [], currencies: [], internationalAccess: false }
+let loadedAt = 0
 const listeners = new Set<() => void>()
 const setState = (next: State) => {
   state = next
@@ -59,23 +62,42 @@ function toCountry(c: ApiCountry): Country {
 /** Loads the active countries (and their currencies) from the server. */
 export async function loadStorefrontCountries(): Promise<Country[]> {
   try {
-    const res = await apiRequest<{ data: { configured: boolean; internationalAccess?: boolean; countries: ApiCountry[] } }>('/api/settings/shipping/countries')
+    const res = await apiRequest<{
+      data: { configured: boolean; internationalAccess?: boolean; countries: ApiCountry[]; currencies?: ApiCountry['currency'][] }
+    }>('/api/settings/shipping/countries')
     const list = res.data.countries
+    const currencies = res.data.currencies ?? []
     registerCurrencies(
-      list.map((c) => ({
-        code: c.currency.code,
-        symbol: c.currency.symbol,
-        rateFromBase: c.currency.exchangeRate,
-        decimals: c.currency.decimals,
+      [...currencies, ...list.map((c) => c.currency)].map((c) => ({
+        code: c.code,
+        symbol: c.symbol,
+        rateFromBase: c.exchangeRate,
+        decimals: c.decimals,
       }))
     )
     const countries = list.map(toCountry)
-    setState({ status: 'loaded', countries, internationalAccess: res.data.internationalAccess === true })
+    loadedAt = Date.now()
+    setState({
+      status: 'loaded',
+      countries,
+      currencies: currencies.map(({ code, symbol }) => ({ code, symbol })),
+      internationalAccess: res.data.internationalAccess === true,
+    })
     return countries
   } catch (err) {
-    setState({ status: 'error', countries: state.countries, internationalAccess: state.internationalAccess })
+    setState({ ...state, status: 'error' })
     throw err
   }
+}
+
+/** How old the list may be before opening the currency menu asks for it again. */
+const MENU_REFRESH_MS = 60_000
+
+/** Picks up Admin changes without a reload; a failure keeps the list already shown. */
+export function refreshStorefrontCountries(): void {
+  if (Date.now() - loadedAt < MENU_REFRESH_MS) return
+  loadedAt = Date.now()
+  void loadStorefrontCountries().catch(() => {})
 }
 
 export function useStorefrontCountries(): State {

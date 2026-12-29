@@ -8,6 +8,7 @@ import { loadShippingSettings } from '../../shared/services/shippingService'
 import { loadAdminBadges } from '../../shared/services/badgeService'
 import { loadNewOrderNotifications } from '../services/orderNotificationService'
 import { listNewOrders } from '../services/orderAdminService'
+import { forgetReused } from '../services/reuse'
 
 /** New-order check: every 30 s while the tab is visible, every 60 s while it is hidden. */
 const POLL_VISIBLE_MS = 30_000
@@ -116,6 +117,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
 
   const commitOrders = useCallback(
     (message?: string) => {
+      forgetReused()
       setRevision((r) => r + 1)
       setOrdersRevision((r) => r + 1)
       if (message) notify(message, 'success')
@@ -151,6 +153,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const refreshOrders = useCallback(async () => {
     markOrdersLoading()
     await loadOrders()
+    forgetReused()
     setRevision((r) => r + 1)
     setOrdersRevision((r) => r + 1)
   }, [loadOrders, markOrdersLoading])
@@ -222,7 +225,10 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         setOrdersError(null)
         setOrdersLoaded(true)
         // Re-render only when the set of new orders changed.
-        if (newOrderKey() !== before) setRevision((r) => r + 1)
+        if (newOrderKey() !== before) {
+          forgetReused()
+          setRevision((r) => r + 1)
+        }
       } catch (err) {
         if (!stopped) setOrdersError(errorMessage(err))
       } finally {
